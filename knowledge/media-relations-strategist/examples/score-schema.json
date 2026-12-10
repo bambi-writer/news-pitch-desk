@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["beat", "newsjack_score", "angle", "why_now", "florida_hook", "sensitivity", "reason"],
+  "properties": {
+    "beat": { "type": "string", "enum": ["supply_chain", "ports", "economy", "inflation", "dynamic_pricing", "marketing", "tourism", "hospitality", "real_estate", "housing", "commercial_real_estate", "banking"] },
+    "newsjack_score": { "type": "integer", "description": "0-100. Validated in code: structured outputs do not enforce minimum/maximum." },
+    "angle": { "type": "string", "description": "One sentence the owner could pitch." },
+    "why_now": { "type": "string", "enum": ["spike", "breaking", "scheduled", "evergreen"] },
+    "florida_hook": { "type": "string" },
+    "sensitivity": { "type": "string", "enum": ["none", "caution", "avoid"] },
+    "reason": { "type": "string" }
+  }
+}

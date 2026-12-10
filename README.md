@@ -7,4 +7,4 @@ A mobile-friendly web app (PWA on Netlify) for a college of business media relat
 Research and architecture context for the agent team lives in [`docs/`](docs/README.md): the newsjacking use case, GDELT news data and beats, FAU faculty upload and reporter discovery (with the national outlet list), email alerts, PWA installability and push alerts, Netlify architecture, the Agent Console and its security model, long-running jobs, and testing/accessibility.
 
 ## Agent team
-The 12 expert agents that design, build, test and deploy the app live in `.claude/agents/`, their 20 shared skills in `.claude/skills/`, and the team guide in [`CLAUDE.md`](CLAUDE.md). The orchestrator runs the experts in parallel and routes every handoff.
+The 12 expert agents that design, build, test and deploy the app live in `.claude/agents/`, their 20 shared skills in `.claude/skills/`, and the team guide in [`CLAUDE.md`](CLAUDE.md). The orchestrator runs the experts in parallel and routes every handoff. Each agent reads its own knowledge folder in [`knowledge/`](knowledge/README.md) (notes from official docs plus tested worked examples) before it answers.

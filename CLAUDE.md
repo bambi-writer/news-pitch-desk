@@ -10,7 +10,7 @@ News Pitch Desk is a single-user, installable web app (PWA) on Netlify for the D
 
 ## The team
 
-Twelve project subagents live in `.claude/agents/`. Twenty shared skills live in `.claude/skills/<skill-name>/SKILL.md`, and each agent preloads its skills through the `skills:` field. Roles, models and the full skill matrix are in [`docs/expert-roster.md`](docs/expert-roster.md).
+Twelve project subagents live in `.claude/agents/`. Twenty shared skills live in `.claude/skills/<skill-name>/SKILL.md`, and each agent preloads its skills through the `skills:` field. Each agent also has its own **knowledge folder**, [`knowledge/<agent-name>/`](knowledge/README.md), holding `docs/` (notes from official documentation, with source links) and `examples/` (small worked examples, tested). Every agent's **Before you answer** section tells it to read that folder first and prefer it over memory. Roles, models and the full skill matrix are in [`docs/expert-roster.md`](docs/expert-roster.md).
 
 | Agent | Role |
 |---|---|

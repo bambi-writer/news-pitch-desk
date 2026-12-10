@@ -1,0 +1,21 @@
+/* Liquid-Glass-style surface for the functional layer ONLY (tab bar, toolbar, sheet header).
+   Never on story cards (content layer). Falls back to solid when unsupported or when the
+   person asks for less transparency / more contrast. */
+.glass {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-stroke);
+  border-radius: var(--radius-glass);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--bg-elevated); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass { background: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border-color: var(--separator); }
+}
+.tab-bar { position: fixed; inset: auto 12px max(12px, env(safe-area-inset-bottom)) 12px; display: flex; justify-content: space-around; }
+.tab-bar a { min-width: var(--tap-min); min-height: var(--tap-min); display: grid; place-items: center; color: var(--label); }
+.tab-bar a[aria-current="page"] { color: var(--accent); font-weight: 600; } /* colour + weight, not colour alone */
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation: none !important; } }

@@ -121,4 +121,12 @@ Each skill can become a reusable skill file (`.claude/skills/<name>/SKILL.md`) t
 
 ## 5. Where the team lives
 
-All 12 agents are built as project subagents in `.claude/agents/` and all 20 skills as project skills in `.claude/skills/<skill-name>/SKILL.md`; each agent preloads its skills with the `skills:` field, matching the matrix above. S5 is named `claude-api-usage` so it doesn't replace Claude Code's bundled `/claude-api` skill. Only the `orchestrator` has the `Agent` tool, so every handoff goes through it. See the root `CLAUDE.md`. Next: the **Orchestrator** starts build step 1 from [docs/README.md](README.md).
+All 12 agents are built as project subagents in `.claude/agents/` and all 20 skills as project skills in `.claude/skills/<skill-name>/SKILL.md`; each agent preloads its skills with the `skills:` field, matching the matrix above. S5 is named `claude-api-usage` so it doesn't replace Claude Code's bundled `/claude-api` skill. Only the `orchestrator` has the `Agent` tool, so every handoff goes through it. See the root `CLAUDE.md`.
+
+**Knowledge folders (2026-12-10).** Each agent also has [`knowledge/<agent-name>/`](../knowledge/README.md):
+- `docs/` holds reference notes from the official documentation, each with its source link.
+- `examples/` holds two or three small worked examples, run and passing.
+
+Every agent file has a **Before you answer** section: read the whole folder first and prefer it over memory. The API integration expert's sources are GDELT, FRED and Resend rather than Open-Meteo, following the GDELT decision. The media relations strategist's sources are the PRSA Code of Ethics and Anthropic's prompting docs.
+
+Next: the **Orchestrator** starts build step 1 from [docs/README.md](README.md).

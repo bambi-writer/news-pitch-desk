@@ -1,0 +1,44 @@
+/* News Pitch Desk design tokens (Saphire). Semantic names; values adapt to light/dark/contrast.
+   Pairs are contrast-checked by contrast.test.mjs (≥4.5:1 for body text, ≥3:1 for large/UI). */
+:root {
+  color-scheme: light dark;
+  --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --text-body: 1.0625rem;      /* 17px default */
+  --text-footnote: 0.8125rem;  /* 13px */
+  --text-title: 1.75rem;       /* 28px */
+  --tap-min: 44px;
+  --radius-card: 16px;
+  --radius-glass: 24px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px;
+
+  /* light */
+  --bg-base: #f2f2f7;
+  --bg-elevated: #ffffff;
+  --label: #111114;
+  --label-secondary: #4a4a52;
+  --accent: #0a5bd3;          /* FAU-blue-adjacent; primary action */
+  --on-accent: #ffffff;
+  --status-sensitive: #a1161b;
+  --status-hot: #8a4b00;
+  --separator: #c6c6cc;
+  --glass-fill: rgb(255 255 255 / 0.62);
+  --glass-stroke: rgb(255 255 255 / 0.7);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-base: #000000;
+    --bg-elevated: #1c1c1e;
+    --label: #f5f5f7;
+    --label-secondary: #b4b4bc;
+    --accent: #5aa2ff;
+    --on-accent: #001a3d;
+    --status-sensitive: #ff8a8a;
+    --status-hot: #ffb35c;
+    --separator: #3a3a3e;
+    --glass-fill: rgb(30 30 32 / 0.55);
+    --glass-stroke: rgb(255 255 255 / 0.14);
+  }
+}
+@media (prefers-contrast: more) {
+  :root { --label-secondary: var(--label); --glass-fill: var(--bg-elevated); --separator: var(--label); }
+}
