@@ -81,6 +81,7 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 
 ## 4. Decisions made by the owner (2026-12-10)
 
+- **Expert roster:** the brief's "API integration expert for Open-Meteo" becomes an API integration expert for **GDELT** (this app uses no weather data).
 - **Pivot** from podcast booking to **News Pitch Desk** for the class assignment; repo renamed `bambi-writer/news-pitch-desk`.
 - **Single user** (the owner). **Beats:** supply chain, ports & shipping, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking.
 - **Experts:** the owner uploads the faculty list from the FAU college directory; OpenAlex is optional enrichment.
