@@ -1,6 +1,6 @@
 # Newsjacking Pitch Desk: research docs (context for the agent team)
 
-**What we're building:** a mobile-first, installable web app (PWA) on Netlify for a college of business's Director of Media Relations. It watches breaking business news on the owner's beats (supply chain, economics, inflation, marketing, and more), spots stories worth newsjacking, **matches faculty experts automatically**, **suggests the reporters actually covering the story, including ones the owner has never loaded**, drafts a pitch on demand, and **sends an alert** when something worth pitching breaks. A password-gated **Agent Console** lets the owner chat with the project's agents and approve agent-proposed changes that commit to GitHub and redeploy.
+**What we're building:** a mobile-first, installable web app (PWA) on Netlify for a college of business's Director of Media Relations. It watches breaking business news on the owner's beats (supply chain, ports, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking), spots stories worth newsjacking, **matches experts from the uploaded FAU faculty list**, **suggests the reporters actually covering the story, including ones the owner has never loaded**, drafts a pitch on demand, and **emails an alert** when something worth pitching breaks. A password-gated **Agent Console** lets the owner chat with the project's agents and approve agent-proposed changes that commit to GitHub and redeploy.
 
 > The repo is still named `podcast-booking`: the project began as a podcast booking app and pivoted on 2026-12-10. The original research is in [`archive/`](archive/README.md).
 
@@ -12,7 +12,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 |---|---|---|
 | 01 | [Use case: Newsjacking Pitch Desk](01-use-case-newsjacking.md) | The job, screens, pipeline, scoring, alerts, data model, costs, ethics |
 | 02 | [News data: GDELT](02-news-data-gdelt.md) | Why GDELT (free, no key), parameters, **rate limits**, beat config, spike detection |
-| 03 | [Experts and reporters](03-experts-and-reporters.md) | OpenAlex faculty import; reporter discovery from bylines; relationship tracker; privacy |
+| 03 | [Experts and reporters](03-experts-and-reporters.md) | FAU faculty upload (+ OpenAlex enrichment); national outlet list; reporter discovery from bylines; relationship tracker; privacy |
 | 04 | [PWA installability and push](04-pwa-installability.md) | Install on iPhone/Android, **web push alerts**, service worker policy, when Capacitor is needed |
 | 05 | [Netlify architecture](05-netlify-architecture.md) | Functions inventory, limits table, Blobs stores, env vars, Claude API usage |
 | 06 | [Agent Console design](06-agent-console.md) | Listing `.claude/agents`, chat, `propose_change`, approve → commit → redeploy, **suggested agent roster** |
@@ -23,14 +23,14 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 
 ## Headline findings
 
-1. **Keys needed:** Claude (Anthropic API key), OpenAlex (free key, $1/day included), GitHub (fine-grained token, this repo only), VAPID keys for push. **GDELT needs no key.** All secrets live in Netlify env vars and are used only inside Functions.
+1. **Keys needed:** Claude (Anthropic API key), Resend (free email key), GitHub (fine-grained token, this repo only); optional OpenAlex key and VAPID push keys. **GDELT needs no key.** All secrets live in Netlify env vars and are used only inside Functions.
 2. **News source: GDELT DOC 2.0**, which is free and near-real-time with coverage-volume timelines for spike detection. **NewsAPI.org's free plan is unusable** (24 h delay, dev-only terms).
-3. **GDELT's rate limit (~1 request/5 s, enforced unpredictably) drives the design:** ≤ 4 requests per 30-minute run, one combined query for all beats, backoff on 429, and a "feed delayed" UI state.
+3. **GDELT's rate limit (~1 request/5 s, enforced unpredictably) drives the design:** ≤ 5 requests per 30-minute run (two beat-group queries, one national-outlets query, two volume checks), backoff on 429, and a "feed delayed" UI state.
 4. **Reporters are discovered, not just loaded:** GDELT has no bylines, so the app reads bylines from the pages of high-scoring stories and builds a reporter file that grows with every story. It stores no emails or phone numbers.
-5. **Experts come from OpenAlex** (CC0 data) filtered by institution and research topic. The owner flips **Media-ready** before anyone is pitched.
+5. **Experts come from the owner's upload** of the FAU college faculty directory (CSV/Excel), stored behind the login, not in the repo. OpenAlex can add research topics. The owner flips **Media-ready** before anyone is pitched.
 6. **Costs stay at a few dollars a month:** Haiku 5.5 for scoring, Sonnet 5.5 only when the owner clicks "Draft pitch".
 7. **Netlify limits:** scheduled 30 s, sync 60 s, **background 15 min**. Ingest runs as scheduled trigger → background job → Blobs.
-8. **Alerts:** web push (iPhone needs Home-Screen install) plus an in-app inbox; sensitivity filter so tragedies are never newsjacked.
+8. **Alerts by email** via Resend's free plan (3,000/month): instant alerts and/or a morning digest, plus an in-app inbox; phone push optional. Sensitivity filter so tragedies are never newsjacked.
 9. **Accessibility is a legal baseline:** ADA Title II → WCAG 2.1 AA, compliance date April 26, 2027 for large entities; build to WCAG 2.2 AA.
 
 ## Suggested build order
@@ -38,8 +38,8 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 1. Scaffold + Netlify site + PWA shell + owner login + CI (unit + axe).
 2. Beats config + GDELT ingest job with fixtures, then live; Today list.
 3. Haiku scoring + clustering + spike detection.
-4. OpenAlex expert import + Media-ready curation; expert matching.
+4. Faculty CSV/Excel upload + Media-ready curation; expert matching; optional OpenAlex enrichment.
 5. Byline extraction + reporter file + suggestions (*New* / *Cultivating*).
 6. Pitch drafting (Sonnet) + copy-to-clipboard.
-7. Push alerts + inbox.
+7. Email alerts + morning digest + inbox; push optional.
 8. `.claude/agents/` roster → Agent Console → proposals → approve → commit → redeploy.

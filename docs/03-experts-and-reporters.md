@@ -1,8 +1,20 @@
-# 03 · Experts (OpenAlex) and reporters (bylines)
+# 03 · Experts (FAU directory upload + OpenAlex) and reporters (bylines)
 
 Evidence legend: **[V]** primary docs, **[V2]** secondary, **[R]** recommendation, **[U]** unverified.
 
-## Part A: Faculty experts from OpenAlex
+## Part A: Faculty experts
+
+**Owner decision (2026-12-10):** the expert list comes from the college's own **faculty directory on the FAU (Florida Atlantic University) website**, which the owner uploads. OpenAlex becomes an optional **enrichment** that adds research topics and recent publications to each person. The owner's list is the source of truth: only people on it are ever suggested.
+
+### A1. Upload from the faculty directory **[R]**
+- **Experts → Import** screen accepts a **CSV/Excel file** (one row per faculty member). Template: [`templates/experts-template.csv`](templates/experts-template.csv) (one fictional sample row).
+- Columns: `name` (required), `title`, `department`, `profile_url` (FAU directory page), `email` (FAU address, optional), `phone` (optional), `expertise` (semicolon-separated keywords copied from the directory, e.g. `supply chain; port logistics; tariffs`), `beats` (beat ids from `config/beats.json`, optional: the app suggests them from `expertise`), `media_ready` (yes/no, default **no**), `media_bio` (two lines), `notes`.
+- Import shows a preview with errors (missing names, unknown beat ids, duplicate names) before saving. Re-importing **updates by `profile_url` or name** rather than duplicating, and never overwrites owner-edited fields (media-ready, bio, notes) without asking.
+- When `beats` is blank, Haiku maps `expertise` keywords to beats once at import; the owner confirms. A single "Add expert" form covers one-off additions.
+- **Storage:** experts live in the `experts` Blobs store behind the owner login, **not in the GitHub repo**, so faculty phone numbers and emails never become public.
+- **Why upload instead of scraping the directory:** the owner already has the list; a scraper breaks whenever the university website changes; and the owner controls exactly who is included. A later "paste a directory page URL" helper is possible **[U]**: check the site's terms and robots.txt first.
+
+### A2. Optional enrichment from OpenAlex
 
 ### Why OpenAlex
 An open catalog of scholarly works, **authors**, institutions and topics **[V]**. All data is **CC0**: free to store, display and build on, commercially or not; attribution welcome ("Data from OpenAlex (openalex.org), CC0") **[V]**. This replaces manually typing in faculty.
@@ -32,6 +44,8 @@ Authors are filterable by **`last_known_institutions.id`** (also `.ror`), **`top
 - **Disambiguation is imperfect**: a professor can appear as two author records, or a namesake can appear **[R]**. The owner's **Media-ready** curation is the safety net; also allow a manual "add expert" with an OpenAlex ID or ORCID.
 - Refresh weekly via a scheduled function (≤ 30 s) that enqueues a background job (doc 08).
 
+- With an uploaded list, enrichment means matching each uploaded name to an OpenAlex author at FAU (`last_known_institutions.id` = FAU's ID, found once with `/institutions?search=Florida Atlantic University` **[U: ID not yet looked up]**) and saving topics + 3 recent paper titles. Ambiguous matches go to the owner to confirm or skip.
+
 ### Owner-curated fields **[R]**
 `mediaReady` (default **false**: nobody is pitched until the owner opts them in), `mediaBio` (2 lines), `preferredBeats`, `blackoutDates`, `notes`. Never invent credentials in pitches; use OpenAlex fields + mediaBio only.
 
@@ -58,10 +72,32 @@ Expect failure on paywalled, script-rendered or bot-blocking sites **[U]**. Trac
 - **Suggestion ranking for a story:** (1) bylined on this story's articles, (2) wrote on this beat in the last 30 days, weighted by count and recency, (3) outlet tier, (4) *Cultivating* star as a tiebreaker boost. The owner always sees **New** reporters alongside known ones.
 - **Relationship tracker** on starred (*Cultivating*) reporters: notes, last contact date, next follow-up, "their last 5 stories". An optional weekly "you haven't contacted X in 30 days and they just wrote about inflation" nudge **[R]**.
 
+### National outlets (`config/outlets.json`) **[R]**
+**Owner-named national outlets (2026-12-10):** CNN, The New York Times, The Washington Post, The Wall Street Journal, CBS News, ABC News. Additions marked *(suggested)* are for the owner to keep or drop.
+
+```jsonc
+{
+  "national": [
+    "cnn.com", "nytimes.com", "washingtonpost.com", "wsj.com", "cbsnews.com", "abcnews.go.com",
+    "nbcnews.com", "npr.org", "apnews.com", "reuters.com", "usatoday.com", "foxbusiness.com",   // (suggested)
+    "bloomberg.com", "cnbc.com", "marketwatch.com", "axios.com", "politico.com",                 // (suggested)
+    "fortune.com", "forbes.com", "businessinsider.com", "marketplace.org", "time.com"            // (suggested)
+  ],
+  "trade": ["supplychaindive.com", "freightwaves.com", "joc.com", "skift.com", "hotelnewsnow.com",
+            "adage.com", "adweek.com", "bisnow.com", "globest.com", "americanbanker.com"],      // (suggested) one or two per beat
+  "florida": ["sun-sentinel.com", "palmbeachpost.com", "miamiherald.com", "bizjournals.com",
+              "tampabay.com", "orlandosentinel.com", "wlrn.org"]                                  // (suggested) regional
+}
+```
+
+- Reporters at `national` outlets rank first in suggestions; `trade` reporters are often the easiest door to a beat; `florida` outlets suit local angles.
+- **Paywalls:** NYT, WSJ, WaPo and Bloomberg often block or paywall automated page fetches, so byline extraction may fail there more than elsewhere **[U]**. When it fails, the app still lists the story, shows "byline unavailable — open article", and lets the owner add the reporter with one tap.
+- **TV networks (CNN, CBS, ABC, NBC):** web articles carry bylines, but on-air segments are booked by **producers and bookers**, who rarely have bylines. The reporter file lets the owner add a producer manually and link them to the outlet and beat **[R]**.
+
 ### Wire services
 AP/Reuters bylines often run on hundreds of local sites. Collapse syndicated copies to the originating outlet where the byline/canonical URL shows it, so a wire reporter isn't counted 50 times **[R]**.
 
 ## Part C: Privacy and ethics **[R]**
 - Reporters' names and bylines are public professional information; keep it to that. No scraping of personal contact details or social profiles.
-- Faculty: public scholarly metadata; inform faculty, honor opt-outs, `mediaReady` defaults to false.
+- Faculty: the uploaded directory data is the college's own public information; keep phone/email in Blobs behind the login, not in the repo; inform faculty, honor opt-outs, `mediaReady` defaults to false.
 - Owner notes about reporters are personal working notes. Remember that at a public university, stored notes may be public records **[U]**, so write them accordingly.

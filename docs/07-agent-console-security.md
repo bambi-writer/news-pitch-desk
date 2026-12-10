@@ -8,7 +8,8 @@ Evidence legend: **[V]** verified in docs (GitHub, Netlify, MDN), **[R]** our re
 |---|---|
 | `ANTHROPIC_API_KEY` | Unbounded spend; abuse of the key |
 | `GITHUB_TOKEN` | Arbitrary code pushed → deployed to every user's phone |
-| `OPENALEX_API_KEY`, `VAPID_PRIVATE_KEY` | Budget drain; spoofed push alerts to the owner's phone |
+| `OPENALEX_API_KEY`, `VAPID_PRIVATE_KEY`, `RESEND_API_KEY` | Budget drain; spoofed push alerts or emails sent in the app's name |
+| Faculty list (names, FAU emails/phones) in Blobs | Exposure of colleagues' contact details; keep out of the repo and out of alert emails |
 | Reporter notes, pitches, push subscriptions in Blobs | Privacy, relationship damage, public-records exposure |
 | The deployed site itself | A malicious commit (or service worker) persists on users' devices |
 

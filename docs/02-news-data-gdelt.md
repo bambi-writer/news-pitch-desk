@@ -38,31 +38,52 @@ Evidence legend: **[V]** primary GDELT docs, **[V2]** reputable secondary guide 
 - Netlify Functions run on shared cloud IP ranges, so other tenants' traffic may count against "us" **[U]**. Expect intermittent 429s.
 
 Design rules **[R]**:
-1. **≤ 4 GDELT requests per run, ≥ 6 s apart**, run every 30 min (≈ 200 requests/day).
-2. Per run: **one combined ArtList query** for all beats (OR-group of each beat's core terms, `sourcelang:english sourcecountry:US`, `timespan=45min`, `maxrecords=250`, `sort=DateDesc`). Assign beats afterwards with keyword rules + Haiku. Then **rotate** `TimelineVol` across beats (2-3 beats per run), so each beat's spike baseline refreshes every couple of hours.
+1. **≤ 5 GDELT requests per run, ≥ 6 s apart**, run every 30 min (≈ 240 requests/day).
+2. Per run: **two ArtList queries**, one per beat group in `beats.json` (group A economy & money, group B industry & consumer). Each is an OR-group of that group's core terms with `sourcelang:english sourcecountry:US`, `timespan=45min`, `maxrecords=250`, `sort=DateDesc`. Twelve beats in one query would be too long and 250 results too few. Assign beats afterwards with keyword rules + Haiku.
+2b. **One national-outlets ArtList query** per run: the same beat terms (alternating group A/B) restricted to the national domains in `config/outlets.json` (`(domainis:nytimes.com OR domainis:wsj.com OR …)`). Without it, hundreds of local sites can crowd national stories out of the 250-result cap. Whether GDELT accepts an OR-list of `domainis:` this long is **[U]**; fall back to two shorter lists on alternating runs.
+2c. **Rotate** `TimelineVol` across beats (2 beats per run), so each of the 12 beats' spike baselines refreshes about every 3 hours.
 3. On 429/non-JSON: stop the run, record it in `runs`, show "News feed delayed" in the UI, back off exponentially across runs (30 → 60 → 120 min, reset on success).
 4. Cache everything; never re-query the same window.
 5. Keep queries short. If a combined query gets too long, split beats across alternating runs.
 
 ## 4. Beat configuration **[R]**
 
-`config/beats.json` (editable by agent *proposals*, doc 06):
+`config/beats.json` (editable by agent *proposals*, doc 06). **Owner-confirmed beats (2026-12-10):** supply chain, ports & shipping, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking. Search terms below are a starting point **[R]**, to be tuned with real results.
 
 ```jsonc
 [
-  { "id": "supply_chain", "label": "Supply chain",
-    "terms": ["\"supply chain\"", "tariff", "\"port strike\"", "freight", "shipping costs", "semiconductor shortage"],
-    "exclude": ["-\"blockchain\""],
-    "openalexTopics": [],            // filled after doc 03 mapping
-    "gkgThemes": [] },               // optional theme: filters, from GDELT's GKG theme lookup [V]
-  { "id": "inflation", "label": "Inflation & prices", "terms": ["inflation", "CPI", "\"consumer prices\"", "\"cost of living\""] },
-  { "id": "economy", "label": "Economy", "terms": ["recession", "GDP", "\"jobs report\"", "unemployment", "\"Federal Reserve\"", "\"interest rates\""] },
-  { "id": "marketing", "label": "Marketing & consumer", "terms": ["\"consumer spending\"", "advertising", "\"brand\"", "\"Super Bowl ads\"", "boycott", "\"holiday sales\""] }
-  // + real estate & insurance, entrepreneurship, AI in business, Florida economy …
+  // ── Query group A: economy & money ──
+  { "id": "economy", "label": "Economy", "group": "A",
+    "terms": ["recession", "GDP", "\"jobs report\"", "unemployment", "\"Federal Reserve\"", "\"interest rates\""] },
+  { "id": "inflation", "label": "Inflation & prices", "group": "A",
+    "terms": ["inflation", "CPI", "\"consumer prices\"", "\"cost of living\"", "\"grocery prices\""] },
+  { "id": "banking", "label": "Banking", "group": "A",
+    "terms": ["\"bank failure\"", "\"bank earnings\"", "\"regional banks\"", "\"credit card debt\"", "\"lending standards\"", "FDIC"] },
+  { "id": "real_estate", "label": "Real estate", "group": "A",
+    "terms": ["\"real estate market\"", "\"home prices\"", "realtor", "\"property insurance\""] },
+  { "id": "housing", "label": "Housing", "group": "A",
+    "terms": ["\"housing market\"", "\"mortgage rates\"", "\"housing affordability\"", "rent", "\"housing starts\""] },
+  { "id": "commercial_real_estate", "label": "Commercial real estate", "group": "A",
+    "terms": ["\"commercial real estate\"", "\"office vacancy\"", "\"office space\"", "\"retail space\"", "\"warehouse space\""] },
+
+  // ── Query group B: industry & consumer ──
+  { "id": "supply_chain", "label": "Supply chain", "group": "B",
+    "terms": ["\"supply chain\"", "tariff", "freight", "\"shipping costs\"", "shortage", "logistics"],
+    "exclude": ["-blockchain"] },
+  { "id": "ports", "label": "Ports & shipping", "group": "B",
+    "terms": ["\"port strike\"", "\"port of\"", "longshoremen", "\"container ship\"", "\"cargo volume\"", "\"Port Everglades\"", "PortMiami"] },
+  { "id": "dynamic_pricing", "label": "Dynamic pricing", "group": "B",
+    "terms": ["\"dynamic pricing\"", "\"surge pricing\"", "\"price gouging\"", "\"ticket prices\"", "shrinkflation", "\"algorithmic pricing\""] },
+  { "id": "marketing", "label": "Marketing tactics", "group": "B",
+    "terms": ["\"marketing campaign\"", "advertising", "\"Super Bowl ad\"", "rebrand", "boycott", "influencer", "\"holiday sales\"", "\"consumer spending\""] },
+  { "id": "tourism", "label": "Tourism", "group": "B",
+    "terms": ["tourism", "\"travel demand\"", "\"cruise industry\"", "\"theme park\"", "airfare", "\"spring break\""] },
+  { "id": "hospitality", "label": "Hospitality", "group": "B",
+    "terms": ["hospitality", "\"hotel occupancy\"", "\"restaurant industry\"", "\"hotel rates\"", "tipping"] }
 ]
 ```
 
-Florida hooks worth adding **[R]**: hurricane season & insurance, tourism, housing costs, ports (Miami, Jacksonville, Tampa), citrus, space economy.
+Florida hooks the scoring prompt should look for **[R]**: hurricanes & property insurance, South Florida housing and condo costs, PortMiami / Port Everglades / Palm Beach, cruise lines, Orlando theme parks, snowbird season, Florida banks.
 
 ## 5. Spike detection **[R]**
 

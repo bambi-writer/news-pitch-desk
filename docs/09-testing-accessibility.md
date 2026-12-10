@@ -63,6 +63,8 @@ Evidence legend: **[V]** verified (2026-12-10), **[R]** recommendation, **[U]** 
 ### Function integration (vendors **mocked**) **[R]**
 - **GDELT**: recorded fixture responses for ArtList and TimelineVol; 429 backoff across runs; run lock prevents overlap
 - **OpenAlex**: paginated author fixtures; duplicate author records; key missing/over budget
+- **Email (Resend)**: instant alert and digest payloads, quiet hours respected, daily cap, 429/5xx retry, no reporter notes or faculty phone numbers in bodies
+- **Expert import**: CSV/Excel fixtures with missing names, unknown beats, duplicates, re-import that preserves owner edits
 - **Web push**: subscription save/delete, expired subscription (410) cleanup, CSRF on subscribe
 - **Claude**: stub the Messages API/SSE: normal stream, mid-stream error, `max_tokens` truncation, `tool_use` for `propose_change` (valid, invalid path, oversized), refusal
 - **GitHub**: Contents API `201`, `409` stale SHA, `404`, `422`, 403 (token lacks scope), secondary rate limit; verify **only** the stored proposal is committed and the request includes `sha`, `branch`, fixed `committer`

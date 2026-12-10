@@ -16,6 +16,10 @@ Research date: **2026-12-10**. Pages were read through a scraping service, becau
 - OpenAlex Authors reference (filterable fields incl. `last_known_institutions.id`, `topics.id`): https://openalex.mintlify.app/api-reference/authors **[V]**
 - openalexR client docs (example author queries, per-call cost metadata): https://docs.ropensci.org/openalexR/ **[V2]**
 
+### Alerts and repo (docs 01, 05)
+- Resend pricing (free plan 3,000 emails/month, 100/day): https://resend.com/pricing **[V]**
+- GitHub, renaming a repository (redirects for web, clone, fetch, push): https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository **[V]**
+
 ### PWA / MDN / Capacitor (doc 04)
 - Making PWAs installable: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable
 - Push API (incl. browser compat): https://developer.mozilla.org/en-US/docs/Web/API/Push_API
@@ -77,7 +81,10 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 ## 4. Decisions made by the owner (2026-12-10)
 
 - **Pivot** from podcast booking to **Newsjacking Pitch Desk** for the class assignment.
-- **Single user** (the owner), focused on the owner's business beats: supply chain, economics, inflation, marketing, and related.
+- **Single user** (the owner). **Beats:** supply chain, ports & shipping, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking.
+- **Experts:** the owner uploads the faculty list from the FAU college directory; OpenAlex is optional enrichment.
+- **National outlets:** CNN, NYT, Washington Post, WSJ, CBS News, ABC News (others suggested in doc 03).
+- **Alerts by email** (plus in-app inbox; push optional).
 - Reporter list must **grow automatically** beyond reporters the owner loads manually.
 - **Alerts** when a relevant news event breaks.
 - Agent-proposed changes **wait for the owner's review** before going live.
@@ -86,15 +93,15 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 
 ## 5. Open questions for the owner
 
-1. **Beats:** confirm the starting list and any Florida-specific hooks (insurance, hurricanes, tourism, housing, ports).
-2. **University name for OpenAlex:** OK to import real faculty for the class demo, or use a different/sample institution? (Faculty data is public, but consider telling them.)
+1. **Search terms:** review the starter terms per beat in doc 02 §4.
+2. **Faculty file:** which directory columns can you export (expertise keywords especially)? For the class demo, real names or a sample file?
 3. **Priority reporters:** any to star as *Cultivating* from day one?
-4. **Outlet tiers:** which outlets count as "national" for you (helps ranking)?
-5. **Alert volume:** max alerts per day and quiet hours?
+4. **Suggested outlets:** keep or drop the *(suggested)* national, trade and Florida outlets in doc 03.
+5. **Alert email:** which address (university or personal), instant alerts, morning digest, or both; max per day; quiet hours?
 6. **Netlify plan:** Free / Personal / Pro (affects env-var scopes and rate-limit rule count)?
 7. **GitHub:** is `main` protected? Should agent commits go to a branch with a Deploy Preview first (matches "wait until I review")?
 8. **Assignment brief:** any required APIs, frameworks or deliverables (tests, accessibility report, demo video) the docs should account for?
-9. **Repo name:** keep `podcast-booking`, or rename to match the new project? (Renaming changes the URL and the token setup.)
+9. **Repo name:** rename `podcast-booking` (e.g. to `newsjacking-pitch-desk`) in GitHub Settings. GitHub redirects old links, clones and pushes **[V]**. Rename before creating the fine-grained token and the Netlify site, so `GITHUB_REPO` is set once.
 
 ## 6. Repository state
 

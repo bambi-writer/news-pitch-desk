@@ -26,6 +26,7 @@ flowchart LR
   F2 --> OA[OpenAlex API]
   F2 --> NEWS[News article pages<br/>byline lookup]
   F2 --> PUSH[Web Push services]
+  F2 --> MAIL[Resend email API]
   F1 & F2 --> CLD[Claude API]
   F1 --> GH[GitHub Contents API]
   SCH[Scheduled fn every 30 min] --> F2
@@ -60,6 +61,8 @@ Principles **[R]**:
 │  ├─ pitch-draft.mts      # background: Claude Sonnet pitch for a story/expert/reporter
 │  ├─ api.mts              # read endpoints: stories, reporters, experts, alerts (owner session)
 │  ├─ push-subscribe.mts   # save/delete push subscription
+│  ├─ alert-digest.mts     # schedule ~7:30 am ET → morning email digest
+│  ├─ experts-import.mts   # owner uploads faculty CSV/Excel → validate → Blobs
 │  ├─ jobs.mts             # job status polling
 │  ├─ console-login.mts / console-agents.mts / console-chat.mts
 │  ├─ console-proposals.mts  # list / approve / reject
@@ -137,7 +140,9 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 | Variable | Used by | Notes |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | scoring, pitch drafts, console chat | Functions scope; set a monthly spend cap in the Anthropic console **[U]** |
-| `OPENALEX_API_KEY` | expert import | doc 03 (free key, $1/day) |
+| `OPENALEX_API_KEY` | optional expert enrichment | doc 03 (free key, $1/day) |
+| `RESEND_API_KEY` | alert emails | Functions scope; free plan 3,000/month **[V]** |
+| `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | alert emails | recipient stays out of the repo |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | web push | doc 04 §2a |
 | `APP_PASSWORD_HASH` | owner login for the main app (single user) | same scheme as console, doc 07 |
 | *(none for GDELT)* | news | no key required |
