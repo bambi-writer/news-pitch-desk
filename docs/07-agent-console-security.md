@@ -97,10 +97,10 @@ Layered **[R]** (Netlify facts **[V]**):
 
 | Layer | Setting |
 |---|---|
-| Netlify code rule on each console function | e.g. login 10/min/IP; chat 20/min/IP via `config.rateLimit` (`aggregateBy: ["ip","domain"]`). Counting is asynchronous: **up to ~10 s of overshoot**. Plan limits: **2 rules/project (Free/Personal), 5 (Pro/Enterprise)**; spend them on login, chat, approve, pitch-draft, push-subscribe |
+| Netlify code rule on each console function | e.g. login 10/min/IP; chat 20/min/IP via `config.rateLimit` (`aggregateBy: ["ip","domain"]`). Counting is asynchronous: **up to ~10 s of overshoot**. Plan limits: **2 rules/project (Free/Personal), 5 (Pro/Enterprise)**; spend them on login and chat first (then approve, pitch-draft, experts-import on Pro) |
 | App-level per-session budget | N messages/hour and a **daily input+output token budget** stored in Blobs (CAS with `onlyIfMatch`, strong reads). Best effort, since Blobs isn't transactional |
 | Per-request caps | `max_tokens`, max history, max proposal size, max 1 in-flight chat per session |
-| Vendor-side | Spend limit on the Anthropic workspace **[U]** (verify exact setting); GitHub's own API limits; GDELT's ~1 request/5 s (doc 02); OpenAlex $1/day (doc 03) |
+| Vendor-side | Spend limit on the Anthropic workspace **[U]** (verify exact setting); GitHub's own API limits; GDELT's ~1 request/5 s (doc 02); Resend free plan 100 emails/day (doc 01); FRED API key limits **[U]**; optional OpenAlex $1/day (doc 03) |
 | Kill switch | `CONSOLE_ENABLED=false` → all console endpoints return 503; redeploy-free via UI env change (new deploy needed for env changes to take effect; verify) **[U]** |
 
 ## 8. Prompt-injection and "confused deputy" risks **[R]**

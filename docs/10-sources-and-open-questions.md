@@ -72,8 +72,9 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 
 1. GDELT: live ArtList JSON key names; ingestion lag; max practical query length; 429 frequency from Netlify; `sourcecountry` code form.
 2. Byline extraction success rates on the major national business outlets (WSJ, Bloomberg, Reuters, CNBC, NYT, AP, Axios, Fortune, Business Insider, Forbes, MarketWatch, trade press).
-3. OpenAlex: how the API key is passed; exact author JSON (topics shape); topic IDs for each beat.
-4. Web push: `web-push` library on Netlify Functions; iOS Home-Screen requirement; 410 handling.
+3. OpenAlex (optional): how the API key is passed; exact author JSON (topics shape); topic IDs for each beat.
+4. Web push (optional): `web-push` library on Netlify Functions; iOS Home-Screen requirement; 410 handling.
+4b. Email and calendar: Resend test-sender limits and delivery to the university inbox; FRED `release_id`s per beat and API terms; Netlify cron time zone (assumed UTC).
 5. Netlify: plan features (password protection, Secrets Controller, env scopes); bundling of `.claude/agents`; env change → redeploy.
 6. GitHub: fine-grained PAT org policy; branch protection; multi-file commits.
 7. Anthropic: workspace spend-limit setting.
@@ -81,7 +82,7 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 
 ## 4. Decisions made by the owner (2026-12-10)
 
-- **Expert roster:** the brief's "API integration expert for Open-Meteo" becomes an API integration expert for **GDELT** (this app uses no weather data).
+- **Expert roster:** the brief's "API integration expert for Open-Meteo" becomes an API integration expert for **GDELT** (this app uses no weather data). **Instructor approved the swap (2026-12-10).**
 - **Pivot** from podcast booking to **News Pitch Desk** for the class assignment; repo renamed `bambi-writer/news-pitch-desk`.
 - **Single user** (the owner). **Beats:** supply chain, ports & shipping, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking.
 - **Experts:** the owner uploads the faculty list from the FAU college directory; OpenAlex is optional enrichment.
@@ -95,16 +96,17 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 
 ## 5. Open questions for the owner
 
+Still open:
 1. **Search terms:** review the starter terms per beat in doc 02 §4.
 2. **Faculty file:** which directory columns can you export (expertise keywords especially)? For the class demo, real names or a sample file?
 3. **Priority reporters:** any to star as *Cultivating* from day one?
-4. **Seasonal calendar:** decided: holiday shopping only (doc 02 §5b). Set its dates each year.
-5. **Times:** are 7:30 am / 2:30 pm ET digests and a 5:00 pm ET Sunday Wrap-up right?
-6. **Netlify plan:** Free / Personal / Pro (affects env-var scopes and rate-limit rule count)?
-7. **GitHub:** is `main` protected? Should agent commits go to a branch with a Deploy Preview first (matches "wait until I review")?
-8. **Assignment brief:** any required APIs, frameworks or deliverables (tests, accessibility report, demo video) the docs should account for?
-9. **Repo name:** done, renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**). Use the new name for `GITHUB_REPO`, the fine-grained token and the Netlify site.
+4. **Times:** are 7:30 am / 2:30 pm ET digests and a 5:00 pm ET Sunday Wrap-up right? (Defaults until changed.)
+5. **Netlify plan:** Free / Personal / Pro (affects env-var scopes and rate-limit rule count)?
+6. **GitHub:** is `main` protected? Should agent commits go to a branch with a Deploy Preview first (matches "wait until I review")?
+7. **Assignment brief:** any other required deliverables (tests, accessibility report, demo video) the docs should account for?
+
+Resolved: seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
 
 ## 6. Repository state
 
-Docs only; no application code yet; no `.claude/agents/` directory. Suggested roster in doc 06 §7.
+Docs only; no application code yet; no `.claude/agents/` directory. The agent team is defined in [expert-roster.md](expert-roster.md); the Meta Agent creates the agent files next.

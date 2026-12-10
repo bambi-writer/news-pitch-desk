@@ -62,7 +62,8 @@ Evidence legend: **[V]** verified (2026-12-10), **[R]** recommendation, **[U]** 
 
 ### Function integration (vendors **mocked**) **[R]**
 - **GDELT**: recorded fixture responses for ArtList and TimelineVol; 429 backoff across runs; run lock prevents overlap
-- **OpenAlex**: paginated author fixtures; duplicate author records; key missing/over budget
+- **FRED**: release-dates fixture with future dates; unknown `release_id` ignored; key missing
+- **OpenAlex (optional)**: paginated author fixtures; duplicate author records; key missing/over budget
 - **Email (Resend)**: morning and afternoon digest content and timing across daylight-saving changes (one send per slot, no duplicates), "quiet so far" case, Sunday Wrap-up replacing the Sunday afternoon digest (Missed vs Pitched vs Not a fit classification, push-aheads only for missed stories still alive, "let it go" for faded or sensitive ones, scheduled dates only from FRED fixtures and `calendar.json`), optional instant alerts with daily cap, 429/5xx retry, no reporter notes or faculty phone numbers in bodies
 - **Expert import**: CSV/Excel fixtures with missing names, unknown beats, duplicates, re-import that preserves owner edits
 - **Web push**: subscription save/delete, expired subscription (410) cleanup, CSRF on subscribe
@@ -83,7 +84,7 @@ Never hit live GDELT in CI. Its rate limit (~1 request/5 s **[V2]**) would make 
 - Dependency audit (`npm audit`) and lockfile review on every PR
 
 ### E2E (Playwright) **[R]**
-Journeys: ingest fixture → Today list shows ranked stories; open story → experts + reporters (including a *New* reporter) → draft pitch → copy; star a reporter → appears as *Cultivating*; toggle expert Media-ready; turn on alerts (permission prompt mocked) → alert appears in inbox; console login → chat → proposal → approve → (GitHub mocked) commit recorded; install-prompt behaviour; offline fallback. Run with `--trace off` by default in CI for speed. The cloud environment this repo is developed in ships Chromium and Playwright preinstalled.
+Journeys: ingest fixture → Today list shows ranked stories; open story → experts + reporters (including a *New* reporter) → draft pitch → copy; star a reporter → appears as *Cultivating*; toggle expert Media-ready; upload a faculty CSV fixture → preview → save; digest job (clock mocked to 7:30 am ET) → email payload captured (Resend mocked) and the same items appear in the inbox; Sunday job → wrap-up with push-aheads for a fixture *Missed* story; console login → chat → proposal → approve → (GitHub mocked) commit recorded; install-prompt behaviour; offline fallback. Run with `--trace off` by default in CI for speed. The cloud environment this repo is developed in ships Chromium and Playwright preinstalled.
 
 ### PWA checks **[R]**
 - Manifest validity (192/512 icons, `start_url`, `display`) asserted in a unit test that parses `manifest.webmanifest` against the MDN-required members **[V]**
@@ -94,7 +95,7 @@ Journeys: ingest fixture → Today list shows ranked stories; open story → exp
 
 | Device / browser | Check |
 |---|---|
-| iPhone, iOS ≥ 16.4, Safari | Share → Add to Home Screen; standalone launch; safe areas; Today → story → pitch flow; turn on push alerts after install; VoiceOver |
+| iPhone, iOS ≥ 16.4, Safari | Share → Add to Home Screen; standalone launch; safe areas; Today → story → pitch flow; optional push alerts after install; open a digest email link into the app; VoiceOver |
 | iPhone, Chrome (iOS ≥ 16.4) | Can install **[V]**; same checks |
 | iPhone in Outlook/Mail in-app browser | "Open in Safari" hint; flow still works |
 | Android, Chrome (with GMS) | Install prompt, WebAPK, TalkBack |

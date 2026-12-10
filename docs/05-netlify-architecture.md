@@ -23,18 +23,19 @@ flowchart LR
   F2 --> BL
   UI -->|poll job status| F1
   F2 --> GD[GDELT news API]
-  F2 --> OA[OpenAlex API]
+  F2 --> OA[OpenAlex API<br/>optional enrichment]
+  F2 --> FRED[FRED release calendar]
   F2 --> NEWS[News article pages<br/>byline lookup]
-  F2 --> PUSH[Web Push services]
+  F2 --> PUSH[Web Push services<br/>optional]
   F2 --> MAIL[Resend email API]
   F1 & F2 --> CLD[Claude API]
   F1 --> GH[GitHub Contents API]
-  SCH[Scheduled fn every 30 min] --> F2
+  SCH[Scheduled fns: ingest every 30 min,<br/>digests 2×/day, Sunday wrap-up] --> F2
   GH -->|push → build| Netlify
 ```
 
 Principles **[R]**:
-1. **The browser holds no secrets.** Every third-party call (GDELT, OpenAlex, Claude, GitHub, push) is made from a function; keys come from env vars.
+1. **The browser holds no secrets.** Every third-party call (GDELT, FRED, Resend, Claude, GitHub, optional OpenAlex and push) is made from a function; keys come from env vars.
 2. **Static first.** The PWA is plain static output (vanilla/Preact/Vite, framework left to the build team) served from the CDN; functions exist only for things that need a secret, a webhook endpoint, or server-side validation.
 3. **State lives in Blobs** (articles, stories, experts, reporters, pitches, alerts, job records, agent proposals, audit log). No separate database for v1.
 4. **Anything that can exceed ~25 s runs as a background job** (doc 08).
@@ -57,7 +58,7 @@ Principles **[R]**:
 │  ├─ ingest-schedule.mts  # schedule: "*/30 * * * *" (≤30 s) → triggers ingest job
 │  ├─ ingest-job.mts       # background: GDELT → dedupe/cluster → Haiku score → spikes → alerts
 │  ├─ bylines-job.mts      # background: fetch article pages for high-score stories
-│  ├─ experts-refresh.mts  # schedule weekly → background OpenAlex import
+│  ├─ experts-enrich.mts   # on demand → background OpenAlex enrichment (optional)
 │  ├─ pitch-draft.mts      # background: Claude Sonnet pitch for a story/expert/reporter
 │  ├─ api.mts              # read endpoints: stories, reporters, experts, alerts (owner session)
 │  ├─ push-subscribe.mts   # save/delete push subscription
@@ -67,7 +68,7 @@ Principles **[R]**:
 │  ├─ jobs.mts             # job status polling
 │  ├─ console-login.mts / console-agents.mts / console-chat.mts
 │  ├─ console-proposals.mts  # list / approve / reject
-│  └─ _lib/                # auth, allowlist, rate limit, gdelt, openalex, bylines, push, github, claude
+│  └─ _lib/                # auth, allowlist, rate limit, gdelt, fred, email, openalex, bylines, push, github, claude
 └─ tests/
 ```
 

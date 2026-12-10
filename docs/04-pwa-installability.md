@@ -53,9 +53,9 @@ Per MDN "Making PWAs installable" **[V]**:
 Practical consequences **[R]**:
 - Build an **install help sheet** that detects iOS (no install event) and shows manual steps; on Android use `beforeinstallprompt`.
 - The owner will likely open the app from an iPhone. Show an "Open in Safari to install" hint if it is opened inside an email app's in-app browser. Everything except push must work in a normal browser tab.
-- **Push alerts are a core feature** of this app (breaking-news opportunities). See §2a.
+- **Alerts arrive mainly as email digests** (doc 01 §6), which work on any device without installing. Web push is an **optional** extra, off by default (§2a).
 
-## 2a. Push alerts (web push) for breaking-news opportunities
+## 2a. Optional push alerts (web push) for breaking-news opportunities
 
 - The Push API needs an **active service worker**; the page subscribes with `PushManager.subscribe()`, and the resulting `PushSubscription` holds an endpoint and encryption keys. Incoming messages fire the worker's `push` event, which shows a notification with `showNotification()`. **[V]** (MDN Push API)
 - **The subscription endpoint is a capability URL and must be kept secret**; anyone with it can push to the device. MDN also warns to protect subscription endpoints against **CSRF**. **[V]** Store subscriptions server-side in Blobs (`push` store), never in the repo or logs.
@@ -101,7 +101,7 @@ You would need it, or another packaging route, if **[R]**:
 
 Cautions **[U]**: Apple may reject apps that are merely a wrapped website; its review guideline text was **not fetched** here, and a forum thread suggests it's a real risk. Wrapping adds Xcode/Android Studio toolchains, store accounts, review cycles, and a separate release process that bypasses our Netlify redeploy flow.
 
-**Decision for v1 [R]: PWA only.** Nothing in the use case (news feed, expert/reporter lists, pitch drafts, push alerts, an admin console) needs native APIs or a store listing. Because Capacitor "can be dropped into any existing modern JavaScript project", the PWA keeps that door open if requirements change. Keep the code free of assumptions that block it (no reliance on service-worker-only routing for core data, relative asset paths, standard `fetch`).
+**Decision for v1 [R]: PWA only.** Nothing in the use case (news feed, expert/reporter lists, pitch drafts, email digests, optional push, an admin console) needs native APIs or a store listing. Because Capacitor "can be dropped into any existing modern JavaScript project", the PWA keeps that door open if requirements change. Keep the code free of assumptions that block it (no reliance on service-worker-only routing for core data, relative asset paths, standard `fetch`).
 
 ## 5. Checklist for the build team
 

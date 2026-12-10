@@ -13,7 +13,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 | 01 | [Use case: News Pitch Desk](01-use-case-newsjacking.md) | The job, screens, pipeline, scoring, alerts, data model, costs, ethics |
 | 02 | [News data: GDELT](02-news-data-gdelt.md) | Why GDELT (free, no key), parameters, **rate limits**, beat config, spike detection |
 | 03 | [Experts and reporters](03-experts-and-reporters.md) | FAU faculty upload (+ OpenAlex enrichment); national outlet list; reporter discovery from bylines; relationship tracker; privacy |
-| 04 | [PWA installability and push](04-pwa-installability.md) | Install on iPhone/Android, **web push alerts**, service worker policy, when Capacitor is needed |
+| 04 | [PWA installability and push](04-pwa-installability.md) | Install on iPhone/Android, optional web push, service worker policy, when Capacitor is needed |
 | 05 | [Netlify architecture](05-netlify-architecture.md) | Functions inventory, limits table, Blobs stores, env vars, Claude API usage |
 | 06 | [Agent Console design](06-agent-console.md) | Listing `.claude/agents`, chat, `propose_change`, approve → commit → redeploy, **suggested agent roster** |
 | 07 | [Security](07-agent-console-security.md) | Owner login, one-repo token, path allow-list, no browser secrets, rate limits, prompt injection from news |

@@ -23,10 +23,13 @@ Claude calls are I/O-bound; a long wait for tokens counts against the function c
 | News ingest (GDELT calls spaced ≥ 6 s + Haiku scoring + spike math) | **Scheduled fn (≤ 30 s) → background job** | GDELT pacing alone can exceed 30 s |
 | Byline lookups (several article fetches) | **Background job**, per high-score story | Slow third-party sites; 8 s timeout each |
 | Pitch draft (≈ 400-800 tokens) | Background job + poll (or stream if < 20 s measured) | Result is saved with the story anyway |
-| Weekly OpenAlex expert refresh | Scheduled → background job | Pagination |
+| Email digest (7:30 am & 2:30 pm ET, daily) | **Scheduled fn** → background job if building the digest exceeds ~20 s | One send per slot (`onlyIfNew` key) |
+| Sunday Wrap-up (FRED call + Sonnet push-aheads + email) | **Scheduled fn → background job** | Model call + email can exceed 30 s |
+| Faculty upload (CSV/Excel) | Sync function for small files; background job for large ones | Validate, preview, then save |
+| Optional OpenAlex enrichment | On demand → background job | Pagination |
 | Multi-step agent task (several tool calls, reading files, drafting a proposal) | **Background job** that checkpoints after each step | 15 min budget, resumable |
 | > 15 min or very large batch | **Split into jobs** or use Anthropic **Message Batches** (50% cheaper, async) | Beyond one function's life |
-| Periodic maintenance (renew Google watch, expire proposals/share links) | **Scheduled function** (≤ 30 s) that enqueues background jobs | Cron cap is short |
+| Periodic maintenance (expire proposals and sessions, prune old articles) | **Scheduled function** (≤ 30 s) that enqueues background jobs | Cron cap is short |
 
 ## 3. Background job pattern
 

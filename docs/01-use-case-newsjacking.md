@@ -23,7 +23,7 @@ flowchart LR
   E -->|yes| G[Find reporters<br/>bylines on the stories]
   F --> H[Draft pitch<br/>Claude Sonnet, on demand]
   G --> H
-  E -->|high score| I[Alert: email / push / in-app]
+  E -->|high score| I[Email digest 2×/day + in-app inbox<br/>instant email / push optional]
   H --> J[Owner edits & sends<br/>from own email]
 ```
 
@@ -70,7 +70,7 @@ Combined rank = model score × freshness decay × spike boost × (national outle
 
 ## 6. Alerts **[R]**
 
-Alert when **combined rank ≥ threshold** *and* (beat is spiking **or** a *Cultivating* reporter covered it **or** score ≥ 90). Max N alerts per day; quiet hours; each alert deep-links to the story. Channels, all mirrored in the in-app inbox:
+A story **goes into the next digest** when its combined rank ≥ threshold; it is **highlighted at the top** when its beat is spiking, a *Cultivating* reporter covered it, or its score ≥ 90. The optional instant alerts use the same highlight rule, with a daily cap and quiet hours. Every item deep-links to the story. Channels, all mirrored in the in-app inbox:
 
 - **Email digests (primary, owner decision 2026-12-10).** Two digests a day, **seven days a week**, to the owner's **university email**: **morning, about 7:30 am ET** (everything since the afternoon digest, overnight news included) and **afternoon, about 2:30 pm ET** (the day's developments, early enough to pitch before evening broadcasts and next-day print deadlines) **[R: times adjustable in Alerts settings]**. Each digest lists the top opportunities by beat: headline and outlet, suggested angle, why now, top expert, 2-3 suggested reporters (*Cultivating* / *New* badges), and a link to the story in the app. Subject like `News Pitch Desk · Afternoon · 5 opportunities (Ports, Housing, Inflation)`. If there is nothing above the threshold, send a one-line "quiet so far" email (or skip, per setting).
 - **Sunday Wrap-up: push ahead on what we missed** (replaces the Sunday afternoon digest; about **5:00 pm ET**, so Monday is planned before it starts). **Owner definition (2026-12-10):** news angles pile up over the weekend; the wrap-up shows **how to push ahead anyway**, even though the first-day window may have passed **[R for the details below]**.

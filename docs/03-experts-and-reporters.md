@@ -17,12 +17,12 @@ Evidence legend: **[V]** primary docs, **[V2]** secondary, **[R]** recommendatio
 ### A2. Optional enrichment from OpenAlex
 
 ### Why OpenAlex
-An open catalog of scholarly works, **authors**, institutions and topics **[V]**. All data is **CC0**: free to store, display and build on, commercially or not; attribution welcome ("Data from OpenAlex (openalex.org), CC0") **[V]**. This replaces manually typing in faculty.
+An open catalog of scholarly works, **authors**, institutions and topics **[V]**. All data is **CC0**: free to store, display and build on, commercially or not; attribution welcome ("Data from OpenAlex (openalex.org), CC0") **[V]**. Used here only to **add research topics** to people already on the owner's uploaded list.
 
 ### Access and cost **[V]**
 - Free account → **API key with $1 of usage per day**, resets at midnight UTC, no payment method. New accounts spend the first $1 slower (up to $0.10 per 5 minutes).
 - "The free $1 is one per person or organization": one key for the app.
-- A typical filtered list call costs on the order of **$0.0001** **[V2]** (shown in the openalexR client's response metadata). A weekly faculty refresh costs fractions of a cent.
+- A typical filtered list call costs on the order of **$0.0001** **[V2]** (shown in the openalexR client's response metadata). Enriching a full faculty list costs fractions of a cent.
 - Store the key as `OPENALEX_API_KEY` (Functions scope). How the key is passed (query param vs header) → check OpenAlex's Authentication page **[U]**.
 
 ### Queries
@@ -33,7 +33,7 @@ Authors are filterable by **`last_known_institutions.id`** (also `.ror`), **`top
    GET https://api.openalex.org/institutions?search=<university name>
    → save to config/institution.json   (e.g. "I123456789" and ROR)
 
-2. Pull candidate business experts (paginate):
+2. Optional: list FAU business-topic authors to spot faculty missing from the upload (owner reviews; never auto-added):
    GET https://api.openalex.org/authors
        ?filter=last_known_institutions.id:I123456789,topics.id:T…|T…
        &per_page=100
@@ -42,12 +42,12 @@ Authors are filterable by **`last_known_institutions.id`** (also `.ror`), **`top
 - OpenAlex works at the **university** level, not the college. Filter to business-school faculty by **topics** in business, economics, finance, marketing, operations/supply chain, management, accounting **[R]**. Build the beat → topic-ID map once by searching `/topics?search=supply chain` etc. and saving IDs into `config/beats.json` **[R]**.
 - Each author record carries topics with counts/shares, works count, h-index and recent affiliation **[V]**. Exact JSON shape to be confirmed on a live response **[U]**.
 - **Disambiguation is imperfect**: a professor can appear as two author records, or a namesake can appear **[R]**. The owner's **Media-ready** curation is the safety net; also allow a manual "add expert" with an OpenAlex ID or ORCID.
-- Refresh weekly via a scheduled function (≤ 30 s) that enqueues a background job (doc 08).
+- Run **on demand** from the Experts screen ("Enrich with research topics") as a background job (doc 08); no weekly schedule needed.
 
 - With an uploaded list, enrichment means matching each uploaded name to an OpenAlex author at FAU (`last_known_institutions.id` = FAU's ID, found once with `/institutions?search=Florida Atlantic University` **[U: ID not yet looked up]**) and saving topics + 3 recent paper titles. Ambiguous matches go to the owner to confirm or skip.
 
 ### Owner-curated fields **[R]**
-`mediaReady` (default **false**: nobody is pitched until the owner opts them in), `mediaBio` (2 lines), `preferredBeats`, `blackoutDates`, `notes`. Never invent credentials in pitches; use OpenAlex fields + mediaBio only.
+`mediaReady` (default **false**: nobody is pitched until the owner opts them in), `mediaBio` (2 lines), `preferredBeats`, `blackoutDates`, `notes`. Never invent credentials in pitches; use the uploaded directory fields, OpenAlex fields + mediaBio only.
 
 ## Part B: Reporters from bylines
 
