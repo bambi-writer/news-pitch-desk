@@ -136,7 +136,9 @@ One tool call = one file = one commit. The Contents API writes a single file per
 
 Whether agents see app data (stories, reporter notes) is a design choice. Default **no**; add narrow, read-only tools later. **[R]**
 
-## 7. Suggested agent roster for this project **[R]**
+## 7. Runtime newsroom prompts **[R]**
+
+The **team of agents** (the 12 listed in the console) is defined in [expert-roster.md](expert-roster.md). The four entries below are **app features run inside Functions**, owned by `media-relations-strategist`; `qa-accessibility` is superseded by `qa-engineer`.
 
 | Agent | Model | Personality / job |
 |---|---|---|

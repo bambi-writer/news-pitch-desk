@@ -19,6 +19,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 | 07 | [Security](07-agent-console-security.md) | Owner login, one-repo token, path allow-list, no browser secrets, rate limits, prompt injection from news |
 | 08 | [Long-running jobs](08-long-running-jobs.md) | Scheduled (30 s) → background (15 min) ingest; polling; idempotency |
 | 09 | [Testing and accessibility](09-testing-accessibility.md) | ADA Title II / WCAG baseline, fixtures instead of live APIs, a11y checks |
+| — | [Expert roster (agent team)](expert-roster.md) | The 12 agents that design, build, test, deploy and run the console; shared skills matrix; architecture decision check |
 | 10 | [Sources and open questions](10-sources-and-open-questions.md) | URLs, discrepancies, unverified claims, owner decisions, open questions |
 
 ## Headline findings
