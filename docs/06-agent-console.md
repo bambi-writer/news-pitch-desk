@@ -90,7 +90,7 @@ Define a **client tool** **[V]** (our code runs it) whose execution has *no side
   "input_schema": {
     "type": "object",
     "properties": {
-      "path":      { "type": "string", "description": "Repo-relative path, e.g. docs/script-template.md" },
+      "path":      { "type": "string", "description": "Repo-relative path, e.g. config/beats.json or docs/pitch-style.md" },
       "content":   { "type": "string", "description": "Complete new file content" },
       "summary":   { "type": "string", "description": "One-line commit subject" },
       "rationale": { "type": "string" }
@@ -130,8 +130,18 @@ One tool call = one file = one commit. The Contents API writes a single file per
 
 | Can | Cannot |
 |---|---|
-| Chat, draft docs, scripts, templates, copy | Commit anything without a human click |
+| Chat, draft docs, pitch templates, tune beat search terms (`config/beats.json`) and outlet tiers | Commit anything without a human click |
 | Propose changes to allow-listed paths | Touch auth, functions, workflows, build config, other agents' prompts (doc 07) |
 | See the conversation the user typed | See env vars, tokens, or other users' data |
 
-Whether agents see guest data at all (e.g. a producer agent reading a request) is a design choice. Default **no**; add narrow, read-only tools later. **[R]**
+Whether agents see app data (stories, reporter notes) is a design choice. Default **no**; add narrow, read-only tools later. **[R]**
+
+## 7. Suggested agent roster for this project **[R]**
+
+| Agent | Model | Personality / job |
+|---|---|---|
+| `angle-finder` | sonnet | Sharp news editor: turns a headline into 3 pitchable business-school angles, flags tone-deaf risk |
+| `pitch-writer` | sonnet | Concise, AP-style media relations pro: 120-word pitches, subject lines, follow-ups |
+| `beat-tuner` | haiku | Methodical analyst: proposes changes to `config/beats.json` search terms when results are noisy or thin |
+| `reporter-researcher` | sonnet | Careful researcher: summarizes a reporter's recent coverage and suggests a relationship-building approach (no contact scraping) |
+| `qa-accessibility` | sonnet | Strict reviewer: checks proposed UI copy/docs for clarity and accessibility |

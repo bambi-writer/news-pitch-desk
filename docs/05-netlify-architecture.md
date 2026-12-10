@@ -22,17 +22,20 @@ flowchart LR
   F1 -->|202 + job id| F2
   F2 --> BL
   UI -->|poll job status| F1
-  F1 & F2 --> CAL[Calendly API]
+  F2 --> GD[GDELT news API]
+  F2 --> OA[OpenAlex API]
+  F2 --> NEWS[News article pages<br/>byline lookup]
+  F2 --> PUSH[Web Push services]
   F1 & F2 --> CLD[Claude API]
   F1 --> GH[GitHub Contents API]
-  CALW[Calendly webhooks] --> F1
+  SCH[Scheduled fn every 30 min] --> F2
   GH -->|push → build| Netlify
 ```
 
 Principles **[R]**:
-1. **The browser holds no secrets.** Every third-party call (Calendly, Claude, GitHub) is made from a function; keys come from env vars.
+1. **The browser holds no secrets.** Every third-party call (GDELT, OpenAlex, Claude, GitHub, push) is made from a function; keys come from env vars.
 2. **Static first.** The PWA is plain static output (vanilla/Preact/Vite, framework left to the build team) served from the CDN; functions exist only for things that need a secret, a webhook endpoint, or server-side validation.
-3. **State lives in Blobs** (booking requests, job records, agent proposals, audit log). No separate database for v1.
+3. **State lives in Blobs** (articles, stories, experts, reporters, pitches, alerts, job records, agent proposals, audit log). No separate database for v1.
 4. **Anything that can exceed ~25 s runs as a background job** (doc 08).
 
 ## 2. Proposed repo layout **[R]**
@@ -45,19 +48,22 @@ Principles **[R]**:
 ├─ docs/                   # this folder
 ├─ public/                 # manifest.webmanifest, icons, sw.js, offline.html
 ├─ src/                    # PWA UI
-│  ├─ booking/             # intake, slot picker, status
-│  ├─ script/              # script preview
+│  ├─ today/               # ranked opportunities
+│  ├─ story/               # story detail, expert + reporter suggestions, pitch draft
+│  ├─ reporters/ experts/ beats/ alerts/
 │  └─ console/             # Agent Console UI (doc 06)
 ├─ netlify/functions/
-│  ├─ slots.mts            # GET availability (Calendly)
-│  ├─ requests.mts         # create/list/get booking requests
-│  ├─ confirm-booking.mts  # producer action → POST /invitees
-│  ├─ calendly-webhook.mts
-│  ├─ script-generate.mts  # background: Claude → Blobs
+│  ├─ ingest-schedule.mts  # schedule: "*/30 * * * *" (≤30 s) → triggers ingest job
+│  ├─ ingest-job.mts       # background: GDELT → dedupe/cluster → Haiku score → spikes → alerts
+│  ├─ bylines-job.mts      # background: fetch article pages for high-score stories
+│  ├─ experts-refresh.mts  # schedule weekly → background OpenAlex import
+│  ├─ pitch-draft.mts      # background: Claude Sonnet pitch for a story/expert/reporter
+│  ├─ api.mts              # read endpoints: stories, reporters, experts, alerts (owner session)
+│  ├─ push-subscribe.mts   # save/delete push subscription
 │  ├─ jobs.mts             # job status polling
 │  ├─ console-login.mts / console-agents.mts / console-chat.mts
 │  ├─ console-proposals.mts  # list / approve / reject
-│  └─ _lib/                # auth, allowlist, rate limit, calendly, github, claude
+│  └─ _lib/                # auth, allowlist, rate limit, gdelt, openalex, bylines, push, github, claude
 └─ tests/
 ```
 
@@ -89,7 +95,7 @@ export const config: Config = { path: "/api/hello", method: "GET" };
 Useful `Context` members: `cookies.get/set/delete` (sessions), `ip` (rate limiting), `waitUntil()` (work after the response; still bound by the execution limit), `requestId`, `deploy.context`. **[V]**
 Cookie caveat: `netlify.app` is on the Public Suffix List, so cross-subdomain cookies need a **custom domain**. Single-host cookies are fine. **[V]**
 
-Background mode: `export const config = { background: true, path: "/api/jobs/script" }`: the client gets an immediate **empty `202`**, the handler's return value is discarded, there is **no streaming**, failures retry after 1 min then 2 min. Available on credit-based plans (Free, Personal, Pro) and Enterprise; **not on Legacy plans except Enterprise.** **[V]** → check which plan the college team is on.
+Background mode: `export const config = { background: true, path: "/api/jobs/pitch" }`: the client gets an immediate **empty `202`**, the handler's return value is discarded, there is **no streaming**, failures retry after 1 min then 2 min. Available on credit-based plans (Free, Personal, Pro) and Enterprise; **not on Legacy plans except Enterprise.** **[V]** → check which plan the college team is on.
 
 Built-in rate limiting in function `config` **[V]**: `rateLimit: { windowLimit, windowSize, aggregateBy: ["ip","domain"] }`. Rules for functions **cannot** go in `netlify.toml`; enforcement can lag up to 10 s; rule counts per project: 2 (Free/Personal), 5 (Pro/Enterprise), 100 (Enterprise HP Edge). `windowSize` max 180 s.
 
@@ -97,7 +103,7 @@ Built-in rate limiting in function `config` **[V]**: `rateLimit: { windowLimit, 
 
 Key/value store, "optimized for frequent reads and infrequent writes", available in functions, edge functions, build plugins, and CLI.
 
-- `getStore("name")` → **site-wide** store; persists across deploys and deploy contexts. `getDeployStore()` → per-deploy (wiped with deploy; don't use for bookings).
+- `getStore("name")` → **site-wide** store; persists across deploys and deploy contexts. `getDeployStore()` → per-deploy (wiped with deploy; don't use for app data).
 - **Last write wins** on the same key. Use `set(key, value, { onlyIfNew: true })` to claim a key and `{ onlyIfMatch: etag }` for compare-and-swap. This is our concurrency primitive for job locks and counters.
 - **Consistency:** by default a new blob is globally available immediately, but **updates and deletes can take up to 60 s** to propagate; opt in to **`consistency: "strong"`** per store or per read. Use strong for job status, sessions, and rate-limit counters.
 - Limits: store name ≈ 64 bytes, key ≤ 600 bytes, no leading `/`, object ≤ 5 GB, metadata ≤ 2 KB. Not a query engine: design keys for direct lookup (`requests/<id>`, `jobs/<id>`, `proposals/<id>`, `audit/<yyyy-mm-dd>/<ts>`), keep small index blobs for lists.
@@ -106,16 +112,18 @@ Proposed stores **[R]**:
 
 | Store | Contents | Strong reads? |
 |---|---|---|
-| `requests` | booking request records | on write paths |
-| `scripts` | script drafts/versions | no |
+| `articles`, `stories` | ingested news, clustered stories, scores | on dedupe writes |
+| `experts`, `reporters` | auto-built directories + owner curation | on owner edits |
+| `pitches`, `alerts`, `push` | drafts, alert log, push subscriptions | `push`: yes |
+| `baselines`, `runs` | spike baselines per beat; ingest run log, 429 backoff state | **yes** |
 | `jobs` | background job records | **yes** |
 | `proposals` | agent change proposals + diffs | **yes** |
 | `sessions` / `ratelimit` | console sessions, counters | **yes** |
 | `audit` | append-only events | no |
 
-⚠ Blobs is **not** transactional and holds personal data (guest names/emails). Retention and public-records rules apply (doc 01 §7).
+⚠ Blobs is **not** transactional and holds reporter names and the owner's notes. Public-records rules may apply (doc 01 §9, doc 03 Part C).
 
-Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Functions overview **[V]**; we did not research it. If relational queries become necessary (reporting across bookings), evaluate it before adding an external DB. **[U]**
+Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Functions overview **[V]**; we did not research it. If relational queries become necessary (e.g. reporting across stories and pitches), evaluate it before adding an external DB. **[U]**
 
 ## 5. Environment variables **[V]**
 
@@ -128,8 +136,11 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 
 | Variable | Used by | Notes |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | chat, script jobs | Functions scope; set a monthly spend cap in the Anthropic console **[U]** |
-| `CALENDLY_PAT`, `CALENDLY_WEBHOOK_KEY`, `CALENDLY_*` URIs | Calendly functions | doc 02 |
+| `ANTHROPIC_API_KEY` | scoring, pitch drafts, console chat | Functions scope; set a monthly spend cap in the Anthropic console **[U]** |
+| `OPENALEX_API_KEY` | expert import | doc 03 (free key, $1/day) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | web push | doc 04 §2a |
+| `APP_PASSWORD_HASH` | owner login for the main app (single user) | same scheme as console, doc 07 |
+| *(none for GDELT)* | news | no key required |
 | `GITHUB_TOKEN` | proposal approval commit | fine-grained PAT, one repo (doc 07) |
 | `GITHUB_REPO` (`owner/name`), `GITHUB_BRANCH` | same | non-secret |
 | `CONSOLE_PASSWORD_HASH`, `SESSION_SECRET` | console auth | doc 07 |

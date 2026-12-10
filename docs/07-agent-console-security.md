@@ -1,6 +1,6 @@
 # 07 · Agent Console security
 
-Evidence legend: **[V]** verified in docs (GitHub, Netlify, MDN, Calendly), **[R]** our recommendation, **[U]** unverified. This is a threat-model-driven checklist; the build team should treat every **[R]** item as a requirement unless the owner explicitly accepts the risk.
+Evidence legend: **[V]** verified in docs (GitHub, Netlify, MDN), **[R]** our recommendation, **[U]** unverified. This is a threat-model-driven checklist; the build team should treat every **[R]** item as a requirement unless the owner explicitly accepts the risk.
 
 ## 1. What we're protecting
 
@@ -8,8 +8,8 @@ Evidence legend: **[V]** verified in docs (GitHub, Netlify, MDN, Calendly), **[R
 |---|---|
 | `ANTHROPIC_API_KEY` | Unbounded spend; abuse of the key |
 | `GITHUB_TOKEN` | Arbitrary code pushed → deployed to every user's phone |
-| `CALENDLY_PAT` | Fake/cancelled bookings, invitee data exposure |
-| Guest data in Blobs | Privacy and public-records exposure |
+| `OPENALEX_API_KEY`, `VAPID_PRIVATE_KEY` | Budget drain; spoofed push alerts to the owner's phone |
+| Reporter notes, pitches, push subscriptions in Blobs | Privacy, relationship damage, public-records exposure |
 | The deployed site itself | A malicious commit (or service worker) persists on users' devices |
 
 The riskiest capability is **"an LLM output can become a commit that auto-deploys."** Everything below exists to make that path require a human, a narrow scope, and an audit trail.
@@ -28,7 +28,7 @@ The riskiest capability is **"an LLM output can become a commit that auto-deploy
 
 ## 3. Password gate
 
-Netlify offers platform-level protection (basic password protection, or "team login protection" which exposes `context.user`, available for functions deployed on/after **Oct 5, 2026**) **[V]**; plan availability for each was not verified **[U]**. Platform protection would also gate the public booking pages, which we do *not* want, so implement an **application-level gate for `/console` and `/api/console/*`** **[R]**:
+Netlify offers platform-level protection (basic password protection, or "team login protection" which exposes `context.user`, available for functions deployed on/after **Oct 5, 2026**) **[V]**; plan availability for each was not verified **[U]**. This app has a single owner, so platform protection of the whole site is a reasonable *extra* layer. Still implement an **application-level gate for `/console` and `/api/console/*`** **[R]**:
 
 1. `POST /api/console/login {password}`.
 2. Compare to `CONSOLE_PASSWORD_HASH` (scrypt or argon2id hash, per-secret salt) with constant-time comparison. Never store or log the plaintext password.
@@ -37,6 +37,9 @@ Netlify offers platform-level protection (basic password protection, or "team lo
 5. **CSRF** (cookie auth): `SameSite=Strict` **and** require a custom header (`X-Console: 1`) **and** verify `Origin`/`Host` on every state-changing request. MDN warns that push/subscription-style endpoints in particular need CSRF protection. **[V]**
 6. Cookies are scoped to one host; cross-subdomain cookies would need a custom domain, because `netlify.app` is on the Public Suffix List. **[V]**
 7. **Limitation to document:** one shared password gives no per-person accountability. Record an `actor` label chosen at login (not trusted for security) and plan an upgrade to individual identity (Netlify Identity / SSO) **[R]**.
+
+### 3a. The main app is private too
+This is a single-owner tool holding reporter notes, pitch drafts and push subscriptions, so **every page and `/api/*` route requires the owner session** (same scheme, `APP_PASSWORD_HASH`). The Agent Console can share that login or use a second password; recommend the same login plus a re-entry of the password before **Approve** **[R]**. Only the attribution/footer and a login page are public. Add `X-Robots-Tag: noindex` site-wide.
 
 ## 4. GitHub token
 
@@ -60,13 +63,14 @@ Enforced **server-side on both proposal creation and approval**; the model's out
 ```
 ALLOW (examples; owner to finalise)
   docs/**                     (markdown only)
-  src/content/**              (copy, script templates, FAQ)
+  config/beats.json, config/outlets.json   (validate as JSON + schema before commit)
+  src/content/**              (copy, pitch templates, help text)
   public/images/**            (no SVG with scripts; or disallow svg)
 
 DENY (always wins over ALLOW)
   .github/**                  workflows = arbitrary code with repo secrets
   netlify.toml, _headers, _redirects
-  netlify/functions/**        includes auth, console, github, calendly code
+  netlify/functions/**        includes auth, console, github, push, ingest code
   .claude/**                  agent prompts: letting agents edit agents = persistent prompt injection
   package.json, *lock*, scripts/**   supply-chain / build-time execution
   public/sw.js, public/manifest.webmanifest   a bad service worker persists on devices
@@ -92,18 +96,19 @@ Layered **[R]** (Netlify facts **[V]**):
 
 | Layer | Setting |
 |---|---|
-| Netlify code rule on each console function | e.g. login 10/min/IP; chat 20/min/IP via `config.rateLimit` (`aggregateBy: ["ip","domain"]`). Counting is asynchronous: **up to ~10 s of overshoot**. Plan limits: **2 rules/project (Free/Personal), 5 (Pro/Enterprise)**; spend them on login, chat, approve, booking-create, webhook |
+| Netlify code rule on each console function | e.g. login 10/min/IP; chat 20/min/IP via `config.rateLimit` (`aggregateBy: ["ip","domain"]`). Counting is asynchronous: **up to ~10 s of overshoot**. Plan limits: **2 rules/project (Free/Personal), 5 (Pro/Enterprise)**; spend them on login, chat, approve, pitch-draft, push-subscribe |
 | App-level per-session budget | N messages/hour and a **daily input+output token budget** stored in Blobs (CAS with `onlyIfMatch`, strong reads). Best effort, since Blobs isn't transactional |
 | Per-request caps | `max_tokens`, max history, max proposal size, max 1 in-flight chat per session |
-| Vendor-side | Spend limit on the Anthropic workspace **[U]** (verify exact setting); GitHub's own API limits; Calendly limits (doc 02) |
+| Vendor-side | Spend limit on the Anthropic workspace **[U]** (verify exact setting); GitHub's own API limits; GDELT's ~1 request/5 s (doc 02); OpenAlex $1/day (doc 03) |
 | Kill switch | `CONSOLE_ENABLED=false` → all console endpoints return 503; redeploy-free via UI env change (new deploy needed for env changes to take effect; verify) **[U]** |
 
 ## 8. Prompt-injection and "confused deputy" risks **[R]**
 
-- Anything an agent reads can contain instructions (guest bios, pasted emails, scraped pages). The **approval gate is the real control**; don't rely on prompt wording.
+- Anything an agent reads can contain instructions (news headlines, article pages fetched for bylines, pasted emails). The **approval gate is the real control**; don't rely on prompt wording.
 - Show the **entire diff**, not the model's summary, and reject proposals whose summary doesn't match the diff size/scope.
 - Commit **exactly the stored, hashed content**; refuse if the file's current SHA changed since the proposal.
-- Keep guest-data-reading tools **out of** agents that can propose changes (separation of duties), or label guest text as untrusted and strip tool permission when it's present.
+- **News content is attacker-controllable**: anyone can publish an article that GDELT ingests. Never give agents that read news/article text the `propose_change` tool in the same context; label fetched text as untrusted (separation of duties).
+- The scoring prompt treats headlines as data; validate its JSON output strictly and ignore any extra fields.
 - Agents never receive secrets or env; function code never interpolates them into prompts.
 
 ## 9. Logging and audit

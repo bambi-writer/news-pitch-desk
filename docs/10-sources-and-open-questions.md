@@ -1,96 +1,101 @@
 # 10 · Sources, confidence, and open questions
 
-Research date: **2026-12-10**. All pages were read through a scraping service because direct fetches from this build environment are blocked for some hosts. Where a page was a JavaScript-rendered reference (e.g. the Calendly API reference), field-level detail was sometimes collapsed and is flagged **[U]**.
+Research date: **2026-12-10**. Pages were read through a scraping service, because direct fetches from this build environment are blocked for some hosts. **[V]** = primary docs, **[V2]** = reputable secondary source citing primary docs.
 
 ## 1. Sources actually read
 
-### Calendly
-- Developer docs home: https://developer.calendly.com/docs/getting-started/overview
-- API introduction: https://developer.calendly.com/api-docs/overview/api/reference
-- FAQ (plans, reschedule/cancel, token revocation, UTM): https://developer.calendly.com/docs/getting-started/frequently-asked-questions
-- Authentication overview: https://developer.calendly.com/docs/authentication/overview
-- Personal access tokens: https://developer.calendly.com/docs/authentication/how-to-authenticate-with-personal-access-tokens (listed in search; summary only)
-- Rate limits: https://developer.calendly.com/api-docs/overview/rate-limits
-- Schedule events with AI agents (Scheduling API guide): https://developer.calendly.com/docs/api-guides/schedule-events-with-ai-agents
-- Create Event Invitee: https://developer.calendly.com/api-docs/calendly-api/scheduled-events/create-event-invitee
-- Webhooks overview: https://developer.calendly.com/docs/webhooks/overview
-- Create Webhook Subscription (search excerpt): https://developer.calendly.com/api-docs/calendly-api/webhooks/create-webhook-subscription
+### News data (doc 02)
+- GDELT DOC 2.0 API announcement, the official parameter reference: https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/ **[V]**
+- GDELT Cloud's developer guide to the GDELT Project APIs (parameters, 429 behaviour, terms; cites primary sources): https://gdeltcloud.com/gdelt-api **[V2]**
+- NewsAPI.org pricing and plan terms: https://newsapi.org/pricing **[V]**
+- News API comparisons (free-tier landscape only): newscatcherapi.com/blog-posts/best-news-apis, apiserpent.com/blog/newsapi-org-alternatives **[V2, vendor-authored, low weight]**
 
-### Google Forms
-- Overview: https://developers.google.com/workspace/forms/api/guides
-- API changes (unpublished-by-default): https://developers.google.com/workspace/forms/api/guides/api-changes-to-google-forms
-- Usage limits (search excerpt): https://developers.google.com/workspace/forms/api/limits
-- Push notifications (search excerpt): https://developers.google.com/workspace/forms/api/guides/push-notifications
-- OAuth scopes list (search excerpt): https://developers.google.com/identity/protocols/oauth2/scopes
-- Auth troubleshooting (search excerpt): https://developers.google.com/workspace/forms/api/troubleshoot-authentication-authorization
+### Experts (doc 03)
+- OpenAlex pricing / free daily budget / CC0: https://help.openalex.org/access/pricing/ **[V]**
+- OpenAlex API reference: https://help.openalex.org/api/ (search result summary) **[V]**
+- OpenAlex Authors reference (filterable fields incl. `last_known_institutions.id`, `topics.id`): https://openalex.mintlify.app/api-reference/authors **[V]**
+- openalexR client docs (example author queries, per-call cost metadata): https://docs.ropensci.org/openalexR/ **[V2]**
 
-### PWA / MDN / Capacitor
+### PWA / MDN / Capacitor (doc 04)
 - Making PWAs installable: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable
-- Push API (incl. browser compat table): https://developer.mozilla.org/en-US/docs/Web/API/Push_API
-- Capacitor docs: https://capacitorjs.com/docs
-- (Secondary, low confidence) PWA vs Capacitor blog posts and forum threads from a web search, used only to flag questions
+- Push API (incl. browser compat): https://developer.mozilla.org/en-US/docs/Web/API/Push_API
+- Capacitor: https://capacitorjs.com/docs
 
-### Netlify
+### Netlify (docs 05, 07, 08)
 - Functions overview: https://docs.netlify.com/build/functions/overview/
-- Functions API reference (streaming, Context, Config, rateLimit): https://docs.netlify.com/build/functions/api.md
+- Functions API reference (streaming, Context, Config, `rateLimit`, `schedule`): https://docs.netlify.com/build/functions/api.md
 - Functions configuration (default limits table): https://docs.netlify.com/build/functions/configuration.md
 - Background Functions: https://docs.netlify.com/build/functions/background-functions/
 - Functions usage and billing: https://docs.netlify.com/build/functions/usage-and-billing.md
 - Netlify Blobs: https://docs.netlify.com/build/data-and-storage/netlify-blobs.md
 - Environment variables overview: https://docs.netlify.com/build/environment-variables/overview.md
 - Rate limiting: https://docs.netlify.com/manage/security/secure-access-to-sites/rate-limiting.md
-- Lambda compatibility (search excerpt, legacy streaming limit): https://docs.netlify.com/build/functions/lambda-compatibility/
+- Lambda compatibility (legacy streaming limit, excerpt): https://docs.netlify.com/build/functions/lambda-compatibility/
 
-### Claude API
-- Models overview (via docs index): https://platform.claude.com/docs/en/models/overview
-- Streaming (search excerpt): https://platform.claude.com/docs/en/build-with-claude/streaming
-- Stop reasons / tool use loop (search excerpt): https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
-- Using the Messages API (search excerpt): https://platform.claude.com/docs/en/build-with-claude/working-with-messages
-- Tool use overview (search excerpt): https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview
+### Claude API (docs 01, 05, 06)
+- Models overview (IDs, prices, limits): https://platform.claude.com/docs/en/models/overview
+- Streaming: https://platform.claude.com/docs/en/build-with-claude/streaming (excerpt)
+- Stop reasons / tool-use loop: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons (excerpt)
+- Using the Messages API: https://platform.claude.com/docs/en/build-with-claude/working-with-messages (excerpt)
+- Tool use overview: https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview (excerpt)
 
-### GitHub
-- REST: repository contents (create or update file contents; fine-grained token permissions): https://docs.github.com/en/rest/repos/contents
+### GitHub (docs 06, 07)
+- REST: repository contents (create/update file; fine-grained token permissions): https://docs.github.com/en/rest/repos/contents
 
-### Accessibility law
-- ADA.gov fact sheet on the Title II web rule: https://www.ada.gov/resources/2024-03-08-web-rule/
+### Accessibility law (doc 09)
+- ADA.gov Title II web rule fact sheet: https://www.ada.gov/resources/2024-03-08-web-rule/
 - ADA.gov first steps and deadlines: https://www.ada.gov/resources/web-rule-first-steps/
-- Federal Register IFR (April 20, 2026): https://www.federalregister.gov/documents/2026/04/20/2026-07663/extension-of-compliance-dates-for-nondiscrimination-on-the-basis-of-disability-accessibility-of-web
+- Federal Register IFR extending dates (April 20, 2026): https://www.federalregister.gov/documents/2026/04/20/2026-07663/extension-of-compliance-dates-for-nondiscrimination-on-the-basis-of-disability-accessibility-of-web
 
-## 2. Discrepancies and caveats found
+### Archived (podcast concept; see `archive/`)
+Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed in the archived files.
+
+## 2. Discrepancies and caveats
 
 | Item | Detail |
 |---|---|
-| Netlify streaming limit | Functions API reference: **60 s / 20 MB**. Lambda-compatibility page: **10 s** (legacy format). Treat 60 s as correct for the modern handler; benchmark. |
-| Calendly free-plan booking | API works on Free, but `POST /invitees` is capped at **5/day**. "Works on Free" is true yet misleading for production. |
-| Calendly reschedule | **No API endpoint**; only `reschedule_url`. |
-| Google Forms | Default-unpublished since June 30, 2026; no response-submit method found. |
-| Netlify env-var scopes | Pro/Enterprise only. On lower plans, secrets are visible to the build too. |
-| iOS push | MDN table shows Push API from iOS 16.4; footnote text (home-screen requirement) not read. |
-| Agent-file format | `.claude/agents` frontmatter details come from Claude Code convention, not re-verified here. |
+| GDELT rate limit | Unpublished. A 429 body says "one every 5 seconds"; a guide saw 429s at 30 s spacing. Netlify shares IPs. **Design for failure** (doc 02 §3). |
+| GDELT bylines | Not provided. Reporter discovery depends on fetching article pages, which some sites block or paywall. |
+| NewsAPI.org free plan | Dev-only terms + 24 h delay make it unusable for newsjacking. |
+| Netlify streaming limit | Functions API ref: 60 s / 20 MB; Lambda-compat page: 10 s (legacy). Benchmark. |
+| Netlify env-var scopes | Pro/Enterprise only; on lower plans secrets are visible to builds too. |
+| iOS web push | MDN shows Push API from iOS 16.4; Home-Screen requirement not confirmed from the footnote. |
+| OpenAlex granularity | University-level institution, not college; author disambiguation imperfect. |
+| Agent-file format | `.claude/agents` frontmatter from Claude Code convention; not re-verified. |
 
-## 3. Claims marked [U] to verify before building
+## 3. Claims marked [U] to verify during build
 
-1. Calendly: invitee object's full field list; behavior of unmatched `questions_and_answers`; whether `POST /invitees` is idempotent; multi-host/collective event support under the college's plan; any API for multi-candidate times or polls (none found).
-2. Google: whether a service account can read responses of a form shared with it; consent-screen verification for internal domain apps; Pub/Sub push wiring.
-3. Netlify: availability of password protection / team login protection / Secrets Controller on the college plan; `included_files`-style bundling of `.claude/agents`; env-var change → redeploy requirement; Netlify Database.
-4. GitHub: org policy on fine-grained PATs; branch-protection interaction; multi-file atomic commits via Git Data API.
-5. Anthropic: workspace spend-limit setting name and location; SDK behavior for long non-streaming requests.
-6. Policy/legal: Florida public-records handling of guest submissions; university rules about sending guest data to an AI vendor; which ADA population bucket and internal accessibility standard applies; Apple review guideline text for wrapped web apps.
+1. GDELT: live ArtList JSON key names; ingestion lag; max practical query length; 429 frequency from Netlify; `sourcecountry` code form.
+2. Byline extraction success rates on the major national business outlets (WSJ, Bloomberg, Reuters, CNBC, NYT, AP, Axios, Fortune, Business Insider, Forbes, MarketWatch, trade press).
+3. OpenAlex: how the API key is passed; exact author JSON (topics shape); topic IDs for each beat.
+4. Web push: `web-push` library on Netlify Functions; iOS Home-Screen requirement; 410 handling.
+5. Netlify: plan features (password protection, Secrets Controller, env scopes); bundling of `.claude/agents`; env change → redeploy.
+6. GitHub: fine-grained PAT org policy; branch protection; multi-file commits.
+7. Anthropic: workspace spend-limit setting.
+8. Policy: whether reporter notes stored by a public-university employee are public records; university AI-use policy; accessibility office expectations.
 
-## 4. Open questions for the owner (Media Relations)
+## 4. Decisions made by the owner (2026-12-10)
 
-1. **Calendly plan and admin:** Which plan does the college have (Free / Standard / Teams / Enterprise)? Who can create the PAT and is there a service account? Do the two shows already have event types, hosts and availability rules?
-2. **Room model:** Who holds the room, and where does its calendar live (Outlook, Google, a booking system)? What's the **room number** source of truth (the project README says the app should "confirm timing, room number")? Is manual producer confirmation acceptable for v1?
-3. **Who confirms?** One producer, a shared inbox, or the Dean's assistant? Notifications by email: which sender/provider is approved (no email service has been researched)?
-4. **Guests:** Do alumni and external partners need accounts, or is a no-login request + tokenized link acceptable? Any identity verification needed for internal-only guests?
-5. **Netlify:** Plan (credit-based vs legacy), custom domain (needed for cookie scope flexibility), team members, existing site?
-6. **GitHub:** Is `main` protected? Should approved agent commits go live immediately, or land on a branch/preview first? Who owns the bot account/PAT?
-7. **Console users:** how many people, and is a shared password acceptable for v1?
-8. **Anthropic account:** Which org/workspace owns the key, and what monthly budget cap?
-9. **Compliance:** Records-retention rules, AI-use policy, accessibility office contact.
-10. **Google Forms:** Is there a mandate to use Forms (e.g. an existing form/Sheet staff rely on)?
-11. **Branding:** names, logos, colors, the Dean's voice guide for script prompts.
+- **Pivot** from podcast booking to **Newsjacking Pitch Desk** for the class assignment.
+- **Single user** (the owner), focused on the owner's business beats: supply chain, economics, inflation, marketing, and related.
+- Reporter list must **grow automatically** beyond reporters the owner loads manually.
+- **Alerts** when a relevant news event breaks.
+- Agent-proposed changes **wait for the owner's review** before going live.
+- **No AI budget**: design for a few dollars per month (Haiku for scoring, Sonnet only on demand) and set a hard spend cap.
+- Has a **Netlify account**.
 
-## 5. Repository state at time of research
+## 5. Open questions for the owner
 
-The repo contained only a `README.md` and no `.claude/agents/` directory, so the agent roster described in doc 06 does not exist yet. Documentation is the first commit; no application code has been written.
+1. **Beats:** confirm the starting list and any Florida-specific hooks (insurance, hurricanes, tourism, housing, ports).
+2. **University name for OpenAlex:** OK to import real faculty for the class demo, or use a different/sample institution? (Faculty data is public, but consider telling them.)
+3. **Priority reporters:** any to star as *Cultivating* from day one?
+4. **Outlet tiers:** which outlets count as "national" for you (helps ranking)?
+5. **Alert volume:** max alerts per day and quiet hours?
+6. **Netlify plan:** Free / Personal / Pro (affects env-var scopes and rate-limit rule count)?
+7. **GitHub:** is `main` protected? Should agent commits go to a branch with a Deploy Preview first (matches "wait until I review")?
+8. **Assignment brief:** any required APIs, frameworks or deliverables (tests, accessibility report, demo video) the docs should account for?
+9. **Repo name:** keep `podcast-booking`, or rename to match the new project? (Renaming changes the URL and the token setup.)
+
+## 6. Repository state
+
+Docs only; no application code yet; no `.claude/agents/` directory. Suggested roster in doc 06 §7.

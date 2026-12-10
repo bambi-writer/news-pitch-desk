@@ -13,14 +13,17 @@ Evidence legend: **[V]** verified in Netlify docs (2026-12-10), **[R]** recommen
 
 Also: Free, Personal and Pro (credit-based) and Enterprise plans have background functions; **Legacy plans don't** (except Enterprise). Check the plan first (doc 10).
 
-Claude calls are I/O-bound; a long wait for tokens counts against the function clock. Rough planning figures, to be **benchmarked** in this deployment **[U]**: a short chat reply fits easily; a 3,000-token script on Sonnet is typically seconds to tens of seconds; multi-step agent loops (tool call → result → tool call) multiply that.
+Claude calls are I/O-bound; a long wait for tokens counts against the function clock. Rough planning figures, to be **benchmarked** in this deployment **[U]**: a short chat reply fits easily; a 400-token pitch on Sonnet is seconds; scoring ~100 headlines with Haiku is a few batched calls; multi-step agent loops (tool call → result → tool call) multiply that.
 
 ## 2. Pick the pattern by job type **[R]**
 
 | Job | Pattern | Why |
 |---|---|---|
 | Chat reply (≤ ~2K tokens) | **Stream** from a sync function, cap `max_tokens` | Feels instant; fits in 60 s |
-| Script draft (≈3-6K tokens) | **Background job** + poll | Safe margin; result must be persisted anyway |
+| News ingest (GDELT calls spaced ≥ 6 s + Haiku scoring + spike math) | **Scheduled fn (≤ 30 s) → background job** | GDELT pacing alone can exceed 30 s |
+| Byline lookups (several article fetches) | **Background job**, per high-score story | Slow third-party sites; 8 s timeout each |
+| Pitch draft (≈ 400-800 tokens) | Background job + poll (or stream if < 20 s measured) | Result is saved with the story anyway |
+| Weekly OpenAlex expert refresh | Scheduled → background job | Pagination |
 | Multi-step agent task (several tool calls, reading files, drafting a proposal) | **Background job** that checkpoints after each step | 15 min budget, resumable |
 | > 15 min or very large batch | **Split into jobs** or use Anthropic **Message Batches** (50% cheaper, async) | Beyond one function's life |
 | Periodic maintenance (renew Google watch, expire proposals/share links) | **Scheduled function** (≤ 30 s) that enqueues background jobs | Cron cap is short |
@@ -60,9 +63,9 @@ Rules **[R]**:
 Job record **[R]**:
 
 ```jsonc
-{ "id": "", "type": "script|agent_task", "status": "queued|running|succeeded|failed|cancelled",
+{ "id": "", "type": "ingest|bylines|pitch|experts|agent_task", "status": "queued|running|succeeded|failed|cancelled",
   "attempt": 1, "createdAt": "", "updatedAt": "", "progress": { "step": 2, "of": 5, "text": "…" },
-  "inputRef": "requests/<id>", "result": { "blobKey": "scripts/<id>/v1" }, "error": null,
+  "inputRef": "stories/<id>", "result": { "blobKey": "pitches/<id>/v1" }, "error": null,
   "cancelRequested": false, "usage": { "inputTokens": 0, "outputTokens": 0 } }
 ```
 
@@ -73,9 +76,9 @@ Job record **[R]**:
 - If a stream is cut at the limit, the client shows the partial text with a "Continue" button that resends history (the Messages API is stateless **[V]**).
 - Don't use `context.waitUntil` for long work: it extends the function but is still bound by its execution limit and still bills. **[V]**
 
-## 5. Webhooks need the same discipline
+## 5. Scheduled ingest needs the same discipline
 
-Calendly gives **10 s to connect and 15 s to read**, and retries failures for 24 h before disabling the subscription **[V]**. The webhook function should verify, enqueue, and return 200 immediately, doing slow work in a background job. Don't call Claude inside it.
+Scheduled functions are capped at **30 s** **[V]** and GDELT wants ≥ 5 s between requests **[V2]**. The scheduled function should only: check the backoff state in `runs`, claim a run lock (`onlyIfNew` on `runs/<slot>`), and trigger the background `ingest-job` with the run ID. All GDELT calls, scoring, spike math and alert sending happen in the background job. Overlapping runs are prevented by the lock; a run that finds the previous one still `running` exits.
 
 ## 6. Cost and abuse guards for jobs **[R]**
 
@@ -83,7 +86,7 @@ One active job per user per type; daily token budget (doc 07); show estimated co
 
 ## 7. To benchmark before committing the design
 
-1. Median and p95 latency of a 3K-token Sonnet 5.5 script from a deployed function (`cmh` region).
+1. Median and p95 latency of a Sonnet 5.5 pitch draft and a batched Haiku scoring call from a deployed function (`cmh` region); GDELT 429 rate from Netlify.
 2. Whether 60 s streaming holds in practice, and behavior at cutoff.
 3. Background function start latency and polling cadence feel.
 4. Blobs strong-read latency for job polling.

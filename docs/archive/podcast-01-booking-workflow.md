@@ -1,6 +1,6 @@
 # 01 · Use case and booking workflow
 
-> **Evidence legend** used across these docs: **[V]** = read in the official documentation on 2026-12-10 (URL in [10-sources-and-open-questions.md](10-sources-and-open-questions.md)); **[R]** = our recommendation or design judgment; **[U]** = unverified, needs confirmation before anyone builds on it.
+> **Evidence legend** used across these docs: **[V]** = read in the official documentation on 2026-12-10 (URL in [10-sources-and-open-questions.md](../10-sources-and-open-questions.md)); **[R]** = our recommendation or design judgment; **[U]** = unverified, needs confirmation before anyone builds on it.
 
 ## 1. The problem
 
