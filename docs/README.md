@@ -30,7 +30,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 5. **Experts come from the owner's upload** of the FAU college faculty directory (CSV/Excel), stored behind the login, not in the repo. OpenAlex can add research topics. The owner flips **Media-ready** before anyone is pitched.
 6. **Costs stay at a few dollars a month:** Haiku 5.5 for scoring, Sonnet 5.5 only when the owner clicks "Draft pitch".
 7. **Netlify limits:** scheduled 30 s, sync 60 s, **background 15 min**. Ingest runs as scheduled trigger → background job → Blobs.
-8. **Alerts are two email digests a day, every day** (about 7:30 am and 2:30 pm ET) to the owner's university email, plus a **Sunday Wrap-up** (~5 pm ET) of missed weekend stories and **push-aheads** for the week from the FRED release calendar and a seasonal calendar, sent via Resend's free plan (3,000/month), plus an in-app inbox. Instant breaking-news emails and phone push are optional and off by default. Sensitivity filter so tragedies are never newsjacked.
+8. **Alerts are two email digests a day, every day** (about 7:30 am and 2:30 pm ET) to the owner's university email, plus a **Sunday Wrap-up** (~5 pm ET) that recaps the weekend's angles and gives **push-aheads**: ways to still move forward on the ones that were missed, sent via Resend's free plan (3,000/month), plus an in-app inbox. Instant breaking-news emails and phone push are optional and off by default. Sensitivity filter so tragedies are never newsjacked.
 9. **Accessibility is a legal baseline:** ADA Title II → WCAG 2.1 AA, compliance date April 26, 2027 for large entities; build to WCAG 2.2 AA.
 
 ## Suggested build order

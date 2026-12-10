@@ -62,7 +62,7 @@ Principles **[R]**:
 │  ├─ api.mts              # read endpoints: stories, reporters, experts, alerts (owner session)
 │  ├─ push-subscribe.mts   # save/delete push subscription
 │  ├─ alert-digest.mts     # schedule → 7:30 am & 2:30 pm ET email digests, every day (DST-safe, once per slot)
-│  ├─ weekly-wrap.mts      # Sunday ~5 pm ET → background job: missed-weekend + still-developing + FRED/calendar push-aheads
+│  ├─ weekly-wrap.mts      # Sunday ~5 pm ET → background job: weekend recap → push-aheads for missed angles (+ FRED/calendar hooks)
 │  ├─ experts-import.mts   # owner uploads faculty CSV/Excel → validate → Blobs
 │  ├─ jobs.mts             # job status polling
 │  ├─ console-login.mts / console-agents.mts / console-chat.mts

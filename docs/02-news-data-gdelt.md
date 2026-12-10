@@ -89,7 +89,7 @@ Florida hooks the scoring prompt should look for **[R]**: hurricanes & property 
 
 For beat *b*, take `TimelineVol` over 7 days at hourly resolution. Spike if the latest hour's value exceeds the trailing mean + 2.5 standard deviations *and* is at least 1.5× the same hour's 7-day median (to dampen daily cycles). Store per-beat baselines in Blobs. Tune thresholds with real data. This is a heuristic, not a verified method.
 
-## 5b. Look-ahead calendar for push-ahead pitches (Sunday Wrap-up)
+## 5b. Scheduled-news calendar (feeds the Sunday Wrap-up's "tie to this week" push-aheads)
 
 **FRED release dates** **[V]** (fred.stlouisfed.org/docs/api/fred/releases_dates.html):
 

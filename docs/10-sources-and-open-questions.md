@@ -85,7 +85,7 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - **Single user** (the owner). **Beats:** supply chain, ports & shipping, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking.
 - **Experts:** the owner uploads the faculty list from the FAU college directory; OpenAlex is optional enrichment.
 - **Outlets:** national CNN, NYT, Washington Post, WSJ, CBS News, ABC News, NBC News, NPR, AP, Reuters, Bloomberg, CNBC; trade FreightWaves, Skift, Ad Age, Bisnow, American Banker, HousingWire, CoStar, Realtor.com, Homes.com; Florida Sun Sentinel, Miami Herald.
-- **Alerts:** morning and afternoon **email digests every day, weekends included, to the owner's university email**; a **Sunday Wrap-up** with missed weekend stories and push-aheads for the week (plus in-app inbox; instant email and push optional, off by default).
+- **Alerts:** morning and afternoon **email digests every day, weekends included, to the owner's university email**; a **Sunday Wrap-up** that recaps weekend angles and gives **push-aheads**: ways to still move forward on angles that were missed (follow-up, localization, explainer, trade, op-ed/LinkedIn, tie to this week's scheduled news) (plus in-app inbox; instant email and push optional, off by default).
 - Reporter list must **grow automatically** beyond reporters the owner loads manually.
 - **Alerts** when a relevant news event breaks.
 - Agent-proposed changes **wait for the owner's review** before going live.
