@@ -55,7 +55,7 @@ Create the token as **[R]**:
 - Owner of the token should be a **service/bot account** with write access to this repo only, not an admin's personal account (a PAT inherits its owner's access, bounded by the repo selection)
 - If org policy requires approval for fine-grained PATs, plan for it **[U]**
 
-**Branch protection:** if `main` is protected (required reviews/checks), the token's push will fail. Decide **[R]**: (a) approved commits go to an `agent/*` or `proposals` branch and Netlify builds a **branch deploy / Deploy Preview**, with a human merging to `main`; or (b) allow the bot to push to `main`. (a) is safer, (b) matches the "approve → redeploy" flow in the brief. Document the choice. **[U]** whether the college wants every agent edit live immediately.
+**Decided (owner, 2026-12-10): wait until I review.** Approved commits go only to the `agent-review` branch, Netlify builds a preview, and production changes only when the owner clicks **Publish** after checking the preview (doc 06). Recommended: protect `main` in GitHub so nothing but the Publish merge (and the owner) can change it **[R]**; confirm the token can still perform the merge under the chosen protection rules **[U]**. Publish requires re-entering the password, like Approve.
 
 ## 5. Path allow-list
 

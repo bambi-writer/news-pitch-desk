@@ -102,10 +102,9 @@ Still open:
 3. **Priority reporters:** any to star as *Cultivating* from day one?
 4. **Times:** are 7:30 am / 2:30 pm ET digests and a 5:00 pm ET Sunday Wrap-up right? (Defaults until changed.)
 5. **Netlify plan:** Free / Personal / Pro (affects env-var scopes and rate-limit rule count)?
-6. **GitHub:** is `main` protected? Should agent commits go to a branch with a Deploy Preview first (matches "wait until I review")?
-7. **Assignment brief:** any other required deliverables (tests, accessibility report, demo video) the docs should account for?
+6. **Assignment brief:** any other required deliverables (tests, accessibility report, demo video) the docs should account for?
 
-Resolved: seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
+Resolved: agent changes wait for review (approve → `agent-review` branch → preview → owner clicks Publish; doc 06); seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
 
 ## 6. Repository state
 

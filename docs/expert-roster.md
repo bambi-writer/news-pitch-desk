@@ -112,7 +112,7 @@ Each skill can become a reusable skill file (`.claude/skills/<name>/SKILL.md`) t
    - The Agent-Console Engineer builds the console.
    - The Meta Agent writes and refines every `.claude/agents` file.
 3. **Test.** QA runs the tests with vendor APIs mocked, the accessibility scans and the iPhone/Android checks. Security reviews every change that touches auth, keys, the allow-list or GitHub commits.
-4. **Deploy.** The Netlify Engineer ships to a Deploy Preview first. The **owner reviews it and approves**, then it goes live, and rollback is one click.
+4. **Deploy.** Every change lands on the `agent-review` branch and gets a preview site first. The **owner reviews the preview and clicks Publish**, and only then does it go live; rollback is one click.
 5. **Run the Agent Console.** All 12 agents appear in the console with name, model and personality.
    - The Orchestrator is the default first chat and hands off to specialists.
    - Agents may only *propose* changes to allow-listed files.

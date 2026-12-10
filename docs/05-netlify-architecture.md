@@ -150,7 +150,7 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 | `APP_PASSWORD_HASH` | owner login for the main app (single user) | same scheme as console, doc 07 |
 | *(none for GDELT)* | news | no key required |
 | `GITHUB_TOKEN` | proposal approval commit | fine-grained PAT, one repo (doc 07) |
-| `GITHUB_REPO` (`owner/name`), `GITHUB_BRANCH` | same | non-secret |
+| `GITHUB_REPO` (`bambi-writer/news-pitch-desk`), `GITHUB_REVIEW_BRANCH` (`agent-review`), `GITHUB_PROD_BRANCH` (`main`) | same | non-secret |
 | `CONSOLE_PASSWORD_HASH`, `SESSION_SECRET` | console auth | doc 07 |
 | `CONSOLE_ENABLED` | kill switch | `false` disables all console endpoints |
 
@@ -164,7 +164,7 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 
 ## 7. Deploy flow
 
-Netlify is connected to the GitHub repo (continuous deployment): push to the production branch → build → deploy. Static output and functions deploy atomically and are immutable per deploy; rollbacks are instant. **[V]** An approved agent commit therefore *is* the redeploy trigger. No Netlify API token is needed. **[R]**
+Netlify is connected to the GitHub repo (continuous deployment): push to the production branch → build → deploy. Static output and functions deploy atomically and are immutable per deploy; rollbacks are instant. **[V]** An approved agent commit to the `agent-review` branch triggers a **preview** build; the owner's **Publish** (merge to `main`) triggers the production deploy (doc 06). No Netlify API token is needed. **[R]**
 
 ## 8. Local dev and CI **[R]**
 

@@ -15,7 +15,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 | 03 | [Experts and reporters](03-experts-and-reporters.md) | FAU faculty upload (+ OpenAlex enrichment); national outlet list; reporter discovery from bylines; relationship tracker; privacy |
 | 04 | [PWA installability and push](04-pwa-installability.md) | Install on iPhone/Android, optional web push, service worker policy, when Capacitor is needed |
 | 05 | [Netlify architecture](05-netlify-architecture.md) | Functions inventory, limits table, Blobs stores, env vars, Claude API usage |
-| 06 | [Agent Console design](06-agent-console.md) | Listing `.claude/agents`, chat, `propose_change`, approve → commit → redeploy, **suggested agent roster** |
+| 06 | [Agent Console design](06-agent-console.md) | Listing `.claude/agents`, chat, `propose_change`, approve → commit to review branch → preview → **owner publishes**; runtime newsroom prompts |
 | 07 | [Security](07-agent-console-security.md) | Owner login, one-repo token, path allow-list, no browser secrets, rate limits, prompt injection from news |
 | 08 | [Long-running jobs](08-long-running-jobs.md) | Scheduled (30 s) → background (15 min) ingest; polling; idempotency |
 | 09 | [Testing and accessibility](09-testing-accessibility.md) | ADA Title II / WCAG baseline, fixtures instead of live APIs, a11y checks |
@@ -43,4 +43,4 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 5. Byline extraction + reporter file + suggestions (*New* / *Cultivating*).
 6. Pitch drafting (Sonnet) + copy-to-clipboard.
 7. Morning + afternoon email digests + inbox; Sunday Wrap-up with push-aheads; optional instant email / push.
-8. `.claude/agents/` roster → Agent Console → proposals → approve → commit → redeploy.
+8. `.claude/agents/` roster → Agent Console → proposals → approve → preview build → owner publishes to production.
