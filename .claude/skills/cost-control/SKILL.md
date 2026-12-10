@@ -1,0 +1,15 @@
+---
+name: cost-control
+description: "Keeping AI and hosting costs near zero: model choice, token caps, spend caps, free-tier limits. Use when choosing models, adding API calls or reviewing usage."
+user-invocable: false
+---
+
+# Cost control
+
+- **Owner has no AI budget.** Target: a few dollars per month.
+- Haiku 5.5 for high-volume scoring (≈ 1,500 short prompts/day ≈ well under $0.10/day); Sonnet 5.5 only for on-demand pitch drafts (~$0.02-0.04 each), the weekly Wrap-up (~$0.05) and console chat; Opus only with owner approval.
+- Always set `max_tokens`; trim history; cache stable prompt prefixes; batch scoring; consider the Batch API (50% off) for non-urgent work.
+- Per-session daily token budget in Blobs; console chats default to `sonnet`; Anthropic workspace **hard spend cap** **[U: exact setting]**.
+- **Free tiers:** Netlify Free (usage credits, 2 rate-limit rules); GDELT free; FRED free key; Resend 3,000/month; OpenAlex $1/day.
+- Building the app with these agents in Claude Code does not spend the app's API budget; console chats in the deployed app do.
+- Report estimated monthly cost whenever a change adds API calls.

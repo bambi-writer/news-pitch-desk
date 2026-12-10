@@ -16,6 +16,10 @@ Research date: **2026-12-10**. Pages were read through a scraping service, becau
 - OpenAlex Authors reference (filterable fields incl. `last_known_institutions.id`, `topics.id`): https://openalex.mintlify.app/api-reference/authors **[V]**
 - openalexR client docs (example author queries, per-call cost metadata): https://docs.ropensci.org/openalexR/ **[V2]**
 
+### Claude Code agents and skills (root CLAUDE.md, .claude/)
+- Subagents: https://code.claude.com/docs/en/sub-agents **[V]** (frontmatter fields, `skills:` preloading, only `name`/`description` required, unknown fields ignored, nested spawning)
+- Skills: https://code.claude.com/docs/en/skills **[V]** (`.claude/skills/<name>/SKILL.md`, frontmatter reference, project skills override same-named bundled skills)
+
 ### Alerts and repo (docs 01, 05)
 - Resend pricing (free plan 3,000 emails/month, 100/day): https://resend.com/pricing **[V]**
 - FRED API, release dates (future dates with `include_release_dates_with_no_data=true`): https://fred.stlouisfed.org/docs/api/fred/releases_dates.html **[V]**
@@ -101,11 +105,10 @@ Still open:
 2. **Faculty file:** which directory columns can you export (expertise keywords especially)? For the class demo, real names or a sample file?
 3. **Priority reporters:** any to star as *Cultivating* from day one?
 4. **Times:** are 7:30 am / 2:30 pm ET digests and a 5:00 pm ET Sunday Wrap-up right? (Defaults until changed.)
-5. **Netlify plan:** Free / Personal / Pro (affects env-var scopes and rate-limit rule count)?
-6. **Assignment brief:** any other required deliverables (tests, accessibility report, demo video) the docs should account for?
+5. **Assignment brief:** any other required deliverables (tests, accessibility report, demo video) the docs should account for?
 
-Resolved: agent changes wait for review (approve → `agent-review` branch → preview → owner clicks Publish; doc 06); seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
+Resolved (assignment decisions, 2026-12-10): **Approve commits straight to `main`** after the owner reviews the diff (doc 06); **Netlify Free plan** for now (doc 05); **fine-grained personal access token** (doc 07); **no rip-current proxy**: the app uses no weather data, and any weather or beach-safety question links out to the National Weather Service (weather.gov). Also resolved: seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
 
 ## 6. Repository state
 
-Docs only; no application code yet; no `.claude/agents/` directory. The agent team is defined in [expert-roster.md](expert-roster.md); the Meta Agent creates the agent files next.
+No application code yet. The agent team is built: 12 subagents in `.claude/agents/`, 20 skills in `.claude/skills/`, team guide in the root `CLAUDE.md` (roster: [expert-roster.md](expert-roster.md)).

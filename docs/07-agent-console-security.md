@@ -44,6 +44,9 @@ This is a single-owner tool holding reporter notes, pitch drafts and push subscr
 
 ## 4. GitHub token
 
+**Decided (owner, 2026-12-10): fine-grained personal access token** for `bambi-writer/news-pitch-desk` only, Contents read/write, no Workflows permission, short expiry. **Netlify Free plan:** env-var scopes aren't available, so the token is also visible to builds; builds must never print environment variables.
+
+
 GitHub's *Create or update file contents* endpoint accepts fine-grained PATs that hold **Contents: write** (and additionally **Workflows: write** only if `.github/workflows` is touched). **[V]**
 
 Create the token as **[R]**:
@@ -55,7 +58,7 @@ Create the token as **[R]**:
 - Owner of the token should be a **service/bot account** with write access to this repo only, not an admin's personal account (a PAT inherits its owner's access, bounded by the repo selection)
 - If org policy requires approval for fine-grained PATs, plan for it **[U]**
 
-**Decided (owner, 2026-12-10): wait until I review.** Approved commits go only to the `agent-review` branch, Netlify builds a preview, and production changes only when the owner clicks **Publish** after checking the preview (doc 06). Recommended: protect `main` in GitHub so nothing but the Publish merge (and the owner) can change it **[R]**; confirm the token can still perform the merge under the chosen protection rules **[U]**. Publish requires re-entering the password, like Approve.
+**Decided (owner, 2026-12-10, per the assignment): Approve commits straight to `main`.** The owner's review is the Approve screen itself (full diff, path, rationale) with password re-entry; the commit triggers the production deploy, and Netlify's one-click rollback is the undo. Consequences: the path allow-list, content checks and re-validation at approve time are the main safety net, so they must be strict; do **not** add GitHub branch protection that blocks the token, or Approve will fail.
 
 ## 5. Path allow-list
 

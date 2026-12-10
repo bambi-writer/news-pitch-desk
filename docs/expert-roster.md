@@ -66,7 +66,7 @@ Each skill can become a reusable skill file (`.claude/skills/<name>/SKILL.md`) t
 | S2 | **netlify-functions** | Sync / streaming / scheduled / background functions, their time and size limits, `config.rateLimit`, `context` | Architect, Netlify Engineer, Agent-Console Engineer, API Integration, Security |
 | S3 | **netlify-blobs-data** | Stores, keys, metadata, `onlyIfNew` / `onlyIfMatch` conditional writes, eventual vs strong consistency | Architect, Netlify Engineer, API Integration, Agent-Console Engineer, QA |
 | S4 | **netlify-deploy-config** | `netlify.toml`, env vars and scopes, deploy contexts, Deploy Previews, branch deploys, rollbacks | Netlify Engineer, Security, QA, Orchestrator |
-| S5 | **claude-api** | Messages API, streaming (SSE), tool use, model IDs and prices, token caps | Agent-Console Engineer, Meta Agent, Media Strategist, Architect, API Integration |
+| S5 | **claude-api-usage** | Messages API, streaming (SSE), tool use, model IDs and prices, token caps | Agent-Console Engineer, Meta Agent, Media Strategist, Architect, API Integration |
 | S6 | **github-commits** | Fine-grained one-repo token, Contents API (`sha`, branch, 409 conflicts), branch protection | Agent-Console Engineer, Security, Netlify Engineer, Meta Agent |
 | S7 | **external-api-integration** | GDELT, FRED, Resend, OpenAlex: auth, rate limits, backoff, recorded fixtures, attribution and terms | API Integration, Architect, QA, Netlify Engineer |
 | S8 | **pwa-install-and-push** | Manifest, service worker and cache policy, iOS/Android install, web push and VAPID | Mobile/PWA, UX (Diamond), QA, Security |
@@ -112,13 +112,13 @@ Each skill can become a reusable skill file (`.claude/skills/<name>/SKILL.md`) t
    - The Agent-Console Engineer builds the console.
    - The Meta Agent writes and refines every `.claude/agents` file.
 3. **Test.** QA runs the tests with vendor APIs mocked, the accessibility scans and the iPhone/Android checks. Security reviews every change that touches auth, keys, the allow-list or GitHub commits.
-4. **Deploy.** Every change lands on the `agent-review` branch and gets a preview site first. The **owner reviews the preview and clicks Publish**, and only then does it go live; rollback is one click.
+4. **Deploy.** Team changes reach `main` only with the owner's review. Agent Console proposals are committed **straight to `main`** when the owner clicks **Approve** after reading the diff; Netlify deploys production, and rollback is one click.
 5. **Run the Agent Console.** All 12 agents appear in the console with name, model and personality.
    - The Orchestrator is the default first chat and hands off to specialists.
    - Agents may only *propose* changes to allow-listed files.
    - The Agent-Console Engineer and Security keep the approve-and-commit path safe.
    - The Meta Agent improves agents based on what the owner approves or rejects.
 
-## 5. Next step
+## 5. Where the team lives
 
-Have the **Meta Agent** create the 12 files in `.claude/agents/` from this roster, each with frontmatter (`name`, `description`, `model`, `personality`, `tools`) and a system prompt that points to its skills and docs. Then have the **Orchestrator** start build step 1 from [docs/README.md](README.md).
+All 12 agents are built as project subagents in `.claude/agents/` and all 20 skills as project skills in `.claude/skills/<skill-name>/SKILL.md`; each agent preloads its skills with the `skills:` field, matching the matrix above. S5 is named `claude-api-usage` so it doesn't replace Claude Code's bundled `/claude-api` skill. Only the `orchestrator` has the `Agent` tool, so every handoff goes through it. See the root `CLAUDE.md`. Next: the **Orchestrator** starts build step 1 from [docs/README.md](README.md).

@@ -33,7 +33,7 @@ sequenceDiagram
 
 ## 2. Listing agents
 
-`.claude/agents/*.md` files are Markdown with YAML frontmatter (`name`, `description`, `model`, optionally `tools`), with the body acting as the agent's system prompt. This is the Claude Code sub-agent convention **[U]**: confirm against the Claude Code docs when the agents are written. **This repo currently has no `.claude/agents/` directory**; creating the agents is the team's next step.
+`.claude/agents/*.md` files are Markdown with YAML frontmatter (`name`, `description`, `model`, optionally `tools`), with the body acting as the agent's system prompt. This is the Claude Code subagent format, confirmed against code.claude.com/docs/en/sub-agents **[V]**: only `name` and `description` are required; unknown fields are ignored, so the console's `personality:` key is safe. The 12 agents now exist in `.claude/agents/` (see `expert-roster.md`).
 
 Functions run from a bundle and cannot assume `.claude/` is present at runtime. **Generate `agents.json` at build time** **[R]**:
 
@@ -112,14 +112,8 @@ Flow when `stop_reason === "tool_use"` **[V loop shape]**:
 - Re-run validation; refuse if `status !== "pending"` or older than N hours; refuse if `contentHash` mismatch.
 - `PUT /repos/{owner}/{repo}/contents/{path}` with `message`, `content` (Base64), `branch`, a fixed `committer`, and `sha` = the file's **current** blob SHA (**required when updating**; a stale SHA gives `409`, which we surface as "file changed; regenerate proposal"). Requires a fine-grained PAT with **Contents: write**.
 - Record `status: "committed"`, commit SHA/URL, approver label, timestamp in `proposals` and `audit`.
-- The commit goes to the **review branch `agent-review`, never to `main`** (owner decision 2026-12-10: "wait until I review"). Netlify builds a **branch deploy** of it, a preview site at its own URL, which is the "redeploy" the Approve click triggers. **[V/R]**
-
-**Publish (step 2, owner decision 2026-12-10)** (`POST /api/console/publish`):
-- The console shows every approved-but-unpublished commit on `agent-review` with its preview link and QA/Security status. The owner opens the preview, checks it, and clicks **Publish**.
-- The function merges `agent-review` into `main` through the GitHub merges endpoint (`POST /repos/{owner}/{repo}/merges` with `base: main`, `head: agent-review`) **[U: confirm endpoint and fine-grained token permission when building]**. Netlify then deploys production.
-- **Discard** instead resets the review branch to `main`, so nothing reaches production.
-- Rollback after publishing stays one click in Netlify (instant rollback to the previous deploy) **[V]**.
-- Branch deploys must be turned on for `agent-review` in Netlify's deploy settings, and the preview uses the Deploy Preview context's test credentials **[R]**.
+- The commit goes **straight to `main`** (owner decision 2026-12-10, from the assignment). Netlify builds and deploys production from that push, which is the redeploy the Approve click triggers. **[V/R]**
+- The owner's review happens **before** Approve: the proposal card shows the path, summary, rationale and full diff, and Approve requires re-entering the password. Undo after deploy is Netlify's one-click rollback **[V]** (or a new proposal reverting the file).
 
 **Reject** sets `status:"rejected"`; stale proposals expire.
 
@@ -129,7 +123,7 @@ One tool call = one file = one commit. The Contents API writes a single file per
 
 - **Agents list**: cards with **name**, **model** (alias + resolved ID), **personality**; keyboard-accessible; "Chat" button.
 - **Chat**: message list as a log region; streaming text announced politely, not token-by-token (doc 09); "Stop" button aborts the fetch.
-- **Proposal card**: path, summary, rationale, **full diff** (not colour-only), file size, **Approve** and **Reject** buttons. Approve opens a confirmation showing the path and that it will build a **preview** (not production). A separate **Ready to publish** panel lists previewed changes with **Open preview**, **Publish** and **Discard**.
+- **Proposal card**: path, summary, rationale, **full diff** (not colour-only), file size, **Approve** and **Reject** buttons. Approve opens a confirmation showing the path and stating that the change **goes live immediately** on the production site.
 - **History** page: audit entries (who approved what, commit link).
 - Must work in the installed PWA but **not be cached by the service worker**. Also set `noindex`. **[R]**
 
