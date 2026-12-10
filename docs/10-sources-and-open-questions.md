@@ -18,6 +18,7 @@ Research date: **2026-12-10**. Pages were read through a scraping service, becau
 
 ### Alerts and repo (docs 01, 05)
 - Resend pricing (free plan 3,000 emails/month, 100/day): https://resend.com/pricing **[V]**
+- FRED API, release dates (future dates with `include_release_dates_with_no_data=true`): https://fred.stlouisfed.org/docs/api/fred/releases_dates.html **[V]**
 - GitHub, renaming a repository (redirects for web, clone, fetch, push): https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository **[V]**
 
 ### PWA / MDN / Capacitor (doc 04)
@@ -83,8 +84,8 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - **Pivot** from podcast booking to **News Pitch Desk** for the class assignment; repo renamed `bambi-writer/news-pitch-desk`.
 - **Single user** (the owner). **Beats:** supply chain, ports & shipping, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking.
 - **Experts:** the owner uploads the faculty list from the FAU college directory; OpenAlex is optional enrichment.
-- **Outlets:** national CNN, NYT, Washington Post, WSJ, CBS News, ABC News, NBC News, NPR, AP, Reuters, Bloomberg, CNBC; trade FreightWaves, Skift, Ad Age, Bisnow; Florida Sun Sentinel, Miami Herald.
-- **Alerts:** morning and afternoon **email digests to the owner's university email** (plus in-app inbox; instant email and push optional, off by default).
+- **Outlets:** national CNN, NYT, Washington Post, WSJ, CBS News, ABC News, NBC News, NPR, AP, Reuters, Bloomberg, CNBC; trade FreightWaves, Skift, Ad Age, Bisnow, American Banker, HousingWire, CoStar, Realtor.com, Homes.com; Florida Sun Sentinel, Miami Herald.
+- **Alerts:** morning and afternoon **email digests every day, weekends included, to the owner's university email**; a **Sunday Wrap-up** with missed weekend stories and push-aheads for the week (plus in-app inbox; instant email and push optional, off by default).
 - Reporter list must **grow automatically** beyond reporters the owner loads manually.
 - **Alerts** when a relevant news event breaks.
 - Agent-proposed changes **wait for the owner's review** before going live.
@@ -96,8 +97,8 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 1. **Search terms:** review the starter terms per beat in doc 02 §4.
 2. **Faculty file:** which directory columns can you export (expertise keywords especially)? For the class demo, real names or a sample file?
 3. **Priority reporters:** any to star as *Cultivating* from day one?
-4. **Trade gaps:** add trade outlets for housing, banking and dynamic pricing (doc 03)?
-5. **Digest times:** are about 7:30 am and 2:30 pm ET right? Weekends too, or weekdays only?
+4. **Seasonal calendar:** which yearly pegs belong in `config/calendar.json` (FAU events, commencement, Florida legislative session, hurricane season, holiday shopping)?
+5. **Times:** are 7:30 am / 2:30 pm ET digests and a 5:00 pm ET Sunday Wrap-up right?
 6. **Netlify plan:** Free / Personal / Pro (affects env-var scopes and rate-limit rule count)?
 7. **GitHub:** is `main` protected? Should agent commits go to a branch with a Deploy Preview first (matches "wait until I review")?
 8. **Assignment brief:** any required APIs, frameworks or deliverables (tests, accessibility report, demo video) the docs should account for?

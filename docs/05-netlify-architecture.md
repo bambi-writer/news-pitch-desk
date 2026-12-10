@@ -61,7 +61,8 @@ Principles **[R]**:
 │  ├─ pitch-draft.mts      # background: Claude Sonnet pitch for a story/expert/reporter
 │  ├─ api.mts              # read endpoints: stories, reporters, experts, alerts (owner session)
 │  ├─ push-subscribe.mts   # save/delete push subscription
-│  ├─ alert-digest.mts     # schedule → 7:30 am & 2:30 pm ET email digests (DST-safe, once per slot)
+│  ├─ alert-digest.mts     # schedule → 7:30 am & 2:30 pm ET email digests, every day (DST-safe, once per slot)
+│  ├─ weekly-wrap.mts      # Sunday ~5 pm ET → background job: missed-weekend + still-developing + FRED/calendar push-aheads
 │  ├─ experts-import.mts   # owner uploads faculty CSV/Excel → validate → Blobs
 │  ├─ jobs.mts             # job status polling
 │  ├─ console-login.mts / console-agents.mts / console-chat.mts
@@ -143,6 +144,7 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 | `OPENALEX_API_KEY` | optional expert enrichment | doc 03 (free key, $1/day) |
 | `RESEND_API_KEY` | alert emails | Functions scope; free plan 3,000/month **[V]** |
 | `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | alert emails | recipient stays out of the repo |
+| `FRED_API_KEY` | Sunday push-ahead calendar | free key, doc 02 §5b **[V]** |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | web push | doc 04 §2a |
 | `APP_PASSWORD_HASH` | owner login for the main app (single user) | same scheme as console, doc 07 |
 | *(none for GDELT)* | news | no key required |

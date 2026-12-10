@@ -64,7 +64,7 @@ Enforced **server-side on both proposal creation and approval**; the model's out
 ```
 ALLOW (examples; owner to finalise)
   docs/**                     (markdown only)
-  config/beats.json, config/outlets.json   (validate as JSON + schema before commit)
+  config/beats.json, config/outlets.json, config/calendar.json   (validate as JSON + schema before commit)
   src/content/**              (copy, pitch templates, help text)
   public/images/**            (no SVG with scripts; or disallow svg)
 

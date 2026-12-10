@@ -73,18 +73,26 @@ Expect failure on paywalled, script-rendered or bot-blocking sites **[U]**. Trac
 - **Relationship tracker** on starred (*Cultivating*) reporters: notes, last contact date, next follow-up, "their last 5 stories". An optional weekly "you haven't contacted X in 30 days and they just wrote about inflation" nudge **[R]**.
 
 ### National outlets (`config/outlets.json`) **[R]**
-**Owner-confirmed outlets (2026-12-10).** National: CNN, The New York Times, The Washington Post, The Wall Street Journal, CBS News, ABC News, NBC News, NPR, AP, Reuters, Bloomberg, CNBC. Trade: FreightWaves, Skift, Ad Age, Bisnow. Florida: Sun Sentinel, Miami Herald.
+**Owner-confirmed outlets (2026-12-10).** National: CNN, The New York Times, The Washington Post, The Wall Street Journal, CBS News, ABC News, NBC News, NPR, AP, Reuters, Bloomberg, CNBC. Trade: FreightWaves, Skift, Ad Age, Bisnow, American Banker, HousingWire, CoStar, Realtor.com, Homes.com. Florida: Sun Sentinel, Miami Herald.
 
 ```json
 {
   "national": ["cnn.com", "nytimes.com", "washingtonpost.com", "wsj.com", "cbsnews.com", "abcnews.go.com",
                "nbcnews.com", "npr.org", "apnews.com", "reuters.com", "bloomberg.com", "cnbc.com"],
-  "trade":    ["freightwaves.com", "skift.com", "adage.com", "bisnow.com"],
+  "trade":    ["freightwaves.com", "skift.com", "adage.com", "bisnow.com", "americanbanker.com",
+               "housingwire.com", "costar.com", "realtor.com", "homes.com"],
   "florida":  ["sun-sentinel.com", "miamiherald.com"]
 }
 ```
 
-Trade coverage maps to beats: FreightWaves → supply chain & ports; Skift → tourism & hospitality; Ad Age → marketing tactics; Bisnow → commercial real estate. Housing, banking and dynamic pricing have no trade outlet yet; candidates to consider later **[R]**: American Banker (banking), HousingWire (housing), Supply Chain Dive. More Florida outlets (Palm Beach Post, South Florida Business Journal, WLRN) can be added the same way. The national-outlets GDELT query (doc 02 §3) uses all 18 domains.
+Trade coverage by beat: FreightWaves → supply chain & ports; Skift → tourism & hospitality; Ad Age → marketing tactics; Bisnow and CoStar → commercial real estate; American Banker → banking; HousingWire, Realtor.com and Homes.com → housing & real estate. Dynamic pricing has no dedicated trade outlet; it is covered through retail, travel and national business desks.
+
+Notes on the real-estate sites **[U]**:
+- **CoStar** news is largely for subscribers, so automated byline reading may fail; the app then shows "byline unavailable — open article".
+- **Realtor.com** and **Homes.com** are mostly listing sites with news and research sections. Only their news/research articles are useful; ignore URLs that look like property listings. Their **economists and research teams** are often quoted, so treat them as reporters *and* as people who shape the housing story.
+- Homes.com is owned by CoStar Group **[U]**, so the two may share coverage.
+
+The national-outlets GDELT query (doc 02 §3) covers the national list; trade and Florida outlets come through the beat queries and are boosted in ranking. If a beat's trade outlet rarely appears, add a rotating trade-domain query on spare runs **[R]**.
 
 - Reporters at `national` outlets rank first in suggestions; `trade` reporters are often the easiest door to a beat; `florida` outlets suit local angles.
 - **Paywalls:** NYT, WSJ, WaPo and Bloomberg often block or paywall automated page fetches, so byline extraction may fail there more than elsewhere **[U]**. When it fails, the app still lists the story, shows "byline unavailable — open article", and lets the owner add the reporter with one tap.

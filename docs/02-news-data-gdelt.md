@@ -89,6 +89,29 @@ Florida hooks the scoring prompt should look for **[R]**: hurricanes & property 
 
 For beat *b*, take `TimelineVol` over 7 days at hourly resolution. Spike if the latest hour's value exceeds the trailing mean + 2.5 standard deviations *and* is at least 1.5× the same hour's 7-day median (to dampen daily cycles). Store per-beat baselines in Blobs. Tune thresholds with real data. This is a heuristic, not a verified method.
 
+## 5b. Look-ahead calendar for push-ahead pitches (Sunday Wrap-up)
+
+**FRED release dates** **[V]** (fred.stlouisfed.org/docs/api/fred/releases_dates.html):
+
+`GET https://api.stlouisfed.org/fred/releases/dates?api_key=…&file_type=json&include_release_dates_with_no_data=true&sort_order=asc&realtime_start=<today>&limit=200`
+
+- Returns `release_id`, `release_name` and `date` for economic data releases. `include_release_dates_with_no_data=true` is what includes **future** release dates (the default `false` excludes them) **[V]**. FRED notes the dates come from the data sources and are not necessarily when data appears on FRED **[V]**.
+- Needs a free FRED API key (`FRED_API_KEY`, a 32-character lowercase string) **[V]**; follow FRED's API terms of use **[U: not read]**.
+- Keep a small allow-list mapping `release_id` → beat, e.g. Consumer Price Index → inflation; Employment Situation → economy; Gross Domestic Product → economy; Advance Retail Sales → marketing / dynamic pricing; New Residential Construction → housing; H.8 Assets and Liabilities of Commercial Banks → banking **[R]**. Release IDs to be looked up once **[U]**. FOMC meeting dates are not a FRED "release"; add them to `config/calendar.json` from the Federal Reserve's published calendar each year **[R]**.
+
+**`config/calendar.json`** (owner-edited, also proposable by agents, schema-validated):
+
+```json
+[
+  { "date": "2027-06-01", "beat": "real_estate", "title": "Atlantic hurricane season begins",
+    "angle": "Property insurance and condo costs as the season opens", "recurring": "yearly" },
+  { "date": "2027-11-26", "beat": "marketing", "title": "Black Friday",
+    "angle": "Dynamic pricing and discount tactics: real deals or not?", "recurring": "yearly" }
+]
+```
+
+One FRED call per week (in the Sunday job) is enough; it does not count against GDELT's limits.
+
 ## 6. Terms and attribution
 
 GDELT's terms allow any use, including commercial, **provided the use cites the GDELT Project and links to its website** **[V2]** (citing gdeltproject.org/about). Show attribution in the footer and on the Today screen.

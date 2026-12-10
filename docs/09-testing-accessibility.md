@@ -63,7 +63,7 @@ Evidence legend: **[V]** verified (2026-12-10), **[R]** recommendation, **[U]** 
 ### Function integration (vendors **mocked**) **[R]**
 - **GDELT**: recorded fixture responses for ArtList and TimelineVol; 429 backoff across runs; run lock prevents overlap
 - **OpenAlex**: paginated author fixtures; duplicate author records; key missing/over budget
-- **Email (Resend)**: morning and afternoon digest content and timing across daylight-saving changes (one send per slot, no duplicates), "quiet so far" case, optional instant alerts with daily cap, 429/5xx retry, no reporter notes or faculty phone numbers in bodies
+- **Email (Resend)**: morning and afternoon digest content and timing across daylight-saving changes (one send per slot, no duplicates), "quiet so far" case, Sunday Wrap-up replacing the Sunday afternoon digest (missed-weekend items, still-developing, push-aheads whose dates come only from FRED fixtures and `calendar.json`), optional instant alerts with daily cap, 429/5xx retry, no reporter notes or faculty phone numbers in bodies
 - **Expert import**: CSV/Excel fixtures with missing names, unknown beats, duplicates, re-import that preserves owner edits
 - **Web push**: subscription save/delete, expired subscription (410) cleanup, CSRF on subscribe
 - **Claude**: stub the Messages API/SSE: normal stream, mid-stream error, `max_tokens` truncation, `tool_use` for `propose_change` (valid, invalid path, oversized), refusal
