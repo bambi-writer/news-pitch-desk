@@ -99,16 +99,21 @@ For beat *b*, take `TimelineVol` over 7 days at hourly resolution. Spike if the 
 - Needs a free FRED API key (`FRED_API_KEY`, a 32-character lowercase string) **[V]**; follow FRED's API terms of use **[U: not read]**.
 - Keep a small allow-list mapping `release_id` → beat, e.g. Consumer Price Index → inflation; Employment Situation → economy; Gross Domestic Product → economy; Advance Retail Sales → marketing / dynamic pricing; New Residential Construction → housing; H.8 Assets and Liabilities of Commercial Banks → banking **[R]**. Release IDs to be looked up once **[U]**. FOMC meeting dates are not a FRED "release"; add them to `config/calendar.json` from the Federal Reserve's published calendar each year **[R]**.
 
-**`config/calendar.json`** (owner-edited, also proposable by agents, schema-validated):
+**`config/calendar.json`** (owner-edited, also proposable by agents, schema-validated). **Owner decision (2026-12-10): the only seasonal peg is holiday shopping.** Dates shift each year, so set them annually:
 
 ```json
 [
-  { "date": "2027-06-01", "beat": "real_estate", "title": "Atlantic hurricane season begins",
-    "angle": "Property insurance and condo costs as the season opens", "recurring": "yearly" },
-  { "date": "2027-11-26", "beat": "marketing", "title": "Black Friday",
-    "angle": "Dynamic pricing and discount tactics: real deals or not?", "recurring": "yearly" }
+  { "start": "2027-11-01", "end": "2027-12-31", "beat": "marketing", "title": "Holiday shopping season",
+    "keyDates": { "Black Friday": "2027-11-26", "Cyber Monday": "2027-11-29" },
+    "angles": ["Dynamic pricing and doorbuster tactics: real deals or not?",
+               "Holiday spending vs inflation and credit card debt",
+               "Shipping deadlines and supply-chain strain",
+               "Holiday travel and hospitality demand in Florida"],
+    "recurring": "yearly" }
 ]
 ```
+
+The holiday season touches several beats (marketing tactics, dynamic pricing, inflation, banking, supply chain, ports, tourism, hospitality), so during it the Sunday Wrap-up's "Coming up this week" lists its key dates. FOMC dates are not needed in this file; economic releases come from FRED.
 
 One FRED call per week (in the Sunday job) is enough; it does not count against GDELT's limits.
 

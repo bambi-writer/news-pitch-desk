@@ -88,7 +88,7 @@ Alert when **combined rank ≥ threshold** *and* (beat is spiking **or** a *Cult
      | **Tie to this week's scheduled news** | If a related data release or event is coming (from the FRED release calendar and `config/calendar.json`, doc 02 §5b), hold the angle and pitch it for that day. |
 
      Each push-ahead gives: the angle in one sentence, the best expert, 2-3 reporters, a **"pitch by"** time (e.g. *Monday 9 am*), and why it can still work. Stories that have faded or are marked sensitive get "let it go" instead of a push-ahead.
-  3. **Coming up this week (short list):** scheduled releases and seasonal pegs on the owner's beats, so next weekend's misses are fewer.
+  3. **Coming up this week (short list):** scheduled economic releases (FRED) and, in season, holiday shopping dates, so next weekend's misses are fewer.
 
   Written by Sonnet 5.5 once a week (about $0.05 per run) from data the app already has. Release dates come only from FRED and the calendar file, never from the model, and every push-ahead links back to the original story **[R]**.
 - **Sending:** a scheduled Netlify Function builds the digest and sends it through **Resend**, whose free plan allows **3,000 emails/month and 100/day** **[V]** (resend.com/pricing); two a day plus the Sunday wrap-up is about 60/month. The recipient address lives only in an env var (`ALERT_EMAIL_TO`), never in the repo.

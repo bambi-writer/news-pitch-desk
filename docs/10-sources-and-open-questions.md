@@ -97,7 +97,7 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 1. **Search terms:** review the starter terms per beat in doc 02 §4.
 2. **Faculty file:** which directory columns can you export (expertise keywords especially)? For the class demo, real names or a sample file?
 3. **Priority reporters:** any to star as *Cultivating* from day one?
-4. **Seasonal calendar:** which yearly pegs belong in `config/calendar.json` (FAU events, commencement, Florida legislative session, hurricane season, holiday shopping)?
+4. **Seasonal calendar:** decided: holiday shopping only (doc 02 §5b). Set its dates each year.
 5. **Times:** are 7:30 am / 2:30 pm ET digests and a 5:00 pm ET Sunday Wrap-up right?
 6. **Netlify plan:** Free / Personal / Pro (affects env-var scopes and rate-limit rule count)?
 7. **GitHub:** is `main` protected? Should agent commits go to a branch with a Deploy Preview first (matches "wait until I review")?
