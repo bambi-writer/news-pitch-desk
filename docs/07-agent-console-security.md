@@ -47,7 +47,7 @@ This is a single-owner tool holding reporter notes, pitch drafts and push subscr
 GitHub's *Create or update file contents* endpoint accepts fine-grained PATs that hold **Contents: write** (and additionally **Workflows: write** only if `.github/workflows` is touched). **[V]**
 
 Create the token as **[R]**:
-- Type: **fine-grained personal access token**; resource owner = the account/org that owns `bambi-writer/podcast-booking`
+- Type: **fine-grained personal access token**; resource owner = the account/org that owns `bambi-writer/news-pitch-desk`
 - **Repository access: "Only select repositories" → this repo only**
 - Permissions: **Contents: Read and write**; Metadata: Read (implicit). **Nothing else.** Specifically **no Workflows**, Actions, Administration, Secrets.
 - Expiration: shortest practical (≤ 90 days) with a calendar reminder to rotate

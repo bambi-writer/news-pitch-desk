@@ -1,8 +1,8 @@
-# Newsjacking Pitch Desk: research docs (context for the agent team)
+# News Pitch Desk: research docs (context for the agent team)
 
-**What we're building:** a mobile-first, installable web app (PWA) on Netlify for a college of business's Director of Media Relations. It watches breaking business news on the owner's beats (supply chain, ports, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking), spots stories worth newsjacking, **matches experts from the uploaded FAU faculty list**, **suggests the reporters actually covering the story, including ones the owner has never loaded**, drafts a pitch on demand, and **emails an alert** when something worth pitching breaks. A password-gated **Agent Console** lets the owner chat with the project's agents and approve agent-proposed changes that commit to GitHub and redeploy.
+**What we're building:** a mobile-first, installable web app (PWA) on Netlify for a college of business's Director of Media Relations. It watches breaking business news on the owner's beats (supply chain, ports, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking), spots stories worth newsjacking, **matches experts from the uploaded FAU faculty list**, **suggests the reporters actually covering the story, including ones the owner has never loaded**, drafts a pitch on demand, and **emails a morning and afternoon digest** to the owner's university inbox. A password-gated **Agent Console** lets the owner chat with the project's agents and approve agent-proposed changes that commit to GitHub and redeploy.
 
-> The repo is still named `podcast-booking`: the project began as a podcast booking app and pivoted on 2026-12-10. The original research is in [`archive/`](archive/README.md).
+> The project began as a podcast booking app (repo `podcast-booking`), pivoted on 2026-12-10, and the repo was renamed **`bambi-writer/news-pitch-desk`**. The original research is in [`archive/`](archive/README.md).
 
 Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable secondary source, **[R]** recommendation, or **[U]** unverified.
 
@@ -10,7 +10,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 
 | # | Doc | Answers |
 |---|---|---|
-| 01 | [Use case: Newsjacking Pitch Desk](01-use-case-newsjacking.md) | The job, screens, pipeline, scoring, alerts, data model, costs, ethics |
+| 01 | [Use case: News Pitch Desk](01-use-case-newsjacking.md) | The job, screens, pipeline, scoring, alerts, data model, costs, ethics |
 | 02 | [News data: GDELT](02-news-data-gdelt.md) | Why GDELT (free, no key), parameters, **rate limits**, beat config, spike detection |
 | 03 | [Experts and reporters](03-experts-and-reporters.md) | FAU faculty upload (+ OpenAlex enrichment); national outlet list; reporter discovery from bylines; relationship tracker; privacy |
 | 04 | [PWA installability and push](04-pwa-installability.md) | Install on iPhone/Android, **web push alerts**, service worker policy, when Capacitor is needed |
@@ -30,7 +30,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 5. **Experts come from the owner's upload** of the FAU college faculty directory (CSV/Excel), stored behind the login, not in the repo. OpenAlex can add research topics. The owner flips **Media-ready** before anyone is pitched.
 6. **Costs stay at a few dollars a month:** Haiku 5.5 for scoring, Sonnet 5.5 only when the owner clicks "Draft pitch".
 7. **Netlify limits:** scheduled 30 s, sync 60 s, **background 15 min**. Ingest runs as scheduled trigger → background job → Blobs.
-8. **Alerts by email** via Resend's free plan (3,000/month): instant alerts and/or a morning digest, plus an in-app inbox; phone push optional. Sensitivity filter so tragedies are never newsjacked.
+8. **Alerts are two email digests a day** (about 7:30 am and 2:30 pm ET) to the owner's university email, sent via Resend's free plan (3,000/month), plus an in-app inbox. Instant breaking-news emails and phone push are optional and off by default. Sensitivity filter so tragedies are never newsjacked.
 9. **Accessibility is a legal baseline:** ADA Title II → WCAG 2.1 AA, compliance date April 26, 2027 for large entities; build to WCAG 2.2 AA.
 
 ## Suggested build order
@@ -41,5 +41,5 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 4. Faculty CSV/Excel upload + Media-ready curation; expert matching; optional OpenAlex enrichment.
 5. Byline extraction + reporter file + suggestions (*New* / *Cultivating*).
 6. Pitch drafting (Sonnet) + copy-to-clipboard.
-7. Email alerts + morning digest + inbox; push optional.
+7. Morning + afternoon email digests + inbox; optional instant email / push.
 8. `.claude/agents/` roster → Agent Console → proposals → approve → commit → redeploy.

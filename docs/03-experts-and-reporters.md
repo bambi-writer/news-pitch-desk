@@ -73,22 +73,18 @@ Expect failure on paywalled, script-rendered or bot-blocking sites **[U]**. Trac
 - **Relationship tracker** on starred (*Cultivating*) reporters: notes, last contact date, next follow-up, "their last 5 stories". An optional weekly "you haven't contacted X in 30 days and they just wrote about inflation" nudge **[R]**.
 
 ### National outlets (`config/outlets.json`) **[R]**
-**Owner-named national outlets (2026-12-10):** CNN, The New York Times, The Washington Post, The Wall Street Journal, CBS News, ABC News. Additions marked *(suggested)* are for the owner to keep or drop.
+**Owner-confirmed outlets (2026-12-10).** National: CNN, The New York Times, The Washington Post, The Wall Street Journal, CBS News, ABC News, NBC News, NPR, AP, Reuters, Bloomberg, CNBC. Trade: FreightWaves, Skift, Ad Age, Bisnow. Florida: Sun Sentinel, Miami Herald.
 
-```jsonc
+```json
 {
-  "national": [
-    "cnn.com", "nytimes.com", "washingtonpost.com", "wsj.com", "cbsnews.com", "abcnews.go.com",
-    "nbcnews.com", "npr.org", "apnews.com", "reuters.com", "usatoday.com", "foxbusiness.com",   // (suggested)
-    "bloomberg.com", "cnbc.com", "marketwatch.com", "axios.com", "politico.com",                 // (suggested)
-    "fortune.com", "forbes.com", "businessinsider.com", "marketplace.org", "time.com"            // (suggested)
-  ],
-  "trade": ["supplychaindive.com", "freightwaves.com", "joc.com", "skift.com", "hotelnewsnow.com",
-            "adage.com", "adweek.com", "bisnow.com", "globest.com", "americanbanker.com"],      // (suggested) one or two per beat
-  "florida": ["sun-sentinel.com", "palmbeachpost.com", "miamiherald.com", "bizjournals.com",
-              "tampabay.com", "orlandosentinel.com", "wlrn.org"]                                  // (suggested) regional
+  "national": ["cnn.com", "nytimes.com", "washingtonpost.com", "wsj.com", "cbsnews.com", "abcnews.go.com",
+               "nbcnews.com", "npr.org", "apnews.com", "reuters.com", "bloomberg.com", "cnbc.com"],
+  "trade":    ["freightwaves.com", "skift.com", "adage.com", "bisnow.com"],
+  "florida":  ["sun-sentinel.com", "miamiherald.com"]
 }
 ```
+
+Trade coverage maps to beats: FreightWaves → supply chain & ports; Skift → tourism & hospitality; Ad Age → marketing tactics; Bisnow → commercial real estate. Housing, banking and dynamic pricing have no trade outlet yet; candidates to consider later **[R]**: American Banker (banking), HousingWire (housing), Supply Chain Dive. More Florida outlets (Palm Beach Post, South Florida Business Journal, WLRN) can be added the same way. The national-outlets GDELT query (doc 02 §3) uses all 18 domains.
 
 - Reporters at `national` outlets rank first in suggestions; `trade` reporters are often the easiest door to a beat; `florida` outlets suit local angles.
 - **Paywalls:** NYT, WSJ, WaPo and Bloomberg often block or paywall automated page fetches, so byline extraction may fail there more than elsewhere **[U]**. When it fails, the app still lists the story, shows "byline unavailable — open article", and lets the owner add the reporter with one tap.

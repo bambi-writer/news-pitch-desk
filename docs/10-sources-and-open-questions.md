@@ -80,11 +80,11 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 
 ## 4. Decisions made by the owner (2026-12-10)
 
-- **Pivot** from podcast booking to **Newsjacking Pitch Desk** for the class assignment.
+- **Pivot** from podcast booking to **News Pitch Desk** for the class assignment; repo renamed `bambi-writer/news-pitch-desk`.
 - **Single user** (the owner). **Beats:** supply chain, ports & shipping, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking.
 - **Experts:** the owner uploads the faculty list from the FAU college directory; OpenAlex is optional enrichment.
-- **National outlets:** CNN, NYT, Washington Post, WSJ, CBS News, ABC News (others suggested in doc 03).
-- **Alerts by email** (plus in-app inbox; push optional).
+- **Outlets:** national CNN, NYT, Washington Post, WSJ, CBS News, ABC News, NBC News, NPR, AP, Reuters, Bloomberg, CNBC; trade FreightWaves, Skift, Ad Age, Bisnow; Florida Sun Sentinel, Miami Herald.
+- **Alerts:** morning and afternoon **email digests to the owner's university email** (plus in-app inbox; instant email and push optional, off by default).
 - Reporter list must **grow automatically** beyond reporters the owner loads manually.
 - **Alerts** when a relevant news event breaks.
 - Agent-proposed changes **wait for the owner's review** before going live.
@@ -96,12 +96,12 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 1. **Search terms:** review the starter terms per beat in doc 02 §4.
 2. **Faculty file:** which directory columns can you export (expertise keywords especially)? For the class demo, real names or a sample file?
 3. **Priority reporters:** any to star as *Cultivating* from day one?
-4. **Suggested outlets:** keep or drop the *(suggested)* national, trade and Florida outlets in doc 03.
-5. **Alert email:** which address (university or personal), instant alerts, morning digest, or both; max per day; quiet hours?
+4. **Trade gaps:** add trade outlets for housing, banking and dynamic pricing (doc 03)?
+5. **Digest times:** are about 7:30 am and 2:30 pm ET right? Weekends too, or weekdays only?
 6. **Netlify plan:** Free / Personal / Pro (affects env-var scopes and rate-limit rule count)?
 7. **GitHub:** is `main` protected? Should agent commits go to a branch with a Deploy Preview first (matches "wait until I review")?
 8. **Assignment brief:** any required APIs, frameworks or deliverables (tests, accessibility report, demo video) the docs should account for?
-9. **Repo name:** rename `podcast-booking` (e.g. to `newsjacking-pitch-desk`) in GitHub Settings. GitHub redirects old links, clones and pushes **[V]**. Rename before creating the fine-grained token and the Netlify site, so `GITHUB_REPO` is set once.
+9. **Repo name:** done, renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**). Use the new name for `GITHUB_REPO`, the fine-grained token and the Netlify site.
 
 ## 6. Repository state
 

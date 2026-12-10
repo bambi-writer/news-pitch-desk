@@ -1,7 +1,7 @@
-# Newsjacking Pitch Desk
-A mobile-friendly web app (PWA on Netlify) for a college of business media relations office. It watches breaking business news on chosen beats (supply chain, ports, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking), finds a news angle, matches faculty experts, suggests the reporters covering the story, drafts pitches on demand, and emails an alert when something worth pitching breaks.
+# News Pitch Desk
+A mobile-friendly web app (PWA on Netlify) for a college of business media relations office. It watches breaking business news on chosen beats (supply chain, ports, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking), finds a news angle, matches faculty experts, suggests the reporters covering the story, drafts pitches on demand, and emails a morning and afternoon digest of opportunities.
 
-> This repository began as a podcast booking app (hence the name `podcast-booking`) and pivoted on 2026-12-10. The original research is in [`docs/archive/`](docs/archive/README.md).
+> This repository began as a podcast booking app (`podcast-booking`), pivoted and was renamed `news-pitch-desk` on 2026-12-10; old GitHub links redirect. The original research is in [`docs/archive/`](docs/archive/README.md).
 
 ## Documentation
 Research and architecture context for the agent team lives in [`docs/`](docs/README.md): the newsjacking use case, GDELT news data and beats, FAU faculty upload and reporter discovery (with the national outlet list), email alerts, PWA installability and push alerts, Netlify architecture, the Agent Console and its security model, long-running jobs, and testing/accessibility.

@@ -61,7 +61,7 @@ Principles **[R]**:
 │  ├─ pitch-draft.mts      # background: Claude Sonnet pitch for a story/expert/reporter
 │  ├─ api.mts              # read endpoints: stories, reporters, experts, alerts (owner session)
 │  ├─ push-subscribe.mts   # save/delete push subscription
-│  ├─ alert-digest.mts     # schedule ~7:30 am ET → morning email digest
+│  ├─ alert-digest.mts     # schedule → 7:30 am & 2:30 pm ET email digests (DST-safe, once per slot)
 │  ├─ experts-import.mts   # owner uploads faculty CSV/Excel → validate → Blobs
 │  ├─ jobs.mts             # job status polling
 │  ├─ console-login.mts / console-agents.mts / console-chat.mts

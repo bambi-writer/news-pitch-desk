@@ -1,4 +1,4 @@
-# 01 · Use case: Newsjacking Pitch Desk
+# 01 · Use case: News Pitch Desk
 
 > **Evidence legend** used across these docs: **[V]** = read in official or primary documentation on 2026-12-10 (URLs in doc 10); **[V2]** = from a reputable secondary source (e.g. a developer guide that cites the primary docs); **[R]** = our recommendation or design judgment; **[U]** = unverified, confirm before building on it.
 
@@ -33,7 +33,7 @@ flowchart LR
 3. **Reporters:** the auto-built reporter file (name, outlet, beats inferred, recent stories, first/last seen). The owner can **star** reporters as *Cultivating* and add private notes, last contact and next follow-up, which together form the relationship tracker for the "three reporters who call me" goal.
 4. **Experts:** faculty uploaded from the FAU college directory (CSV/Excel), optionally enriched with OpenAlex research topics; owner toggles **Media-ready**, adds a short media bio, preferred beats, and "do not pitch" dates.
 5. **Beats:** the topic list (supply chain, ports & shipping, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking) with their search terms. Stored as a repo file `config/beats.json` so agents can *propose* tuning via the Agent Console.
-6. **Alerts settings:** score threshold, quiet hours, channels (email instant / email morning digest / push), per-beat on/off.
+6. **Alerts settings:** score threshold, quiet hours, digest times (default 7:30 am and 2:30 pm ET), optional instant email and push, per-beat on/off.
 7. **Agent Console** (doc 06).
 
 ## 3. How reporters are discovered (not just the ones you load) **[R]**
@@ -72,8 +72,12 @@ Combined rank = model score × freshness decay × spike boost × (national outle
 
 Alert when **combined rank ≥ threshold** *and* (beat is spiking **or** a *Cultivating* reporter covered it **or** score ≥ 90). Max N alerts per day; quiet hours; each alert deep-links to the story. Channels, all mirrored in the in-app inbox:
 
-- **Email (primary).** Sent from a Netlify Function through **Resend**, whose free plan allows **3,000 emails/month and 100/day** **[V]** (resend.com/pricing), far more than this app needs. Two modes the owner can mix: **instant** email for top alerts (subject like `[Pitch Desk] Ports: strike talk spikes — 2 experts, 4 reporters`, with headline, angle, top expert, suggested reporters and a link to the story), and a **morning digest** at about 7:30 am ET listing the night's opportunities. The recipient address lives only in an env var (`ALERT_EMAIL_TO`), never in the repo. Sending from your own domain requires verifying that domain in Resend; without one, Resend's test sender reportedly delivers only to the account owner's own address **[U]**, which is fine for a single user. University mail filters may quarantine automated mail: whitelist the sender, or use a personal address for alerts **[R]**.
-- **Push** to the installed PWA (iPhone requires Home Screen install, doc 04): optional, fastest.
+- **Email digests (primary, owner decision 2026-12-10).** Two digests a day to the owner's **university email**: **morning, about 7:30 am ET** (everything since the afternoon digest, overnight news included) and **afternoon, about 2:30 pm ET** (the day's developments, early enough to pitch before evening broadcasts and next-day print deadlines) **[R: times adjustable in Alerts settings]**. Each digest lists the top opportunities by beat: headline and outlet, suggested angle, why now, top expert, 2-3 suggested reporters (*Cultivating* / *New* badges), and a link to the story in the app. Subject like `News Pitch Desk · Afternoon · 5 opportunities (Ports, Housing, Inflation)`. If there is nothing above the threshold, send a one-line "quiet so far" email (or skip, per setting).
+- **Sending:** a scheduled Netlify Function builds the digest and sends it through **Resend**, whose free plan allows **3,000 emails/month and 100/day** **[V]** (resend.com/pricing); two a day is about 60/month. The recipient address lives only in an env var (`ALERT_EMAIL_TO`), never in the repo.
+- **Timing in code:** Netlify schedules use cron, treated here as UTC **[U: confirm time-zone support]**. To stay on Eastern time through daylight-saving changes, schedule at both candidate UTC times (11:30 and 12:30; 18:30 and 19:30) and have the function check the hour in `America/New_York`, sending once per slot. A Blobs key such as `digest/2026-12-10-am` written with `onlyIfNew` prevents duplicates **[R]**.
+- **Delivering to a university inbox:** Resend's test sender reportedly delivers only to the address the Resend account was created with **[U]**, so **sign up for Resend with the university email**. The other route, verifying a custom sending domain, requires a domain whose DNS you control (not `*.netlify.app`). University mail filters (often Microsoft 365 **[U]**) may quarantine automated mail: ask IT to allowlist the sender, or create an Outlook rule, and send a test digest on day one **[R]**.
+- **Instant breaking-news email:** optional, **off by default**. If turned on, only for score ≥ 90 plus a spike, max 3 a day, respecting quiet hours.
+- **Push** to the installed PWA (iPhone requires Home Screen install, doc 04): optional, off by default.
 - Email bodies hold no secrets and no reporter notes, only the public headline, angle and names, because email leaves the app's login protection **[R]**.
 
 ## 7. Data model (Blobs, doc 05) **[R]**

@@ -21,7 +21,7 @@ Per MDN "Making PWAs installable" **[V]**:
 
 ```json
 {
-  "name": "Newsjacking Pitch Desk",
+  "name": "News Pitch Desk",
   "short_name": "Pitch Desk",
   "description": "Breaking business news matched to faculty experts, reporters and draft pitches.",
   "start_url": "/?source=pwa",
