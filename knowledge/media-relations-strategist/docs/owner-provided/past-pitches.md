@@ -69,16 +69,22 @@ TAG (anchor): Congratulations to the team from FAU's College of Business.
 4. the expert's specific take;
 5. availability and a deadline offer.
 
-## 3. Data-release pitch to a national reporter: CPI (economy and inflation beats)
+## 3. Same-day quick pitch: CPI release (inflation beat). To a WPTV reporter
 
-What the owner told us (2026-12-12):
-- She recently pitched **Eric Van Tassel**, an FAU economist, directly to a national reporter on the latest **CPI** numbers.
-- [U] His exact AP-style title is still to confirm.
+Owner-provided on 2026-12-12. Typos are corrected; the wording is otherwise the owner's.
 
-Not yet on file:
-- The pitch text: the owner can paste it.
-- The outlet and the result.
+> Hey, are you covering inflation today? I can connect you with Eric Van Tassel for insight re: South Florida consumers.
 
-The reporter's name is kept out of this repository. Reporter names and relationship notes live in the app's reporter list, behind the login.
+- **Expert, in AP style:** Eric Van Tassel, associate professor of economics in FAU's College of Business.
+- **Outlet:** WPTV. The reporter's name is kept out of the repo; it belongs in the app's reporter list, behind the login.
+- **Result:** [U] whether it aired.
 
-**Why it matters:** this is the same pattern as pitch 2, a scheduled release with an expert, but aimed at a **national** reporter. That supports the owner's goal of three national reporters who call her. CPI is on the FRED release calendar, so the app can prompt for this pitch the week before each CPI release.
+**Why it worked (Charlene's notes):**
+- It went out on the **day of the release**, to a reporter who already knows the owner.
+- It is one line, a question plus an offer, the right length for a text or a quick email.
+- It has a local frame: South Florida consumers.
+
+**Pattern for the app:**
+- On release day, offer a **"quick note"** draft of 1–2 sentences, alongside the full pitch.
+- Use it for reporters marked as warm relationships.
+- Use the full ~120-word pitch (like pitch 2) for cold or national reporters.

@@ -110,7 +110,7 @@ Still open:
 4. **Times:** are 7:30 am / 2:30 pm ET digests and a 5:00 pm ET Sunday Wrap-up right? (Defaults until changed.)
 5. **Assignment brief:** any other required deliverables (tests, accessibility report, demo video) the docs should account for?
 6. **Sending domain for digests:** which domain or subdomain can you verify in Resend (a personal domain, or an FAU subdomain via FAU IT)? Should FAU IT allow-list the sender?
-7. **Past pitches:** Bloomberg ran on WPTV and the jobs report in the Miami Herald (answered 2026-12-12). Still open: paste the CPI pitch for Eric Van Tassel and say where it ran; confirm his AP title.
+7. **Past pitches:** Bloomberg ran on WPTV and the jobs report in the Miami Herald (answered 2026-12-12). CPI quick pitch to WPTV filed (Eric Van Tassel, associate professor of economics).
 
 Resolved (assignment decisions, 2026-12-10): **Approve commits straight to `main`** after the owner reviews the diff (doc 06); **Netlify Free plan** for now (doc 05); **fine-grained personal access token** (doc 07); **no rip-current proxy**: the app uses no weather data, and any weather or beach-safety question links out to the National Weather Service (weather.gov). Also resolved: seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
 
