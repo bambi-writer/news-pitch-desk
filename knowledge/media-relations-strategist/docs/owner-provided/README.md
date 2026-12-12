@@ -5,7 +5,7 @@ These are documents from the owner (Director of Media Relations). They outrank g
 Wanted:
 - [x] FAU / college media policy: who may speak to the press, approvals needed → [fau-media-policy.md](fau-media-policy.md)
 - [x] Style: **AP style at all times** → [fau-media-policy.md](fau-media-policy.md) (any college house notes beyond AP: still welcome)
-- [~] 3–5 past pitches that earned coverage, with the outlet and the result → [past-pitches.md](past-pitches.md) (2 so far; outlets and results still to add)
+- [~] 3–5 past pitches that earned coverage, with the outlet and the result → [past-pitches.md](past-pitches.md) (3 so far: WPTV, Miami Herald, and a national CPI pitch; text of pitch 3 still to add)
 - [ ] Sensitivity / crisis guidance: what the college never comments on. **The owner's crisis binder is proprietary and stays out of the app (2026-12-12).** Optional: a short, non-confidential list of topics to never newsjack, written by the owner.
 - [ ] Priority reporters and outlets, as *relationship notes only*: no phone numbers or personal emails
 

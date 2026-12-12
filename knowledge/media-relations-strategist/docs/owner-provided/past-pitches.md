@@ -9,11 +9,13 @@ Edits before saving to the repo:
 
 Faculty and student names are kept because these pitches were already sent to the media. No contact details are stored here.
 
-Outlet and result for each pitch: [U: ask the owner which outlets ran each story].
+Outlets that ran them, as the owner confirmed on 2026-12-12:
+- Bloomberg Challenge TV pitch: **WPTV** (West Palm Beach local TV).
+- Jobs-report pitch: **Miami Herald**.
 
 ---
 
-## 1. TV package pitch: student win (feature, weekend newscasts)
+## 1. TV package pitch: student win (feature, weekend newscasts). Ran on WPTV
 
 > It's [owner] over at FAU's Media Relations team. A team of FAU students recently placed first in North America and 10th worldwide in the Bloomberg Global Trading Challenge, competing against more than 3,000 teams.
 > Sending over a suggested script (below), along with some B-roll and interview sound bites, in case you're looking for stories for this weekend's newscasts! VIDEOS HERE: [link removed]
@@ -46,7 +48,7 @@ TAG (anchor): Congratulations to the team from FAU's College of Business.
 - one-line local angle;
 - an offer of B-roll.
 
-## 2. Push-ahead pitch: scheduled data release (economy beat)
+## 2. Push-ahead pitch: scheduled data release (economy beat). Ran in the Miami Herald
 
 > Hi [reporter],
 > It's [owner] over at FAU's College of Business. The March jobs report drops Friday and I wanted to connect you with one of our economists to break down what the numbers mean for South Florida and economic mobility in the tri-county area.
@@ -66,3 +68,17 @@ TAG (anchor): Congratulations to the team from FAU's College of Business.
 3. the expert, with AP title and specialty;
 4. the expert's specific take;
 5. availability and a deadline offer.
+
+## 3. Data-release pitch to a national reporter: CPI (economy and inflation beats)
+
+What the owner told us (2026-12-12):
+- She recently pitched **Eric Van Tassel**, an FAU economist, directly to a national reporter on the latest **CPI** numbers.
+- [U] His exact AP-style title is still to confirm.
+
+Not yet on file:
+- The pitch text: the owner can paste it.
+- The outlet and the result.
+
+The reporter's name is kept out of this repository. Reporter names and relationship notes live in the app's reporter list, behind the login.
+
+**Why it matters:** this is the same pattern as pitch 2, a scheduled release with an expert, but aimed at a **national** reporter. That supports the owner's goal of three national reporters who call her. CPI is on the FRED release calendar, so the app can prompt for this pitch the week before each CPI release.
