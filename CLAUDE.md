@@ -25,7 +25,7 @@ Twelve project subagents live in `.claude/agents/`. Twenty shared skills live in
 | `ux-designer-apple-hig` | Diamond | sonnet | Flows, layouts, microcopy |
 | `qa-engineer` | Quartz | sonnet | Tests, accessibility, device checks, pass/fail reports |
 | `netlify-engineer` | Flint | sonnet | Site config, schedules, deploys, Free-plan limits |
-| `media-relations-strategist` | Amber | sonnet | Beats, scoring, angles, push-aheads, pitch and digest content |
+| `media-relations-strategist` | Charlene | sonnet | Beats, scoring, angles, push-aheads, pitch and digest content |
 
 ## How the team works
 

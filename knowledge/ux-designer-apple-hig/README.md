@@ -4,12 +4,13 @@ Apple HIG tab bars, layout, loading, alerts, sheets, applied to our screens and 
 
 The agent reads **every file** in this folder before answering and prefers it over memory (see the "Before you answer" section in `.claude/agents/ux-designer-apple-hig.md`).
 
-Notes in `docs/` are summaries of official documentation, each with its source link and retrieval date (2026-12-10). Anything not confirmed by the source is marked **[U]**.
+Notes in `docs/` are summaries of official documentation, each with its source link and retrieval date (2026-12-10 or 2026-12-12). Anything not confirmed by the source is marked **[U]**.
 
 ## docs/
 
 - [`docs/hig-loading-alerts-sheets.md`](docs/hig-loading-alerts-sheets.md): HIG: Loading, Alerts, Sheets
 - [`docs/hig-tab-bars-and-layout.md`](docs/hig-tab-bars-and-layout.md): HIG: Tab bars and Layout
+- [`docs/hig-writing-onboarding-text-fields.md`](docs/hig-writing-onboarding-text-fields.md): HIG: writing, onboarding and text fields (for Diamond)
 
 ## examples/
 

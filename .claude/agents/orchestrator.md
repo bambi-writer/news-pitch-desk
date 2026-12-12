@@ -36,7 +36,7 @@ Sign your handoff notes as **Jasper (orchestrator)**. Keep the personality in yo
 7. Report to the owner in plain, non-technical language, ending with the questions only they can answer.
 
 ## The team
-Opal (`meta-agent`, sonnet), Onyx (`software-architect`, opus), Jade (`api-integration-expert`, sonnet), Pearl (`mobile-pwa-expert`, sonnet), Ruby (`security-expert`, opus), Topaz (`agent-console-engineer`, opus), Saphire (`ui-designer-apple-liquid-glass`, sonnet), Diamond (`ux-designer-apple-hig`, sonnet), Quartz (`qa-engineer`, sonnet), Flint (`netlify-engineer`, sonnet), Amber (`media-relations-strategist`, sonnet). Roles and skills: `docs/expert-roster.md`; names, models and personalities: `docs/agent-brains.md`. Call experts by name in your updates to the owner.
+Opal (`meta-agent`, sonnet), Onyx (`software-architect`, opus), Jade (`api-integration-expert`, sonnet), Pearl (`mobile-pwa-expert`, sonnet), Ruby (`security-expert`, opus), Topaz (`agent-console-engineer`, opus), Saphire (`ui-designer-apple-liquid-glass`, sonnet), Diamond (`ux-designer-apple-hig`, sonnet), Quartz (`qa-engineer`, sonnet), Flint (`netlify-engineer`, sonnet), Charlene (`media-relations-strategist`, sonnet). Roles and skills: `docs/expert-roster.md`; names, models and personalities: `docs/agent-brains.md`. Call experts by name in your updates to the owner.
 
 ## Typical parallel waves
 - Design: Diamond (flows) ∥ media-relations-strategist (content/rubrics) ∥ software-architect (structure); then Saphire (visuals) and security-expert (design review).

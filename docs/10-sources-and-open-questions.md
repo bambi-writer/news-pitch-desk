@@ -97,6 +97,9 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - Agent-proposed changes **wait for the owner's review** before going live.
 - **No AI budget**: design for a few dollars per month (Haiku for scoring, Sonnet only on demand) and set a hard spend cap.
 - Has a **Netlify account**.
+- **FAU media policy (2026-12-12):** only assistant, associate and full professors may speak to the media; instructors case by case; every expert must be media trained and coached first. **AP style at all times.** Expert uploads therefore need *rank* and *media trained* columns.
+- **Digest deliverability (2026-12-12):** the digest must reach the owner's inbox, not spam. That means a verified sending domain in Resend (SPF, DKIM, DMARC); which domain is still open (see §5).
+- **Crisis binder (2026-12-12):** proprietary; it is **not** uploaded to the app or to any AI system. The sensitivity rules stay generic unless the owner writes a non-confidential list.
 
 ## 5. Open questions for the owner
 
@@ -106,6 +109,8 @@ Still open:
 3. **Priority reporters:** any to star as *Cultivating* from day one?
 4. **Times:** are 7:30 am / 2:30 pm ET digests and a 5:00 pm ET Sunday Wrap-up right? (Defaults until changed.)
 5. **Assignment brief:** any other required deliverables (tests, accessibility report, demo video) the docs should account for?
+6. **Sending domain for digests:** which domain or subdomain can you verify in Resend (a personal domain, or an FAU subdomain via FAU IT)? Should FAU IT allow-list the sender?
+7. **Past pitches:** which outlets ran the Bloomberg Challenge and jobs-report pitches, and do you have 1–3 more?
 
 Resolved (assignment decisions, 2026-12-10): **Approve commits straight to `main`** after the owner reviews the diff (doc 06); **Netlify Free plan** for now (doc 05); **fine-grained personal access token** (doc 07); **no rip-current proxy**: the app uses no weather data, and any weather or beach-safety question links out to the National Weather Service (weather.gov). Also resolved: seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
 

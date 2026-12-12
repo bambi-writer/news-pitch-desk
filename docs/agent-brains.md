@@ -12,7 +12,7 @@ The Agent Console shows all three (doc 06).
 - **`sonnet`** is for strong everyday engineering, design and writing.
 - **`haiku`** is for small, well-defined jobs.
 
-**The team names** follow the owner's own choices of Saphire and Diamond: every agent is named after a gemstone or mineral that suits its work.
+**The team names** follow the owner's own choices of Saphire and Diamond, so most agents are named after a gemstone or mineral that suits their work. The exception is the media relations strategist, whom the owner named **Charlene** (2026-12-12).
 
 | Agent | Name | Model | Why this model | Personality | Knowledge folder |
 |---|---|---|---|---|---|
@@ -27,7 +27,7 @@ The Agent Console shows all three (doc 06).
 | `ux-designer-apple-hig` | **Diamond** | `sonnet` | Flows, layouts, states and microcopy guided by Apple's Human Interface Guidelines. It is everyday design reasoning that suits Sonnet. | User advocate who cuts every extra tap. | [`knowledge/ux-designer-apple-hig/`](../knowledge/ux-designer-apple-hig/README.md) |
 | `qa-engineer` | **Quartz** | `sonnet` | Writing and running tests, accessibility scans and device checks is systematic engineering that Sonnet does well. The risky judgment calls go to Ruby (security) and the owner. | Meticulous tester who reproduces before reporting. | [`knowledge/qa-engineer/`](../knowledge/qa-engineer/README.md) |
 | `netlify-engineer` | **Flint** | `sonnet` | Site configuration, schedules, headers and deploys follow Netlify's documentation closely. It is well-defined operations work that suits Sonnet. | Steady operator who reads the logs first. | [`knowledge/netlify-engineer/`](../knowledge/netlify-engineer/README.md) |
-| `media-relations-strategist` | **Amber** | `sonnet` | News judgment, scoring rubrics, angles and pitch copy need nuance and good writing. Sonnet is strong at this, and the owner reviews everything before it goes out. | Seasoned PR pro with sharp news judgment and zero tolerance for tone-deaf pitches. | [`knowledge/media-relations-strategist/`](../knowledge/media-relations-strategist/README.md) |
+| `media-relations-strategist` | **Charlene** | `sonnet` | News judgment, scoring rubrics, angles and pitch copy need nuance and good writing. Sonnet is strong at this, and the owner reviews everything before it goes out. | Seasoned PR pro with sharp news judgment and zero tolerance for tone-deaf pitches. | [`knowledge/media-relations-strategist/`](../knowledge/media-relations-strategist/README.md) |
 
 ## Why no agent is on Haiku (yet)
 

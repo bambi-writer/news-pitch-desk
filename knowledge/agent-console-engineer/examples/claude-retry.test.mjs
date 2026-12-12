@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { retryDecision } from "./claude-retry.mjs";
+
+test("429 with retry-after waits that long", () => {
+  assert.deepEqual(retryDecision({ status: 429, headers: { "Retry-After": "3" } }), { retry: true, waitMs: 3000, ownerMessage: null });
+});
+test("429 without retry-after is a spend cap: never retry", () => {
+  const d = retryDecision({ status: 429, headers: {} });
+  assert.equal(d.retry, false);
+  assert.match(d.ownerMessage, /spend cap/);
+});
+test("400 own spend limit is not retried and is explained plainly", () => {
+  const d = retryDecision({ status: 400, message: "You have reached your specified API usage limits." });
+  assert.equal(d.retry, false);
+  assert.match(d.ownerMessage, /budget/);
+});
+test("529 overloaded backs off exponentially from 0.5 s", () => {
+  assert.equal(retryDecision({ status: 529 }, { attempt: 1, maxAttempts: 3 }).waitMs, 500);
+  assert.equal(retryDecision({ status: 529 }, { attempt: 2, maxAttempts: 3 }).waitMs, 1000);
+});
+test("x-should-retry false is obeyed", () => {
+  assert.equal(retryDecision({ status: 500, headers: { "x-should-retry": "false" } }).retry, false);
+});
+test("never waits past the function's time budget", () => {
+  assert.equal(retryDecision({ status: 429, headers: { "retry-after": "30" } }, { msLeft: 20_000 }).retry, false);
+});
+test("ordinary 400 bad request is not retried", () => {
+  assert.equal(retryDecision({ status: 400, errorType: "invalid_request_error", message: "bad" }).retry, false);
+});
+test("gives up after max attempts", () => {
+  assert.equal(retryDecision({ status: 529 }, { attempt: 2, maxAttempts: 2 }).retry, false);
+});
