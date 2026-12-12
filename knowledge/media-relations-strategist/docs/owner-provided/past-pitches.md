@@ -69,7 +69,7 @@ TAG (anchor): Congratulations to the team from FAU's College of Business.
 4. the expert's specific take;
 5. availability and a deadline offer.
 
-## 3. Same-day quick pitch: CPI release (inflation beat). To a WPTV reporter
+## 3. Same-day quick pitch: CPI release (inflation beat). Aired on WPTV
 
 Owner-provided on 2026-12-12. Typos are corrected; the wording is otherwise the owner's.
 
@@ -77,7 +77,7 @@ Owner-provided on 2026-12-12. Typos are corrected; the wording is otherwise the 
 
 - **Expert, in AP style:** Eric Van Tassel, associate professor of economics in FAU's College of Business.
 - **Outlet:** WPTV. The reporter's name is kept out of the repo; it belongs in the app's reporter list, behind the login.
-- **Result:** [U] whether it aired.
+- **Result:** aired on WPTV (owner confirmed 2026-12-12).
 
 **Why it worked (Charlene's notes):**
 - It went out on the **day of the release**, to a reporter who already knows the owner.
