@@ -1,6 +1,6 @@
 # Agent knowledge
 
-Each agent in `.claude/agents/` has its own folder here. Every agent file has a **"Before you answer"** section that tells the agent to read its whole folder first and prefer it over memory.
+Each agent in `.claude/agents/` has its own folder here. Agent names, models and personalities are listed in [docs/agent-brains.md](../docs/agent-brains.md). Every agent file has a **"Before you answer"** section that tells the agent to read its whole folder first and prefer it over memory.
 
 ```
 knowledge/<agent-name>/

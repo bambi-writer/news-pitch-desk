@@ -20,6 +20,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 | 08 | [Long-running jobs](08-long-running-jobs.md) | Scheduled (30 s) → background (15 min) ingest; polling; idempotency |
 | 09 | [Testing and accessibility](09-testing-accessibility.md) | ADA Title II / WCAG baseline, fixtures instead of live APIs, a11y checks |
 | — | [Expert roster (agent team)](expert-roster.md) | The 12 agents that design, build, test, deploy and run the console; shared skills matrix; architecture decision check |
+| — | [Agent brains](agent-brains.md) | Each agent's first name, model (opus / sonnet / haiku) and why, personality, and knowledge folder |
 | 10 | [Sources and open questions](10-sources-and-open-questions.md) | URLs, discrepancies, unverified claims, owner decisions, open questions |
 
 ## Headline findings

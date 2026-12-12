@@ -10,22 +10,22 @@ News Pitch Desk is a single-user, installable web app (PWA) on Netlify for the D
 
 ## The team
 
-Twelve project subagents live in `.claude/agents/`. Twenty shared skills live in `.claude/skills/<skill-name>/SKILL.md`, and each agent preloads its skills through the `skills:` field. Each agent also has its own **knowledge folder**, [`knowledge/<agent-name>/`](knowledge/README.md), holding `docs/` (notes from official documentation, with source links) and `examples/` (small worked examples, tested). Every agent's **Before you answer** section tells it to read that folder first and prefer it over memory. Roles, models and the full skill matrix are in [`docs/expert-roster.md`](docs/expert-roster.md).
+Twelve project subagents live in `.claude/agents/`. Twenty shared skills live in `.claude/skills/<skill-name>/SKILL.md`, and each agent preloads its skills through the `skills:` field. Each agent also has its own **knowledge folder**, [`knowledge/<agent-name>/`](knowledge/README.md), holding `docs/` (notes from official documentation, with source links) and `examples/` (small worked examples, tested). Every agent's **Before you answer** section tells it to read that folder first and prefer it over memory. Roles and the full skill matrix are in [`docs/expert-roster.md`](docs/expert-roster.md); names, models and personalities are in [`docs/agent-brains.md`](docs/agent-brains.md).
 
-| Agent | Role |
-|---|---|
-| `orchestrator` | Runs the team: plans, delegates, runs experts in parallel, routes all handoffs, reports to the owner |
-| `meta-agent` | Builds and improves the agents and skills |
-| `software-architect` | System design within Netlify's limits |
-| `api-integration-expert` | GDELT (replaces the brief's Open-Meteo), FRED, Resend, optional OpenAlex |
-| `mobile-pwa-expert` | Installable PWA, service worker, front end |
-| `security-expert` | Reviews auth, keys, allow-list, commits, privacy |
-| `agent-console-engineer` | Console chat, proposals, Approve → commit to `main` |
-| `ui-designer-apple-liquid-glass` (**Saphire**) | Visual design and tokens |
-| `ux-designer-apple-hig` (**Diamond**) | Flows, layouts, microcopy |
-| `qa-engineer` | Tests, accessibility, device checks, pass/fail reports |
-| `netlify-engineer` | Site config, schedules, deploys, Free-plan limits |
-| `media-relations-strategist` | Beats, scoring, angles, push-aheads, pitch and digest content |
+| Agent | Name | Model | Role |
+|---|---|---|---|
+| `orchestrator` | Jasper | opus | Runs the team: plans, delegates, runs experts in parallel, routes all handoffs, reports to the owner |
+| `meta-agent` | Opal | sonnet | Builds and improves the agents and skills |
+| `software-architect` | Onyx | opus | System design within Netlify's limits |
+| `api-integration-expert` | Jade | sonnet | GDELT (replaces the brief's Open-Meteo), FRED, Resend, optional OpenAlex |
+| `mobile-pwa-expert` | Pearl | sonnet | Installable PWA, service worker, front end |
+| `security-expert` | Ruby | opus | Reviews auth, keys, allow-list, commits, privacy |
+| `agent-console-engineer` | Topaz | opus | Console chat, proposals, Approve → commit to `main` |
+| `ui-designer-apple-liquid-glass` | Saphire | sonnet | Visual design and tokens |
+| `ux-designer-apple-hig` | Diamond | sonnet | Flows, layouts, microcopy |
+| `qa-engineer` | Quartz | sonnet | Tests, accessibility, device checks, pass/fail reports |
+| `netlify-engineer` | Flint | sonnet | Site config, schedules, deploys, Free-plan limits |
+| `media-relations-strategist` | Amber | sonnet | Beats, scoring, angles, push-aheads, pitch and digest content |
 
 ## How the team works
 
