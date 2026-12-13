@@ -71,7 +71,8 @@ Design rules **[R]**:
     "terms": ["\"supply chain\"", "tariff", "freight", "\"shipping costs\"", "shortage", "logistics"],
     "exclude": ["-blockchain"] },
   { "id": "ports", "label": "Ports & shipping", "group": "B",
-    "terms": ["\"port strike\"", "\"port of\"", "longshoremen", "\"container ship\"", "\"cargo volume\"", "\"Port Everglades\"", "PortMiami"] },
+    "terms": ["\"port congestion\"", "\"port strike\"", "longshoremen", "dockworkers", "\"container rates\"", "\"freight rates\"", "\"cargo volume\"", "\"Panama Canal\"", "\"Suez Canal\"", "\"front-loading\"", "\"Port of Los Angeles\"", "\"Port of Long Beach\"", "\"Port Everglades\"", "PortMiami", "\"Port Tampa Bay\"", "JAXPORT"],
+    "exclude": ["-Ukraine", "-Russia", "-Gaza", "-killed"] },
   { "id": "dynamic_pricing", "label": "Dynamic pricing", "group": "B",
     "terms": ["\"dynamic pricing\"", "\"surge pricing\"", "\"price gouging\"", "\"ticket prices\"", "shrinkflation", "\"algorithmic pricing\""] },
   { "id": "marketing", "label": "Marketing tactics", "group": "B",
@@ -82,6 +83,11 @@ Design rules **[R]**:
     "terms": ["hospitality", "\"hotel occupancy\"", "\"restaurant industry\"", "\"hotel rates\"", "tipping"] }
 ]
 ```
+
+**Ports & shipping terms, revised 2026-12-13 [R].** *Live-test finding:* a real ArtList call (24 h, `sourcelang:english sourcecountry:US`) with the first draft of these terms returned **1 article**, an AP story on a Kyiv car bomb, which is off-beat and sensitive. It matched only the bare phrase `"port of"` (fixture: `knowledge/api-integration-expert/examples/fixtures/gdelt-artlist-live-2026-12-13.json`). *Rationale:* every term now names a business topic (congestion, rates, labor, canals, named ports), the generic `"port of"` and `"container ship"` (which also match war and accident stories) are gone, and the four `exclude` words keep war and death stories out before scoring. Named ports are spelled out (`"Port of Los Angeles"`) so no bare short phrase remains. Cruise-port business stays on the tourism beat (`"cruise industry"`); PortMiami and Port Everglades catch the Florida cruise-terminal angle here. Rules followed: quoted phrases, one OR group, single-word terms are 3+ characters. Faculty fit: supply chain, logistics and international business professors.
+- **[U]** GDELT's maximum query length and exact minimum phrase length are not documented in our notes; the only evidence is the "phrase was too short" error. This group is about 16 terms (~330 characters with operators). If GDELT rejects it, split into two alternating runs: *core* (first 10 terms) and *named ports* (last 6) and keep the excludes on both.
+- **[U]** Whether the exclusions drop real business stories (for example "Russia sanctions" shipping news) needs a week of live results; re-run the 24 h test and look at the first 20 titles before trusting the terms.
+- Stories about port worker deaths, ship attacks or Red Sea or Suez conflict that still get through must be scored `sensitivity: "avoid"` and flagged, never pitched.
 
 Florida hooks the scoring prompt should look for **[R]**: hurricanes & property insurance, South Florida housing and condo costs, PortMiami / Port Everglades / Palm Beach, cruise lines, Orlando theme parks, snowbird season, Florida banks.
 
