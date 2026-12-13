@@ -95,7 +95,7 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - Reporter list must **grow automatically** beyond reporters the owner loads manually.
 - **Alerts** when a relevant news event breaks.
 - Agent-proposed changes **wait for the owner's review** before going live.
-- **No AI budget**: design for a few dollars per month (Haiku for scoring, Sonnet only on demand) and set a hard spend cap.
+- **No AI budget**: design for a few dollars per month (Haiku for scoring, Sonnet only on demand) and set a hard spend cap. **Cap set at $10/month (owner, 2026-12-13);** expected use is about $4-7/month **[U]**, and if the cap is reached the AI features pause until the next month or until the owner raises it.
 - Has a **Netlify account**.
 - **FAU media policy (2026-12-12):** only assistant, associate and full professors may speak to the media; instructors case by case; every expert must be media trained and coached first. **AP style at all times.** Expert uploads therefore need *rank* and *media trained* columns.
 - **Digest deliverability (2026-12-12):** the digest must reach the owner's inbox, not spam. That means a verified sending domain in Resend (SPF, DKIM, DMARC); which domain is still open (see §5).
@@ -114,7 +114,7 @@ Still open:
 6. **Sending domain for digests:** which domain or subdomain can you verify in Resend (a personal domain, or an FAU subdomain via FAU IT)? Should FAU IT allow-list the sender?
 7. **Past pitches:** Bloomberg ran on WPTV and the jobs report in the Miami Herald (answered 2026-12-12). CPI quick pitch to WPTV filed (Eric Van Tassel, associate professor of economics).
 
-Resolved (assignment decisions, 2026-12-10): **Approve commits straight to `main`** after the owner reviews the diff (doc 06); **Netlify Free plan** for now (doc 05); **fine-grained personal access token** (doc 07); **no rip-current proxy**: the app uses no weather data, and any weather or beach-safety question links out to the National Weather Service (weather.gov). Resolved 2026-12-13: "News feed delayed" instead of a backup news source; one login function with password re-entry before Approve (see §4). Also resolved: seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
+Resolved (assignment decisions, 2026-12-10): **Approve commits straight to `main`** after the owner reviews the diff (doc 06); **Netlify Free plan** for now (doc 05); **fine-grained personal access token** (doc 07); **no rip-current proxy**: the app uses no weather data, and any weather or beach-safety question links out to the National Weather Service (weather.gov). Resolved 2026-12-13: Anthropic spend cap of **$10/month**; "News feed delayed" instead of a backup news source; one login function with password re-entry before Approve (see §4). Also resolved: seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
 
 ## 6. Repository state
 
