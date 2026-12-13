@@ -31,9 +31,9 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
 ## Needs the owner
 
 **Supabase setup, in this order** (steps in [how-to-set-up-supabase-auth.md](how-to-set-up-supabase-auth.md)):
-1. Create the Supabase project (done or in progress).
+1. ✅ Done: Supabase project created.
 2. Switch the project to the newer ES256 signing keys; after about 1 h 15 min, revoke the old secret and turn off the legacy keys.
-3. Run the reviewed `supabase/migrations/20261213000000_profiles.sql` in the SQL Editor (signed off by Ruby and Quartz 2026-12-13: ready to paste).
+3. ✅ Done 2026-12-13: ran `supabase/migrations/20261213000000_profiles.sql`. A second Run gave `42P07 relation "profiles" already exists` (expected; the file refuses re-runs). Live check passed: a user added in the dashboard created a `profiles` row with role `user`, so the sign-up trigger works under Supabase's auth role (TRG-4 / MIG-6). That user is unconfirmed (Auto Confirm not ticked); confirm by email link later.
 4. Sign up with your own account, then set up an authenticator app (two-step login).
 5. Run the one-line promotion SQL (expect exactly 1 row), then switch off new sign-ups.
 6. Turn on two-step login for your Supabase, Netlify, GitHub and Google accounts.
