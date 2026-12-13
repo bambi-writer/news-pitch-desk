@@ -4,6 +4,8 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
 
 ## Done
 
+- **Full v1 build finished and checked (2026-12-13), waiting for the owner's OK to go to `main`.** All screens, the news checks, drafting, the Agent Console, login and the install-on-phone setup are built on branch `claude/magical-wozniak-7eq0bt`. Ruby (security): APPROVE WITH CONDITIONS, low items only, all closed. Quartz (testing): PASS. 537 of 537 unit tests, 273 browser tests pass (0 fail, 5 not written yet), 0 serious accessibility problems, secret scan clean. Not testable here and left for the first deploy and your phone: real Safari and iPhone install, screen readers, live Supabase two-step behaviour, Netlify's real header and redirect order. Details: [build-notes-v1.md](build-notes-v1.md).
+
 - **Security follow-up on the one-login design (2026-12-13; login part now being replaced by Supabase Auth).** The research docs now match the owner's decisions and the security expert's 11 conditions:
   - one login for the app and the Agent Console, with the password typed again before every Approve;
   - sessions end after 30 minutes idle or 12 hours;
