@@ -13,8 +13,8 @@
 --           docs/how-to-set-up-supabase-auth.md Step 8, run by the owner after
 --           enrolling the authenticator app (TOTP).
 -- Written:  Garnet (supabase-auth-engineer), 2026-12-13.
--- Review:   Ruby (security-expert) ............ date: __________
---           Quartz (qa-engineer) .............. date: __________
+-- Review:   Ruby (security-expert) ............ date: 2026-12-13
+--           Quartz (qa-engineer) .............. date: 2026-12-13
 --           Do not run until both lines are filled in.
 -- Tested:   knowledge/supabase-auth-engineer/examples/profiles-rls.test.mjs runs
 --           this exact file in PGlite (test-only emulation of the auth schema).
