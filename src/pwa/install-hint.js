@@ -12,54 +12,60 @@ export function installHint({ userAgent, standalone, hasDeferredPrompt }) {
 }
 
 export const COPY = {
-  "button": "Install News Pitch Desk",
-  "ios-share-add-to-home": "To install: tap Share, then Add to Home Screen.",
+  "button": "Install Pitch Desk for one-tap access.",
+  "ios-share-add-to-home": "Put Pitch Desk on your Home Screen. Tap Share, then Add to Home Screen.",
   "open-in-safari": "Open this page in Safari to install it.",
 };
 
-const DISMISS_KEY = "npd.installHint.dismissed"; // a UI flag only, no user data
+const DISMISS_KEY = "npd.installHint.dismissedAt"; // a UI flag only, no user data
+const WEEK_MS = 7 * 24 * 3600 * 1000;
 
 export function isStandalone(win = window) {
   return (win.matchMedia && win.matchMedia("(display-mode: standalone)").matches) || win.navigator.standalone === true;
 }
 
-// Mounts the hint into `container` (e.g. a div in the page shell). Returns a cleanup function.
-export function initInstallHint(container, win = window) {
-  let deferred = null;
+export function dismissedRecently(win = window, now = Date.now()) {
+  try { const t = Number(win.localStorage.getItem(DISMISS_KEY)); return Number.isFinite(t) && t > 0 && now - t < WEEK_MS; } catch { return false; }
+}
+
+// Capture beforeinstallprompt once, as early as possible (call from app.js); hints subscribe to changes.
+let deferred = null;
+const subs = new Set();
+export function watchInstallPrompt(win = window) {
+  win.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; subs.forEach((f) => f()); });
+  win.addEventListener("appinstalled", () => { deferred = null; subs.forEach((f) => f()); });
+}
+
+// Mounts the hint into `container`. `force` (More row) ignores the weekly dismissal. Returns a cleanup function.
+export function initInstallHint(container, win = window, { force = false } = {}) {
+  const status = win.document.createElement("p");
+  status.setAttribute("role", "status"); status.className = "visually-hidden";
   const render = () => {
     container.textContent = "";
-    let dismissed = false;
-    try { dismissed = win.localStorage.getItem(DISMISS_KEY) === "1"; } catch (e) { /* private mode */ }
-    const kind = dismissed ? "none" : installHint({ userAgent: win.navigator.userAgent, standalone: isStandalone(win), hasDeferredPrompt: !!deferred });
-    if (kind === "none") return;
-    const box = win.document.createElement("div");
-    box.className = "banner install-hint";
-    box.setAttribute("role", "region");
-    box.setAttribute("aria-label", "Install this app");
-    const p = win.document.createElement("p");
-    p.textContent = COPY[kind];
-    box.append(p);
+    const kind = (!force && dismissedRecently(win)) ? "none" : installHint({ userAgent: win.navigator.userAgent, standalone: isStandalone(win), hasDeferredPrompt: !!deferred });
+    if (kind === "none") { container.append(status); return; }
+    const mk = (tag, cls, text) => { const el = win.document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
+    const box = mk("div", "banner install-hint");
+    box.setAttribute("role", "region"); box.setAttribute("aria-label", "Install");
+    box.append(mk("p", "", COPY[kind]));
+    const actions = mk("div", "card-actions");
     if (kind === "button") {
-      const b = win.document.createElement("button");
-      b.type = "button"; b.className = "btn btn-primary"; b.textContent = COPY.button;
-      b.addEventListener("click", async () => {
-        const ev = deferred; deferred = null;
-        if (ev) { await ev.prompt(); await ev.userChoice.catch(() => {}); }
-        render();
-      });
-      box.append(b);
+      const b = mk("button", "btn btn-primary", "Install"); b.type = "button";
+      b.addEventListener("click", async () => { const ev = deferred; deferred = null; if (ev) { await ev.prompt(); await ev.userChoice.catch(() => {}); } render(); });
+      actions.append(b);
     }
-    const x = win.document.createElement("button");
-    x.type = "button"; x.className = "btn"; x.textContent = "Not now";
-    x.setAttribute("aria-label", "Dismiss install hint");
-    x.addEventListener("click", () => { try { win.localStorage.setItem(DISMISS_KEY, "1"); } catch (e) { /* ignore */ } render(); });
-    box.append(x);
+    if (kind === "open-in-safari") {
+      const c = mk("button", "btn btn-secondary", "Copy link"); c.type = "button";
+      c.addEventListener("click", async () => { try { await win.navigator.clipboard.writeText(win.location.origin + "/"); status.textContent = "Link copied. Paste it in Safari."; } catch { status.textContent = "Couldn't copy. Open this page in Safari yourself."; } });
+      actions.append(c);
+    }
+    const x = mk("button", "btn btn-plain", "Dismiss"); x.type = "button";
+    x.addEventListener("click", () => { try { win.localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* private mode */ } force = false; render(); });
+    actions.append(x);
+    box.append(actions, status);
     container.append(box);
   };
-  const onPrompt = (e) => { e.preventDefault(); deferred = e; render(); };
-  const onInstalled = () => { deferred = null; render(); };
-  win.addEventListener("beforeinstallprompt", onPrompt);
-  win.addEventListener("appinstalled", onInstalled);
+  subs.add(render);
   render();
-  return () => { win.removeEventListener("beforeinstallprompt", onPrompt); win.removeEventListener("appinstalled", onInstalled); container.textContent = ""; };
+  return () => { subs.delete(render); container.textContent = ""; };
 }

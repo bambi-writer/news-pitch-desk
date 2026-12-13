@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fakeStore } from "../../helpers/fake-blobs.mjs";
 import { checkUrl, domainAllowed, extractBylines, fetchArticle, robotsAllows, normalizeAuthors, outletDomains } from "../../../netlify/functions/_lib/bylines.mts";
 
 const page = (n) => readFileSync(new URL(`../../fixtures/articles/${n}.html`, import.meta.url), "utf8");
@@ -43,14 +44,17 @@ test("fetch: happy path, no redirect following off-host, never a request for a b
   const bad = await fetchArticle("https://evil.com/a", { allowed, fetchImpl: async (u) => { calls.push(u); return resp(""); } });
   assert.equal(bad.ok, false); assert.ok(!calls.some((c) => c.includes("evil.com")));
 });
-test("fetch: redirect to another host refused; same-host redirect followed; loop capped", async () => {
+test("fetch: redirect to another host refused; same-host redirect followed; loop capped at 2 hops", async () => {
   const off = await fetchArticle("https://wsj.com/a", { allowed, checkRobots: false, fetchImpl: async () => new Response(null, { status: 302, headers: { location: "https://cnbc.com/x" } }) });
   assert.deepEqual(off, { ok: false, reason: "redirect to another host" });
   let n = 0;
   const same = await fetchArticle("https://wsj.com/a", { allowed, checkRobots: false, fetchImpl: async () => (n++ === 0 ? new Response(null, { status: 301, headers: { location: "/b" } }) : resp("<html></html>")) });
   assert.equal(same.ok, true);
-  const loop = await fetchArticle("https://wsj.com/a", { allowed, checkRobots: false, fetchImpl: async () => new Response(null, { status: 302, headers: { location: "/a" } }) });
-  assert.equal(loop.reason, "too many redirects");
+  let hops = 0;
+  const loop = await fetchArticle("https://wsj.com/a", { allowed, checkRobots: false, fetchImpl: async () => { hops++; return new Response(null, { status: 302, headers: { location: "/a" } }); } });
+  assert.equal(loop.reason, "too many redirects"); assert.equal(hops, 3); // first request + 2 hops
+  const toIp = await fetchArticle("https://wsj.com/a", { allowed, checkRobots: false, fetchImpl: async () => new Response(null, { status: 302, headers: { location: "https://127.0.0.1/x" } }) });
+  assert.equal(toIp.ok, false);
 });
 test("fetch: non-html, oversize and robots-blocked are refused", async () => {
   assert.equal((await fetchArticle("https://wsj.com/a", { allowed, checkRobots: false, fetchImpl: async () => new Response("{}", { headers: { "content-type": "application/json" } }) })).reason, "not html");
@@ -62,4 +66,26 @@ test("dev mode rewrites the origin to the mock base after validation", async () 
   const seen = [];
   await fetchArticle("https://wsj.com/story/jsonld.html", { allowed, checkRobots: false, devBase: "http://127.0.0.1:9999/articles", fetchImpl: async (u) => { seen.push(u); return resp(page("jsonld")); } });
   assert.equal(seen[0], "http://127.0.0.1:9999/articles/story/jsonld.html");
+});
+
+test("SSRF: internal-looking hosts never pass even if an outlet list contained them", () => {
+  for (const h of ["https://app.netlify.app/a", "https://printer.local/a", "https://db.internal/a", "https://intranet/a"]) assert.equal(checkUrl(h, ["netlify.app", "local", "internal", "intranet"]), null, h);
+});
+test("robots.txt: fetched once per domain per day, cached in Blobs; errors fail closed; 404 allows", async () => {
+  const store = fakeStore(); let robotsCalls = 0;
+  const fetchImpl = async (u) => { if (u.endsWith("robots.txt")) { robotsCalls++; return new Response("User-agent: *\nDisallow: /private/", { headers: { "content-type": "text/plain" } }); } return resp("<html></html>"); };
+  const opts = { allowed, fetchImpl, robotsCache: { store, day: "2026-12-13" } };
+  assert.equal((await fetchArticle("https://wsj.com/a", opts)).ok, true);
+  assert.equal((await fetchArticle("https://wsj.com/b", opts)).ok, true);
+  assert.equal((await fetchArticle("https://wsj.com/private/c", opts)).reason, "blocked by robots.txt");
+  assert.equal(robotsCalls, 1);
+  assert.equal((await fetchArticle("https://wsj.com/a", { ...opts, robotsCache: { store, day: "2026-12-14" } })).ok, true); assert.equal(robotsCalls, 2);
+  const err = await fetchArticle("https://cnbc.com/a", { allowed, fetchImpl: async (u) => (u.endsWith("robots.txt") ? new Response("no", { status: 500 }) : resp("hi")) });
+  assert.equal(err.reason, "blocked by robots.txt");
+  const nf = await fetchArticle("https://cnbc.com/a", { allowed, fetchImpl: async (u) => (u.endsWith("robots.txt") ? new Response("", { status: 404 }) : resp("hi")) });
+  assert.equal(nf.ok, true);
+});
+test("byline names: control and bidi characters stripped, long text refused", () => {
+  assert.deepEqual(normalizeAuthors("Jane\u202e Doe\u0000").people, ["Jane Doe"]);
+  assert.deepEqual(normalizeAuthors(`${"Abc ".repeat(40)}`).people, []);
 });

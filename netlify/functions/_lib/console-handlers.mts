@@ -179,7 +179,7 @@ export async function runChatTurn(t: TurnDeps): Promise<void> {
     const left = FUNCTION_BUDGET_MS - (deps.now() - t.startedAt);
     if (left < MIN_STEP_MS) { send({ type: "error", code: "timeout", message: "That took too long. Ask again, maybe in smaller steps." }); return; }
     const res = await deps.claude({
-      model: t.model, system, messages: convo, maxTokens: CHAT_MAX_TOKENS, purpose: "chat", store: t.stores.runs,
+      model: t.model, system, messages: [...convo], maxTokens: CHAT_MAX_TOKENS, purpose: "chat", store: t.stores.runs,
       tools: [READ_FILE_TOOL, PROPOSE_CHANGE_TOOL], toolChoice: { type: "auto", disable_parallel_tool_use: true },
       stream: true, cacheSystem: t.agent.cacheSystemPrompt !== false, signal: t.signal, deadlineMs: left - 2000,
       onText: (delta) => send({ type: "text", delta }),

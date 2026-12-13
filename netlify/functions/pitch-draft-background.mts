@@ -1,7 +1,6 @@
 // Background job (file name ends in -background: Netlify answers 202 at once, up to 15 min). Not callable by users:
 // it needs X-Job-Auth = HMAC(SESSION_SECRET, "job:"+id) AND a queued job record it wins the claim on (finding M1).
 // Writes the draft to Blobs `pitches` as <storyId>/<jobId> and the result to the job record. It never emails anyone.
-import { timingSafeEqual } from "node:crypto";
 import { liveStores, envGet, siteConfig } from "./_lib/news-runtime.mts";
 import { claimJob, finishJob, failJob, setProgress } from "./_lib/jobs.mts";
 import { callClaude, replyText } from "./_lib/claude.mts";

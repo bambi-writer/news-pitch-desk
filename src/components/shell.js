@@ -25,7 +25,8 @@ export function buildShell() {
   const alertEl = h("div", { class: "visually-hidden", role: "alert", id: "page-alert" });
   const statusEl = h("div", { class: "visually-hidden", role: "status", id: "page-status" });
   const page = h("div", { class: "page-host" });
-  const main = h("main", { id: "main", class: "app-main", tabindex: "-1" }, alertEl, statusEl, page);
+  const offlineSlot = h("div", { id: "offline-slot" });
+  const main = h("main", { id: "main", class: "app-main", tabindex: "-1" }, alertEl, statusEl, offlineSlot, page);
   const footer = h("footer", { class: "app-footer" },
     h("nav", { "aria-label": "Footer", class: "footer-links" },
       h("a", { href: "/how-it-works" }, "How it works"),
@@ -47,7 +48,7 @@ export function buildShell() {
   root.querySelector(".skip-link").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
 
   return {
-    root, page,
+    root, page, main, offlineSlot,
     alert(msg) { alertEl.textContent = msg || ""; },
     status(msg) { statusEl.textContent = msg || ""; },
     setCurrent(path) {

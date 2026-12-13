@@ -51,12 +51,12 @@ const plan = (fetchImpl, sleeps) => ({
   timelineBeats: [{ id: "x", query: "x" }, { id: "y", query: "y" }, { id: "z", query: "z" }], // 6th would exceed the cap
   fetchImpl, sleep: async (ms) => sleeps.push(ms),
 });
-test("scan makes at most 5 requests, paced at >= 6 s, no live calls", async () => {
+test("scan makes at most 3 requests, paced at >= 6 s, no live calls", async () => {
   const calls = []; const sleeps = [];
   const fetchImpl = async (url) => { calls.push(url); return new Response(url.includes("timelinevol") ? '{"timeline":[{"data":[]}]}' : art, { headers: J }); };
   const r = await scan(plan(fetchImpl, sleeps));
-  assert.equal(r.ok, true); assert.equal(calls.length, 5); assert.equal(r.requests, 5);
-  assert.equal(sleeps.length, 4); assert.ok(sleeps.every((s) => s >= 6000));
+  assert.equal(r.ok, true); assert.equal(calls.length, 3); assert.equal(r.requests, 3);
+  assert.equal(sleeps.length, 2); assert.ok(sleeps.every((s) => s >= 6000));
   assert.ok(calls.every((c) => c.startsWith("https://api.gdeltproject.org/")));
 });
 test("429 stops the scan immediately and reports delayed", async () => {

@@ -83,3 +83,6 @@ export async function claimRun(store: any, runId: string, extra: Record<string, 
   const { modified } = await store.setJSON(runId, { status: "started", at: new Date().toISOString(), ...extra }, { onlyIfNew: true });
   return modified;
 }
+
+/** Put a running job back to queued so a platform retry can claim it at once (attempt count is kept; the cap still applies). */
+export const requeueJob = (store: any, id: string) => update(store, id, { status: "queued" });

@@ -40,7 +40,7 @@ export function makePitchStart(deps: PitchStartDeps) {
     const cur = await deps.stores.jobs.getWithMetadata(activeKey, { type: "json", consistency: "strong" });
     if (cur?.data?.jobId) {
       const j = await getJob(deps.stores.jobs, cur.data.jobId);
-      if (j && ["queued", "running"].includes(j.status) && now().getTime() - Date.parse(j.updatedAt) < ACTIVE_MS) return errorResponse(409, "draft_running", { requestId: rid, message: "A draft is already running.", details: { jobId: j.id } });
+      if (j && ["queued", "running"].includes(j.status) && Date.now() - Date.parse(j.updatedAt) < ACTIVE_MS) return errorResponse(409, "draft_running", { requestId: rid, message: "A draft is already running.", details: { jobId: j.id } });
     }
     const jobId = `pitch-${randomUUID()}`;
     const w = cur ? await deps.stores.jobs.setJSON(activeKey, { jobId }, { onlyIfMatch: cur.etag }) : await deps.stores.jobs.setJSON(activeKey, { jobId }, { onlyIfNew: true });
