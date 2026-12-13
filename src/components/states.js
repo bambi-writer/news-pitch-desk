@@ -1,5 +1,4 @@
 import { h, replace, clear } from "./dom.js";
-import { ApiError } from "../lib/api-core.js";
 
 export function skeleton(n = 3, cls = "skeleton-card") {
   return h("div", { class: "card-list", "aria-hidden": "true" }, Array.from({ length: n }, () => h("div", { class: cls })));
@@ -18,7 +17,9 @@ export function stateBlock(title, body, ...actions) {
 }
 export function linkButton(href, label, cls = "btn") { return h("a", { class: cls, href }, label); }
 
-export function isOffline(err) { return err instanceof ApiError ? err.status === 0 : false; }
+// Duck-typed: the console bundle carries its own copy of this module, so instanceof would fail across bundles.
+const isApiError = (e) => e?.name === "ApiError";
+export function isOffline(err) { return isApiError(err) && err.status === 0; }
 
 // Skeleton, then data, then render; error and offline banners with Try Again. 401/403 are handled by authFetch.
 export async function loadInto(ctx, host, { skeletonView, fetch, render, copy, notFound }) {
@@ -40,8 +41,8 @@ export async function loadInto(ctx, host, { skeletonView, fetch, render, copy, n
       if (ctx.signal.aborted || err?.name === "AbortError") return;
       host.removeAttribute("aria-busy");
       ctx.status("");
-      if (err instanceof ApiError && err.handled) { clear(host); return; }
-      if (err instanceof ApiError && err.status === 404 && notFound) { replace(host, notFound()); return; }
+      if (isApiError(err) && err.handled) { clear(host); return; }
+      if (isApiError(err) && err.status === 404 && notFound) { replace(host, notFound()); return; }
       const off = isOffline(err) || navigator.onLine === false;
       const msg = off ? copy.offline : copy.error;
       if (!off) ctx.alert(msg);

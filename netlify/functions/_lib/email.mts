@@ -23,7 +23,7 @@ export function renderDigest({ title, intro, items, appUrl, sections = [] }: { t
   if (intro) html.push(`<p>${esc(intro)}</p>`);
   lines.push(title, "");
   if (intro) lines.push(intro, "");
-  if (!items.length) { html.push("<p>Quiet so far. Nothing new to pitch.</p>"); lines.push("Quiet so far. Nothing new to pitch."); }
+  if (!items.length && !sections.some((s) => s.lines.length)) { html.push("<p>Quiet so far. Nothing new to pitch.</p>"); lines.push("Quiet so far. Nothing new to pitch."); }
   const byBeat = new Map<string, DigestItem[]>();
   for (const it of items) byBeat.set(it.beat ?? "Other", [...(byBeat.get(it.beat ?? "Other") ?? []), it]);
   for (const [beat, list] of byBeat) {

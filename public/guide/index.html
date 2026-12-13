@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Guide - News Pitch Desk</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<main id="main" class="prose" tabindex="-1">
+<h1>Guide to News Pitch Desk</h1>
+<p>This page is for the owner. It explains, in plain words, what the app does, how to get it running, and how to undo a mistake. You do not need to sign in to read it. It holds no data and no keys.</p>
+
+<h2>What the app does</h2>
+<ul>
+<li>It watches business news on 12 topics, such as supply chain, inflation, tourism and banking.</li>
+<li>It ranks the stories that could be a good hook for a pitch, and flags sad or sensitive stories instead of pitching them.</li>
+<li>It suggests faculty experts from the list you upload, and reporters who cover the story, including some you have never loaded ("New to you"). The Wall Street Journal always comes first.</li>
+<li>It writes a draft pitch when you ask. <strong>It never sends anything.</strong> You copy the draft, or open it in your own email, and you send it yourself.</li>
+<li>It emails you only: a digest at about 7:30 am and 2:30 pm Eastern, and a Sunday 5 pm Wrap-up.</li>
+<li>The Agents page lets you chat with the team that builds the app. An agent can only propose a change. Nothing changes until you read the full difference and press Approve.</li>
+</ul>
+
+<h2>Before the first launch: what you set up</h2>
+<p>Do these once, in this order. Each has a step-by-step page in the project's <code>docs</code> folder, written for you.</p>
+<ol>
+<li><strong>Netlify.</strong> Connect the GitHub project. Keep Deploy Previews switched off. Choose the Free plan.</li>
+<li><strong>Supabase sign-in.</strong> Create the project, copy only the project address and the publishable key, set up Google sign-in, switch to the newer signing keys, run the one database file, sign up, set up the authenticator app, then make yourself the one super admin. Finally, switch off new sign-ups. Guide: <code>docs/how-to-set-up-supabase-auth.md</code>.</li>
+<li><strong>Anthropic key and the $10 monthly limit.</strong> Set the limit first, then paste the key into Netlify. Guide: <code>docs/how-to-set-anthropic-spend-cap.md</code>.</li>
+<li><strong>GitHub token for Approve.</strong> A fine-grained token for this one project only, with "Contents: read and write" and nothing else. Give it a short life and note when to renew it.</li>
+<li><strong>Email.</strong> A Resend key, your university address as the only recipient, and a sender address on a domain you have verified.</li>
+<li><strong>Environment variables in Netlify.</strong> Put every key in Netlify's Site configuration, Environment variables. The full list is in the project's <code>README.md</code>. Never put a key in a file, an email or a chat, and never set a Supabase "secret" or "service role" key.</li>
+<li><strong>Launch.</strong> Add the variables first, then push to <code>main</code>. If you push first, the site loads but sign-in shows an error until the variables are in.</li>
+</ol>
+
+<h2>Money and limits</h2>
+<ul>
+<li><strong>AI:</strong> a hard stop at $10 a month, set in the Claude Console. The app also stops itself at a small daily budget. When AI is paused you will see "AI paused: monthly limit reached". News already collected and drafts already saved stay available.</li>
+<li><strong>Netlify credits:</strong> the Free plan gives 300 a month, and the site pauses if they run out. Every time the site goes live it costs 15 credits. The app allows at most 10 Approve commits a month. Look at Netlify, Team, Usage once a week, and hold back non-urgent Approves if the forecast goes past about 250.</li>
+<li><strong>Email:</strong> Resend's free plan allows 3,000 emails a month. The app sends about 2 a day.</li>
+</ul>
+
+<h2>When you press Approve</h2>
+<ol>
+<li>You read the whole difference. It is shown as plain text, with the file name and size.</li>
+<li>You enter a fresh code from your authenticator app.</li>
+<li>The change is saved to the project's <code>main</code> branch, and Netlify publishes the site again. That costs 15 credits.</li>
+</ol>
+<p>Agents can only propose changes to a short list of content files. They cannot touch the security settings, the code that runs the site, or keys.</p>
+
+<h2>Undo a mistake</h2>
+<ol>
+<li>In Netlify, open Deploys, choose the last good deploy and press Publish deploy. It takes a few seconds and costs nothing.</li>
+<li>Afterwards, ask the team to revert the bad change in GitHub. Without that, the next deploy would bring it back.</li>
+</ol>
+<h3>If you think someone got in</h3>
+<ol>
+<li>In GitHub, revoke the app's token. This stops Approve straight away.</li>
+<li>Turn the console off, then sign everyone out from the app.</li>
+<li>Change your passwords and look at the audit log. The full ordered list is in <code>docs/security-rules-and-env-vars.md</code>, section 3.</li>
+</ol>
+
+<h2>Weather or beach safety</h2>
+<p>This app has no weather or beach-safety data. For that, go to <a href="https://www.weather.gov">weather.gov</a> (National Weather Service).</p>
+
+<h2>News data</h2>
+<p>News headlines come from the <a href="https://www.gdeltproject.org">GDELT Project</a>.</p>
+
+<p><a href="/">Back to the app</a></p>
+</main>
+</body>
+</html>

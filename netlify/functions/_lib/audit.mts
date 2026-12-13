@@ -43,7 +43,7 @@ const NUMBERS = new Set(["status", "mfaVerifiedFactors", "count"]);
 const FORBIDDEN_KEY = /token|authori[sz]ation|code|email|body|secret|password|passwd|cookie|phone|bearer|jwt|otp|key/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u001f\u007f-\u009f  ‎‏‪-‮⁦-⁩]/g;
+const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]", "g");
 const SECRETISH = [
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/, /bearer\s+\S+/i, /[^\s@]+@[^\s@]+\.[^\s@]+/,
   /sk-ant-/i, /\bghp_/i, /github_pat_/i, /sb_secret_/i, /service_role/i, /-----BEGIN/, /\bre_[A-Za-z0-9]{8,}/,
