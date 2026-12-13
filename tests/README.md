@@ -39,3 +39,11 @@ iPhone 15 and Pixel 7, each light and dark, reduced motion on, timezone America/
 - `pwa.e2e.test.mjs` manifest, service worker scope, offline page, install hint.
 - `a11y-layout.e2e.test.mjs` axe on every page and state, CSP header on every page, no inline script/style, iPhone layout, focus not obscured, forced colours.
 Console and PWA run on a reduced profile set (iphone15-light, pixel7-dark, desktop-light / iphone15-light, pixel7-dark); the rest run on all five.
+
+## When `netlify dev` cannot start (sandbox: Edge Functions helper download blocked)
+Run three things instead (use `NODE_OPTIONS=` empty for the functions child; the sandbox value `--use-openssl-ca` breaks Netlify's function workers):
+1. mock upstreams on :9999 (`node tests/mocks/server.mjs`) with `tests/mocks/dev.env` values in the functions' env;
+2. `netlify functions:serve --port 8890 --offline` (env from `tests/mocks/dev.env`);
+3. `node tests/e2e/helpers/devserver.mjs`, a stand-in for the static site on :8888 (reads `netlify.toml` headers at start, SPA fallback, proxies `/api/*` and `/.netlify/*` to :8890). Restart it after any `netlify.toml` change.
+Header and redirect ORDER on a real Netlify deploy stays **[U]**.
+E2E wipes the local Blobs emulation (`.netlify/blobs-serve/entries`) before every test (sessions, AI-paused flag, monthly approve cap persist there otherwise).

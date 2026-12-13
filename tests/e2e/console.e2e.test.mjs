@@ -179,6 +179,7 @@ forEachProfile("console", ({ open }) => {
     await ask(page, "hello");
     const msg = page.getByText("AI paused: monthly limit reached").first();
     await msg.waitFor();
+    const inStatus = await msg.evaluate((el) => !!el.closest('[role="status"], [aria-live]'));
     assert.equal(await page.getByRole("button", { name: /retry|try again/i }).count(), 0);
     await page.waitForTimeout(3000);
     assert.equal(await msg.isVisible(), true, "stays on screen");
@@ -186,7 +187,6 @@ forEachProfile("console", ({ open }) => {
     await ask(page, "again").catch(() => {});
     await page.waitForTimeout(1000);
     assert.ok(((await mockState()).anthropicCalls ?? 0) - calls <= 0, "no new model call while paused");
-    const inStatus = await msg.evaluate((el) => !!el.closest('[role="status"], [aria-live]'));
     assert.equal(inStatus, true, "FINDING (UI-5): the paused message must sit in a polite live region");
     const input = page.getByRole("textbox", { name: "Message" });
     assert.ok((await input.isDisabled()) || (await input.getAttribute("aria-disabled")) === "true" || (await input.getAttribute("aria-describedby")), "FINDING (UI-5): input disabled or explained");

@@ -122,7 +122,9 @@ img, svg { max-width: 100%; }
   color: var(--label-secondary); font-size: var(--text-footnote);
 }
 .footer-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
-.footer-links a { min-height: var(--tap-min); display: inline-flex; align-items: center; }
+.footer-links a { min-height: var(--tap-min); min-width: var(--tap-min); padding: 0 var(--space-2); display: inline-flex; align-items: center; justify-content: center; }
+/* "Back" links at the top of a page (proposal, history, draft, story): real 44 px targets */
+.page > p:first-child > a { display: inline-flex; align-items: center; min-height: var(--tap-min); min-width: var(--tap-min); }
 @media (min-width: 720px) { .app-footer { padding-bottom: var(--space-8); } }
 
 /* ---- card (content layer: opaque, never glass) ---- */
