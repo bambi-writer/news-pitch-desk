@@ -37,6 +37,7 @@ iPhone 15 and Pixel 7, each light and dark, reduced motion on, timezone America/
 - `auth.e2e.test.mjs` log in plus code, wrong password, Google PKCE, two-step QR with zero CSP violations, sign out, storage, allowed origins, Supabase down, sign-ups closed, no secret in bundle.
 - `console.e2e.test.mjs` 13 agents, chat, proposal diff, Approve (one commit in test-owner/test-repo, trailers, replay refused), wrong code, sheet accessibility, stale 409, deny-listed path, AI paused, Reject. Real functions plus mock Anthropic, GitHub and Supabase.
 - `pwa.e2e.test.mjs` manifest, service worker scope, offline page, install hint.
+- `demo.e2e.test.mjs` public `/demo` page signed out: Today → Story → Draft pitch on made-up data, banner on every screen, zero `/api` and Supabase requests, axe, iPhone layout. Needs only the static site (`node tests/e2e/helpers/devserver.mjs`).
 - `a11y-layout.e2e.test.mjs` axe on every page and state, CSP header on every page, no inline script/style, iPhone layout, focus not obscured, forced colours.
 Console and PWA run on a reduced profile set (iphone15-light, pixel7-dark, desktop-light / iphone15-light, pixel7-dark); the rest run on all five.
 
