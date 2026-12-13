@@ -38,7 +38,7 @@ export async function initAuth({ navigate: navFn, onSignedOut } = {}) {
     if (event === "PASSWORD_RECOVERY") setTimeout(() => nav(AUTH_PATHS.reset), 0);
     if (event === "SIGNED_OUT") setTimeout(() => {
       clearAppMemory();
-      if (!isAuthPath(location.pathname)) { setFlash("info", "You were signed out. Log in to continue."); nav(AUTH_PATHS.login); }
+      if (!isAuthPath(location.pathname)) { setFlash("info", "You were signed out. Log in to continue. (reason: signed_out_event)"); nav(AUTH_PATHS.login); }
     }, 0);
     for (const l of listeners) { try { l(event); } catch { /* ignore */ } }
   });
@@ -155,7 +155,9 @@ export async function routeAfterSignIn({ takeReturn }) {
   if (r.role === "super_admin") return nav(takeReturn());
   if (r.error === "signed_out") {
     console.warn(`[auth] signed out after sign-in: ${r.cause ?? "unknown"}`); // fixed words only, never a token or email
-    setFlash("info", "You were signed out. Log in to continue.");
+    // On-screen reason word (fixed words only, never a token or email) so the owner can read it without developer tools.
+    const why = r.cause === "server_401" || r.cause === "no_local_session" ? ` (reason: ${r.cause})` : "";
+    setFlash("info", `You were signed out. Log in to continue.${why}`);
     return nav(AUTH_PATHS.login);
   }
   return nav(AUTH_PATHS.accessError);
