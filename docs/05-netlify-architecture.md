@@ -68,8 +68,9 @@ Principles **[R]**:
 │  ├─ alert-digest.mts     # schedule → 7:30 am & 2:30 pm ET email digests, every day (DST-safe, once per slot)
 │  ├─ weekly-wrap.mts      # Sunday ~5 pm ET → background job: weekend recap → push-aheads for missed angles (+ FRED/calendar hooks)
 │  ├─ experts-import.mts   # owner uploads faculty CSV/Excel → validate → Blobs
+│  ├─ auth-login.mts       # one login for the app and console; password re-entry before Approve (owner, 2026-12-13)
 │  ├─ jobs.mts             # job status polling
-│  ├─ console-login.mts / console-agents.mts / console-chat.mts
+│  ├─ console-agents.mts / console-chat.mts
 │  ├─ console-proposals.mts  # list / approve / reject
 │  └─ _lib/                # auth, allowlist, rate limit, gdelt, fred, email, openalex, bylines, push, github, claude
 └─ tests/
@@ -154,7 +155,7 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 | *(none for GDELT)* | news | no key required |
 | `GITHUB_TOKEN` | proposal approval commit | fine-grained PAT, one repo (doc 07) |
 | `GITHUB_REPO` (`bambi-writer/news-pitch-desk`), `GITHUB_BRANCH` (`main`) | same | non-secret |
-| `CONSOLE_PASSWORD_HASH`, `SESSION_SECRET` | console auth | doc 07 |
+| `SESSION_SECRET` | signs the owner session (app and console share one login, owner 2026-12-13) | doc 07 |
 | `CONSOLE_ENABLED` | kill switch | `false` disables all console endpoints |
 
 ## 6. Claude API usage from functions **[V]**

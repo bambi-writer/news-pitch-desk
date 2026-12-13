@@ -100,6 +100,8 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - **FAU media policy (2026-12-12):** only assistant, associate and full professors may speak to the media; instructors case by case; every expert must be media trained and coached first. **AP style at all times.** Expert uploads therefore need *rank* and *media trained* columns.
 - **Digest deliverability (2026-12-12):** the digest must reach the owner's inbox, not spam. That means a verified sending domain in Resend (SPF, DKIM, DMARC); which domain is still open (see §5).
 - **Crisis binder (2026-12-12):** proprietary; it is **not** uploaded to the app or to any AI system. The sensitivity rules stay generic unless the owner writes a non-confidential list.
+- **GDELT outages (2026-12-13):** when GDELT throttles or fails, the app shows **"News feed delayed"**, backs off (30 → 60 → 120 min) and still sends digests with the last good stories, marked delayed. **No backup news source** for now; revisit only if measured outages justify it.
+- **One login (2026-12-13):** a single `auth-login.mts` serves the app login and the Agent Console, so the Free plan's 2 rate-limit rules cover login and chat. The owner **re-enters the password before every Approve** (doc 07 §3). Owner approved; **security-expert review pending** before build.
 
 ## 5. Open questions for the owner
 
@@ -112,7 +114,7 @@ Still open:
 6. **Sending domain for digests:** which domain or subdomain can you verify in Resend (a personal domain, or an FAU subdomain via FAU IT)? Should FAU IT allow-list the sender?
 7. **Past pitches:** Bloomberg ran on WPTV and the jobs report in the Miami Herald (answered 2026-12-12). CPI quick pitch to WPTV filed (Eric Van Tassel, associate professor of economics).
 
-Resolved (assignment decisions, 2026-12-10): **Approve commits straight to `main`** after the owner reviews the diff (doc 06); **Netlify Free plan** for now (doc 05); **fine-grained personal access token** (doc 07); **no rip-current proxy**: the app uses no weather data, and any weather or beach-safety question links out to the National Weather Service (weather.gov). Also resolved: seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
+Resolved (assignment decisions, 2026-12-10): **Approve commits straight to `main`** after the owner reviews the diff (doc 06); **Netlify Free plan** for now (doc 05); **fine-grained personal access token** (doc 07); **no rip-current proxy**: the app uses no weather data, and any weather or beach-safety question links out to the National Weather Service (weather.gov). Resolved 2026-12-13: "News feed delayed" instead of a backup news source; one login function with password re-entry before Approve (see §4). Also resolved: seasonal calendar = holiday shopping only (doc 02 §5b); repo renamed to `bambi-writer/news-pitch-desk` (old links redirect **[V]**; use the new name for `GITHUB_REPO`, the token and the Netlify site); Open-Meteo replaced by GDELT in the roster (instructor approved).
 
 ## 6. Repository state
 
