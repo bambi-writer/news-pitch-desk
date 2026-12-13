@@ -30,6 +30,8 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
 
 ## Needs the owner
 
+**Netlify site:** ✅ `https://news-pitch-desk.netlify.app` is live with the Coming soon placeholder (confirmed 2026-12-13). Next: set Supabase Authentication → URL Configuration (Site URL = that address; redirect URLs `https://news-pitch-desk.netlify.app/auth/callback` and `http://localhost:8888/auth/callback`).
+
 **Supabase setup, in this order** (steps in [how-to-set-up-supabase-auth.md](how-to-set-up-supabase-auth.md)):
 1. ✅ Done: Supabase project created.
 2. Switch the project to the newer ES256 signing keys; after about 1 h 15 min, revoke the old secret and turn off the legacy keys.
