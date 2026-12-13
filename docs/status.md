@@ -4,7 +4,7 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
 
 ## Done
 
-- **Security follow-up on the one-login design (2026-12-13).** The research docs now match the owner's decisions and the security expert's 11 conditions:
+- **Security follow-up on the one-login design (2026-12-13; login part now being replaced by Supabase Auth).** The research docs now match the owner's decisions and the security expert's 11 conditions:
   - one login for the app and the Agent Console, with the password typed again before every Approve;
   - sessions end after 30 minutes idle or 12 hours;
   - agents can only propose text files (no images), and can't touch the decision docs;
@@ -18,7 +18,7 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
 
 ## In progress
 
-- Nothing running. No app code exists yet.
+- **Supabase Auth design (owner request 2026-12-13).** Accounts with email/password and Google, `profiles.role` (`user` / `super_admin`), only `super_admin` reaches data and the console, Functions check token and role on every request, publishable key only. Wave 1 running in parallel: Opal (new agent Garnet + 2 skills + roster), Garnet (knowledge folder + tested RLS and token examples), Onyx (doc 11 + build plan), Topaz (docs 06/07 + security rules), Diamond (auth screens), Quartz (auth test plan), Flint (owner setup steps). Then Ruby reviews, Quartz signs off, and the round is pushed to `main`. No app code is built.
 
 ## Blocked / needs checking
 
