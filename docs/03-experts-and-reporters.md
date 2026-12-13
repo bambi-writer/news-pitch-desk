@@ -69,7 +69,9 @@ Expect failure on paywalled, script-rendered or bot-blocking sites **[U]**. Trac
 ### Building the reporter file
 - Record key: `slug(name)@domain`. If the same person appears at two outlets (job change), keep both; the owner can merge.
 - Per reporter: `beats{beat: count}`, `recentStories[]` (last 20), `firstSeen`, `lastSeen`, `nationalTier` (from `config/outlets.json`: national, trade, regional, local).
-- **Suggestion ranking for a story:** (1) bylined on this story's articles, (2) wrote on this beat in the last 30 days, weighted by count and recency, (3) outlet tier, (4) *Cultivating* star as a tiebreaker boost. The owner always sees **New** reporters alongside known ones.
+- **Suggestion ranking for a story:** (1) bylined on this story's articles, (2) wrote on this beat in the last 30 days, weighted by count and recency, (3) outlet tier (**The Wall Street Journal is the top tier**, see "Priority outlet: The Wall Street Journal" below), (4) *Cultivating* star as a tiebreaker boost. The owner always sees **New** reporters alongside known ones.
+- **The app finds reporters on its own (owner decision, 2026-12-13).** The owner wants new reporters to connect with, not only the ones she loads. Every byline read from a matched story (above) creates or updates a reporter record, tagged **New** until the owner acts on it. Nothing here contacts the reporter: the app only reads public bylines and shows suggestions. Reporters the owner loads or adds by hand merge into the same file.
+- **The owner's goal: three national reporters who call her** **[R]**. Suggestions favor reporters at national outlets who cover our beats repeatedly, since a reporter who covers a beat every week is likelier to become a regular contact. The reporter list shows a simple counter, "National reporters cultivating: N of 3", where N counts starred (*Cultivating*) reporters at national outlets. "Call her" is not something the app can see, so the owner marks a reporter as "has called me" by hand **[R]**.
 - **Relationship tracker** on starred (*Cultivating*) reporters: notes, last contact date, next follow-up, "their last 5 stories". An optional weekly "you haven't contacted X in 30 days and they just wrote about inflation" nudge **[R]**.
 
 ### National outlets (`config/outlets.json`) **[R]**
@@ -94,14 +96,41 @@ Notes on the real-estate sites **[U]**:
 
 The national-outlets GDELT query (doc 02 §3) covers the national list; trade and Florida outlets come through the beat queries and are boosted in ranking. If a beat's trade outlet rarely appears, add a rotating trade-domain query on spare runs **[R]**.
 
-- Reporters at `national` outlets rank first in suggestions; `trade` reporters are often the easiest door to a beat; `florida` outlets suit local angles.
+- Reporters at `national` outlets rank first in suggestions, with **The Wall Street Journal at the very top**; `trade` reporters are often the easiest door to a beat; `florida` outlets suit local angles.
 - **Paywalls:** NYT, WSJ, WaPo and Bloomberg often block or paywall automated page fetches, so byline extraction may fail there more than elsewhere **[U]**. When it fails, the app still lists the story, shows "byline unavailable — open article", and lets the owner add the reporter with one tap.
 - **TV networks (CNN, CBS, ABC, NBC):** web articles carry bylines, but on-air segments are booked by **producers and bookers**, who rarely have bylines. The reporter file lets the owner add a producer manually and link them to the outlet and beat **[R]**.
+
+### Priority outlet: The Wall Street Journal (owner decision, 2026-12-13)
+
+The owner said: "high priority will be The Wall Street Journal." Changes **[R]**:
+
+1. **Auto-flag.** When a byline is read on a `wsj.com` story that matches one of our 12 beats (a story that scores above the digest threshold, as with every byline fetch), the reporter record is created or updated with `priority: true` and shown as **Cultivating** with a "Priority: WSJ" label. The app proposes this; **the owner still confirms** each flag (one tap "Keep" or "Remove"), so the star is never silently final. Until she confirms, the badge reads "Suggested: Cultivating".
+2. **Top outlet tier.** In `config/outlets.json`, `wsj.com` is listed first in the national tier and carries `"priority": true`. In the suggestion ranking (point 3 above), outlet tier gives WSJ the highest weight, ahead of the other national outlets (CNN, NYT, Washington Post, CBS, ABC, NBC, NPR, AP, Reuters, Bloomberg, CNBC). A WSJ reporter on a story's own byline or on the beat in the last 30 days still ranks above a WSJ reporter who has not covered it; the tier boosts, it does not override relevance **[R]**. Exact weights are for tuning with real data **[U]**.
+3. **Digest highlight.** When a WSJ reporter suggestion matches a story in the digest, that item gets a "WSJ reporter" line at the top of its entry (name, beat, the story that matched, link). If more than one story in the digest has a WSJ match, the highest-ranked one is promoted to the top of the digest's highlight area, next to the existing highlights (spiking beat, *Cultivating* reporter, score of 90 or more). Nothing is added to a digest when no WSJ reporter matches. Text carries the label, not colour alone.
+4. **Pitch drafting unchanged.** The app drafts pitches for WSJ reporters like any other; the owner sends each one. Cold WSJ reporters get the full ~120-word pitch; warm ones can get the short "quick note".
+
+```json
+{
+  "national": ["wsj.com", "cnn.com", "nytimes.com", "washingtonpost.com", "cbsnews.com", "abcnews.go.com",
+               "nbcnews.com", "npr.org", "apnews.com", "reuters.com", "bloomberg.com", "cnbc.com"],
+  "priority": ["wsj.com"]
+}
+```
+
+(The `national` list above shows only the new order; the trade and Florida lists in `config/outlets.json` stay as listed earlier. This is a documentation change; the config file itself changes only through the Agent Console Approve step, doc 06.)
+
+**Limits to know about [U]:**
+- WSJ is paywalled, and the byline fetch may fail there (see "Paywalls" above). Many publishers still put the author in page metadata that loads before the paywall, but whether WSJ does is unverified. If the byline cannot be read, the story still appears in the digest with "byline unavailable, open article", and the owner can add the reporter with one tap; a reporter added that way and linked to wsj.com gets the same priority flag.
+- The app can only flag WSJ reporters it can see on stories GDELT returns from `wsj.com`. How many WSJ stories GDELT indexes for our beats is unverified; the live 24 h per-beat check (doc 02 §4) should also count `domainis:wsj.com` hits per beat.
+- The fetch must still obey WSJ's `robots.txt` and terms; if they disallow it, the app reads no WSJ page and relies on manual adds **[U: not checked]**.
+- Wire-style or shared bylines (for example "WSJ Staff") are treated as non-person and are not flagged.
 
 ### Wire services
 AP/Reuters bylines often run on hundreds of local sites. Collapse syndicated copies to the originating outlet where the byline/canonical URL shows it, so a wire reporter isn't counted 50 times **[R]**.
 
 ## Part C: Privacy and ethics **[R]**
-- Reporters' names and bylines are public professional information; keep it to that. No scraping of personal contact details or social profiles.
+- Reporters' names and bylines are public professional information; keep it to that. No scraping of personal contact details or social profiles. This applies equally to reporters the app finds by itself and to WSJ priority reporters: only name, outlet, byline, article link and beat are stored.
+- **The app never contacts a reporter.** Finding, flagging and ranking reporters only produces suggestions on screen and in the owner's digest; the owner reaches out herself from her own email or phone.
+- Reporter records, the Cultivating / priority flags and the owner's notes stay in Netlify Blobs behind the login. Digests show reporter name, outlet, beat and story link only, never notes.
 - Faculty: the uploaded directory data is the college's own public information; keep phone/email in Blobs behind the login, not in the repo; inform faculty, honor opt-outs, `mediaReady` defaults to false.
 - Owner notes about reporters are personal working notes. Remember that at a public university, stored notes may be public records **[U]**, so write them accordingly.

@@ -54,35 +54,71 @@ Design rules **[R]**:
 [
   // ── Query group A: economy & money ──
   { "id": "economy", "label": "Economy", "group": "A",
-    "terms": ["recession", "GDP", "\"jobs report\"", "unemployment", "\"Federal Reserve\"", "\"interest rates\""] },
+    "terms": ["\"jobs report\"", "\"unemployment rate\"", "\"Federal Reserve\"", "\"interest rate\"", "\"rate cut\"", "\"recession fears\"", "\"GDP growth\"", "\"consumer confidence\"", "\"labor market\"", "\"Florida economy\""],
+    "exclude": ["-Ukraine", "-Russia", "-Gaza", "-killed"] },
   { "id": "inflation", "label": "Inflation & prices", "group": "A",
-    "terms": ["inflation", "CPI", "\"consumer prices\"", "\"cost of living\"", "\"grocery prices\""] },
+    "terms": ["\"consumer price index\"", "\"inflation rate\"", "\"inflation report\"", "\"core inflation\"", "\"consumer prices\"", "\"cost of living\"", "\"grocery prices\"", "\"egg prices\"", "\"gas prices\""],
+    "exclude": ["-Ukraine", "-Russia", "-Gaza", "-killed"] },
   { "id": "banking", "label": "Banking", "group": "A",
-    "terms": ["\"bank failure\"", "\"bank earnings\"", "\"regional banks\"", "\"credit card debt\"", "\"lending standards\"", "FDIC"] },
+    "terms": ["\"bank failure\"", "\"bank earnings\"", "\"regional banks\"", "\"credit card debt\"", "\"credit card delinquencies\"", "\"lending standards\"", "\"bank regulators\"", "\"deposit insurance\"", "\"Florida banks\""],
+    "exclude": ["-robbery", "-shooting", "-killed", "-Ukraine"] },
   { "id": "real_estate", "label": "Real estate", "group": "A",
-    "terms": ["\"real estate market\"", "\"home prices\"", "realtor", "\"property insurance\""] },
+    "terms": ["\"real estate market\"", "\"home prices\"", "\"home sales\"", "\"existing-home sales\"", "\"property insurance\"", "\"homeowners insurance\"", "\"condo market\"", "\"condo assessments\"", "\"Florida condo\""],
+    "exclude": ["-murder", "-shooting", "-killed"] },
   { "id": "housing", "label": "Housing", "group": "A",
-    "terms": ["\"housing market\"", "\"mortgage rates\"", "\"housing affordability\"", "rent", "\"housing starts\""] },
+    "terms": ["\"housing market\"", "\"mortgage rates\"", "\"housing affordability\"", "\"housing starts\"", "\"housing inventory\"", "\"first-time buyers\"", "\"rent increases\"", "\"median rent\"", "\"rental market\""],
+    "exclude": ["-homeless", "-shooting", "-killed"] },
   { "id": "commercial_real_estate", "label": "Commercial real estate", "group": "A",
-    "terms": ["\"commercial real estate\"", "\"office vacancy\"", "\"office space\"", "\"retail space\"", "\"warehouse space\""] },
+    "terms": ["\"commercial real estate\"", "\"office vacancy\"", "\"office market\"", "\"retail vacancy\"", "\"industrial real estate\"", "\"warehouse vacancy\"", "\"multifamily market\"", "\"CRE loans\"", "\"South Florida office\""],
+    "exclude": ["-shooting", "-killed", "-Ukraine"] },
 
   // ── Query group B: industry & consumer ──
   { "id": "supply_chain", "label": "Supply chain", "group": "B",
-    "terms": ["\"supply chain\"", "tariff", "freight", "\"shipping costs\"", "shortage", "logistics"],
-    "exclude": ["-blockchain"] },
+    "terms": ["\"supply chain\"", "\"supply chain disruption\"", "\"import tariffs\"", "\"tariff costs\"", "\"tariff impact\"", "\"supply shortages\"", "\"inventory levels\"", "\"logistics costs\"", "reshoring", "nearshoring"],
+    "exclude": ["-blockchain", "-Ukraine", "-Russia", "-Gaza", "-killed"] },
   { "id": "ports", "label": "Ports & shipping", "group": "B",
     "terms": ["\"port congestion\"", "\"port strike\"", "longshoremen", "dockworkers", "\"container rates\"", "\"freight rates\"", "\"cargo volume\"", "\"Panama Canal\"", "\"Suez Canal\"", "\"front-loading\"", "\"Port of Los Angeles\"", "\"Port of Long Beach\"", "\"Port Everglades\"", "PortMiami", "\"Port Tampa Bay\"", "JAXPORT"],
     "exclude": ["-Ukraine", "-Russia", "-Gaza", "-killed"] },
   { "id": "dynamic_pricing", "label": "Dynamic pricing", "group": "B",
-    "terms": ["\"dynamic pricing\"", "\"surge pricing\"", "\"price gouging\"", "\"ticket prices\"", "shrinkflation", "\"algorithmic pricing\""] },
+    "terms": ["\"dynamic pricing\"", "\"surge pricing\"", "\"algorithmic pricing\"", "\"personalized pricing\"", "\"surveillance pricing\"", "\"concert ticket prices\"", "\"Ticketmaster pricing\"", "shrinkflation"],
+    "exclude": ["-hurricane", "-\"state of emergency\"", "-killed"] },
   { "id": "marketing", "label": "Marketing tactics", "group": "B",
-    "terms": ["\"marketing campaign\"", "advertising", "\"Super Bowl ad\"", "rebrand", "boycott", "influencer", "\"holiday sales\"", "\"consumer spending\""] },
+    "terms": ["\"marketing campaign\"", "\"ad campaign\"", "\"Super Bowl ad\"", "\"Super Bowl commercial\"", "\"influencer marketing\"", "\"consumer boycott\"", "\"brand backlash\"", "\"holiday sales\"", "\"holiday shopping\"", "\"consumer spending\""],
+    "exclude": ["-Gaza", "-Ukraine", "-killed", "-shooting"] },
   { "id": "tourism", "label": "Tourism", "group": "B",
-    "terms": ["tourism", "\"travel demand\"", "\"cruise industry\"", "\"theme park\"", "airfare", "\"spring break\""] },
+    "terms": ["\"travel demand\"", "\"tourism industry\"", "\"tourism spending\"", "\"international visitors\"", "\"cruise industry\"", "\"cruise lines\"", "\"theme park attendance\"", "\"airline fares\"", "\"spring break travel\"", "\"Visit Florida\""],
+    "exclude": ["-killed", "-dead", "-died", "-shooting", "-drowned", "-crash", "-hurricane", "-Gaza", "-Ukraine"] },
   { "id": "hospitality", "label": "Hospitality", "group": "B",
-    "terms": ["hospitality", "\"hotel occupancy\"", "\"restaurant industry\"", "\"hotel rates\"", "tipping"] }
+    "terms": ["\"hospitality industry\"", "\"hotel occupancy\"", "\"hotel rates\"", "\"hotel industry\"", "\"restaurant industry\"", "\"restaurant prices\"", "\"resort fees\"", "\"short-term rentals\"", "\"tipping culture\"", "\"hotel workers\""],
+    "exclude": ["-killed", "-dead", "-shooting", "-stabbing", "-hurricane"] }
 ]
 ```
+
+**Search terms for the other 11 beats, tightened 2026-12-13 [R].** Same method as ports & shipping: every term is a quoted business phrase (or a long, specific single word: `shrinkflation`, `reshoring`, `nearshoring`), so no bare or short word can match crime, war or sports copy. Dropped as too broad or ambiguous: `recession`, `GDP`, `unemployment`, `inflation`, `CPI`, `FDIC`, `realtor`, `rent`, `tariff`, `freight`, `shortage`, `logistics`, `advertising`, `rebrand`, `boycott`, `influencer`, `tourism`, `airfare`, `hospitality`, `tipping`, `"office space"`, `"retail space"`, `"warehouse space"`, `"ticket prices"`, `"theme park"`, `"spring break"` and `"price gouging"`. Rules followed: quoted phrases, one OR group per query, single words 3+ characters, Florida hooks kept where natural (`"Florida economy"`, `"Florida banks"`, `"Florida condo"`, `"South Florida office"`, `"Visit Florida"`, cruise lines). **None of the new terms has had a live check, so all are [U]** (see "Live check next" below).
+
+| Beat | One-line rationale | FAU business faculty areas it fits |
+|---|---|---|
+| Economy | Named releases and Fed actions replace bare `recession`/`GDP`/`unemployment`, which match politics and foreign news. | Economics, labor markets, macroeconomics |
+| Inflation & prices | Specific report and price-basket phrases replace bare `inflation`/`CPI`; `"gas prices"` and `"egg prices"` added as the stories consumers search for. | Economics, consumer finance, South Florida consumer spending |
+| Banking | `FDIC` alone also hits crime and fraud notices; `"deposit insurance"` and `"bank regulators"` keep the policy angle. | Finance, banking, risk management |
+| Real estate | `realtor` matches every agent profile and listing blog; market and insurance phrases keep the business story. Condo terms keep the Florida angle. | Real estate, finance, insurance and risk |
+| Housing | Bare `rent` matches almost anything; `"median rent"`, `"rent increases"` and `"rental market"` keep the affordability story. | Real estate, economics, urban and regional economics |
+| Commercial real estate | `"office space"` and friends match leasing ads; vacancy and market phrases match the news. | Real estate finance, finance |
+| Supply chain | Bare `tariff`, `freight`, `shortage` and `logistics` match everything from trade wars to blood supplies; paired with cost, impact and disruption phrases. | Supply chain management, operations, international business |
+| Dynamic pricing | `"price gouging"` and `"ticket prices"` pulled in hurricane and crime copy; dropped in favor of pricing-method phrases. | Marketing (pricing), economics, analytics |
+| Marketing tactics | Bare `advertising`, `influencer`, `boycott`, `rebrand` match every press release and political fight; campaign and consumer-spending phrases are on topic. | Marketing, consumer behavior, advertising |
+| Tourism | Bare `tourism` and `"spring break"` pull in tragedy copy; industry-level phrases keep the business angle. | Hospitality and tourism management, marketing, economics |
+| Hospitality | Bare `hospitality` also means charity and hospital copy, and `tipping` means tipping points; replaced by industry phrases. | Hospitality management, marketing, labor economics |
+
+**Exclude handling [R].** GDELT excludes with `-` apply to the whole query, so in the **group A and group B queries** only the excludes every beat can share are sent (`-Ukraine -Russia -Gaza -killed -shooting`). The per-beat `exclude` lists are applied as a **title keyword post-filter before Haiku** (and as real `-` terms when a beat is queried alone, for example in the 24 h test). Excluded words are a net, not a guarantee: a story that gets through and is about death, disaster or violence must still be scored `sensitivity: "avoid"`.
+
+**Sensitivity reminders for these beats [R].** The scoring prompt already scores these `avoid` (flag, never pitch) or `caution` (tone check):
+- **Price gouging after a hurricane or disaster, storm-damage insurance losses, evacuations, hurricane-related dynamic pricing** → `avoid`. A general property-insurance market story with no victims → `caution` at most.
+- **Spring-break deaths, shootings, drownings, arrests; cruise or theme park accidents; hotel or restaurant fires, stabbings or worker deaths** → `avoid`.
+- **Layoffs and bank failures that hurt people, evictions and homelessness** → `caution`; pitch only a data or policy angle, never the human distress.
+- **Consumer boycotts tied to war or politics** → `caution`.
+
+**Live check next (Jade) [U].** Run a 24 h ArtList test per beat (`sourcelang:english sourcecountry:US`, `maxrecords=250`, `sort=DateDesc`), read the first 20 titles, and record the count and any off-beat hits, as was done for ports. Also confirm: whether each group's longer OR list (about 50 terms for group A) is accepted (if not, split by beat across alternating runs, per rule 5 in §3), whether `-"quoted phrase"` excludes work in GDELT, and whether any 3-character-or-longer phrase is rejected as "too short". Loosen only terms that return nothing for a week; tighten any that return off-beat stories.
 
 **Ports & shipping terms, revised 2026-12-13 [R].** *Live-test finding:* a real ArtList call (24 h, `sourcelang:english sourcecountry:US`) with the first draft of these terms returned **1 article**, an AP story on a Kyiv car bomb, which is off-beat and sensitive. It matched only the bare phrase `"port of"` (fixture: `knowledge/api-integration-expert/examples/fixtures/gdelt-artlist-live-2026-12-13.json`). *Rationale:* every term now names a business topic (congestion, rates, labor, canals, named ports), the generic `"port of"` and `"container ship"` (which also match war and accident stories) are gone, and the four `exclude` words keep war and death stories out before scoring. Named ports are spelled out (`"Port of Los Angeles"`) so no bare short phrase remains. Cruise-port business stays on the tourism beat (`"cruise industry"`); PortMiami and Port Everglades catch the Florida cruise-terminal angle here. Rules followed: quoted phrases, one OR group, single-word terms are 3+ characters. Faculty fit: supply chain, logistics and international business professors.
 - **[U]** GDELT's maximum query length and exact minimum phrase length are not documented in our notes; the only evidence is the "phrase was too short" error. This group is about 16 terms (~330 characters with operators). If GDELT rejects it, split into two alternating runs: *core* (first 10 terms) and *named ports* (last 6) and keep the excludes on both.
