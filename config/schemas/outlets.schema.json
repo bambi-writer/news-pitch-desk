@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["priority", "national", "trade", "florida", "outlets"],
+  "properties": {
+    "priority": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 } },
+    "national": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 } },
+    "trade": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 } },
+    "florida": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 } },
+    "outlets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["domain", "name", "tier", "tierRank", "priority", "beats"],
+        "properties": {
+          "domain": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 },
+          "name": { "type": "string", "maxLength": 60 },
+          "tier": { "type": "string", "enum": ["national", "trade", "florida"] },
+          "tierRank": { "type": "integer" },
+          "priority": { "type": "boolean" },
+          "beats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["supply_chain", "ports", "economy", "inflation", "dynamic_pricing", "marketing", "tourism", "hospitality", "real_estate", "housing", "commercial_real_estate", "banking"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

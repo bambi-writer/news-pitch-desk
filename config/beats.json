@@ -1,0 +1,122 @@
+[
+  {
+    "id": "economy",
+    "label": "Economy",
+    "group": "A",
+    "terms": ["\"jobs report\"", "\"unemployment rate\"", "\"Federal Reserve\"", "\"interest rate\"", "\"rate cut\"", "\"recession fears\"", "\"GDP growth\"", "\"consumer confidence\"", "\"labor market\"", "\"Florida economy\""],
+    "exclude": ["-Ukraine", "-Russia", "-Gaza", "-killed"],
+    "tradeOutlets": [],
+    "floridaHooks": ["Florida economy", "South Florida jobs and economic mobility"],
+    "facultyAreas": ["Economics", "Labor markets", "Macroeconomics"]
+  },
+  {
+    "id": "inflation",
+    "label": "Inflation & prices",
+    "group": "A",
+    "terms": ["\"consumer price index\"", "\"inflation rate\"", "\"inflation report\"", "\"core inflation\"", "\"consumer prices\"", "\"cost of living\"", "\"grocery prices\"", "\"egg prices\"", "\"gas prices\""],
+    "exclude": ["-Ukraine", "-Russia", "-Gaza", "-killed"],
+    "tradeOutlets": [],
+    "floridaHooks": ["South Florida consumers", "Florida cost of living"],
+    "facultyAreas": ["Economics", "Consumer finance", "South Florida consumer spending"]
+  },
+  {
+    "id": "banking",
+    "label": "Banking",
+    "group": "A",
+    "terms": ["\"bank failure\"", "\"bank earnings\"", "\"regional banks\"", "\"credit card debt\"", "\"credit card delinquencies\"", "\"lending standards\"", "\"bank regulators\"", "\"deposit insurance\"", "\"Florida banks\""],
+    "exclude": ["-robbery", "-shooting", "-killed", "-Ukraine"],
+    "tradeOutlets": ["americanbanker.com"],
+    "floridaHooks": ["Florida banks"],
+    "facultyAreas": ["Finance", "Banking", "Risk management"]
+  },
+  {
+    "id": "real_estate",
+    "label": "Real estate",
+    "group": "A",
+    "terms": ["\"real estate market\"", "\"home prices\"", "\"home sales\"", "\"existing-home sales\"", "\"property insurance\"", "\"homeowners insurance\"", "\"condo market\"", "\"condo assessments\"", "\"Florida condo\""],
+    "exclude": ["-murder", "-shooting", "-killed"],
+    "tradeOutlets": ["housingwire.com", "realtor.com", "homes.com"],
+    "floridaHooks": ["Condo and property insurance", "South Florida housing and condo costs"],
+    "facultyAreas": ["Real estate", "Finance", "Insurance and risk"]
+  },
+  {
+    "id": "housing",
+    "label": "Housing",
+    "group": "A",
+    "terms": ["\"housing market\"", "\"mortgage rates\"", "\"housing affordability\"", "\"housing starts\"", "\"housing inventory\"", "\"first-time buyers\"", "\"rent increases\"", "\"median rent\"", "\"rental market\""],
+    "exclude": ["-homeless", "-shooting", "-killed"],
+    "tradeOutlets": ["housingwire.com", "realtor.com", "homes.com"],
+    "floridaHooks": ["South Florida affordability", "Snowbird season and seasonal buyers"],
+    "facultyAreas": ["Real estate", "Economics", "Urban and regional economics"]
+  },
+  {
+    "id": "commercial_real_estate",
+    "label": "Commercial real estate",
+    "group": "A",
+    "terms": ["\"commercial real estate\"", "\"office vacancy\"", "\"office market\"", "\"retail vacancy\"", "\"industrial real estate\"", "\"warehouse vacancy\"", "\"multifamily market\"", "\"CRE loans\"", "\"South Florida office\""],
+    "exclude": ["-shooting", "-killed", "-Ukraine"],
+    "tradeOutlets": ["bisnow.com", "costar.com"],
+    "floridaHooks": ["South Florida office market", "Florida industrial and warehouse demand"],
+    "facultyAreas": ["Real estate finance", "Finance"]
+  },
+  {
+    "id": "supply_chain",
+    "label": "Supply chain",
+    "group": "B",
+    "terms": ["\"supply chain\"", "\"supply chain disruption\"", "\"import tariffs\"", "\"tariff costs\"", "\"tariff impact\"", "\"supply shortages\"", "\"inventory levels\"", "\"logistics costs\"", "reshoring", "nearshoring"],
+    "exclude": ["-blockchain", "-Ukraine", "-Russia", "-Gaza", "-killed"],
+    "tradeOutlets": ["freightwaves.com"],
+    "floridaHooks": ["PortMiami and Port Everglades", "Florida importers and Latin America trade"],
+    "facultyAreas": ["Supply chain management", "Operations", "International business"]
+  },
+  {
+    "id": "ports",
+    "label": "Ports & shipping",
+    "group": "B",
+    "terms": ["\"port congestion\"", "\"port strike\"", "longshoremen", "dockworkers", "\"container rates\"", "\"freight rates\"", "\"cargo volume\"", "\"Panama Canal\"", "\"Suez Canal\"", "\"front-loading\"", "\"Port of Los Angeles\"", "\"Port of Long Beach\"", "\"Port Everglades\"", "PortMiami", "\"Port Tampa Bay\"", "JAXPORT"],
+    "exclude": ["-Ukraine", "-Russia", "-Gaza", "-killed"],
+    "tradeOutlets": ["freightwaves.com"],
+    "floridaHooks": ["PortMiami", "Port Everglades", "Port Tampa Bay", "JAXPORT"],
+    "facultyAreas": ["Supply chain management", "Logistics", "International business"]
+  },
+  {
+    "id": "dynamic_pricing",
+    "label": "Dynamic pricing",
+    "group": "B",
+    "terms": ["\"dynamic pricing\"", "\"surge pricing\"", "\"algorithmic pricing\"", "\"personalized pricing\"", "\"surveillance pricing\"", "\"concert ticket prices\"", "\"Ticketmaster pricing\"", "shrinkflation"],
+    "exclude": ["-hurricane", "-\"state of emergency\"", "-killed"],
+    "tradeOutlets": [],
+    "floridaHooks": ["Orlando hotel and theme park pricing", "Florida concert and event pricing"],
+    "facultyAreas": ["Marketing (pricing)", "Economics", "Analytics"]
+  },
+  {
+    "id": "marketing",
+    "label": "Marketing tactics",
+    "group": "B",
+    "terms": ["\"marketing campaign\"", "\"ad campaign\"", "\"Super Bowl ad\"", "\"Super Bowl commercial\"", "\"influencer marketing\"", "\"consumer boycott\"", "\"brand backlash\"", "\"holiday sales\"", "\"holiday shopping\"", "\"consumer spending\""],
+    "exclude": ["-Gaza", "-Ukraine", "-killed", "-shooting"],
+    "tradeOutlets": ["adage.com"],
+    "floridaHooks": ["South Florida shoppers", "Florida brands and retailers"],
+    "facultyAreas": ["Marketing", "Consumer behavior", "Advertising"]
+  },
+  {
+    "id": "tourism",
+    "label": "Tourism",
+    "group": "B",
+    "terms": ["\"travel demand\"", "\"tourism industry\"", "\"tourism spending\"", "\"international visitors\"", "\"cruise industry\"", "\"cruise lines\"", "\"theme park attendance\"", "\"airline fares\"", "\"spring break travel\"", "\"Visit Florida\""],
+    "exclude": ["-killed", "-dead", "-died", "-shooting", "-drowned", "-crash", "-hurricane", "-Gaza", "-Ukraine"],
+    "tradeOutlets": ["skift.com"],
+    "floridaHooks": ["Cruise lines and PortMiami", "Orlando theme parks", "Visit Florida", "Snowbird season"],
+    "facultyAreas": ["Hospitality and tourism management", "Marketing", "Economics"]
+  },
+  {
+    "id": "hospitality",
+    "label": "Hospitality",
+    "group": "B",
+    "terms": ["\"hospitality industry\"", "\"hotel occupancy\"", "\"hotel rates\"", "\"hotel industry\"", "\"restaurant industry\"", "\"restaurant prices\"", "\"resort fees\"", "\"short-term rentals\"", "\"tipping culture\"", "\"hotel workers\""],
+    "exclude": ["-killed", "-dead", "-shooting", "-stabbing", "-hurricane"],
+    "tradeOutlets": ["skift.com"],
+    "floridaHooks": ["Orlando and South Florida hotels", "Florida restaurants and short-term rentals"],
+    "facultyAreas": ["Hospitality management", "Marketing", "Labor economics"]
+  }
+]

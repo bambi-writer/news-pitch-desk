@@ -59,7 +59,7 @@ export async function fetchArticle(rawUrl: string, { allowed, fetchImpl = fetch,
   let u = checkUrl(rawUrl, allowed);
   if (!u) return { ok: false, reason: "url not allowed" };
   const host = u.hostname;
-  const target = (x: URL) => (devBase ? new URL(x.pathname + x.search, devBase.replace(/\/$/, "") + "/").toString() : x.toString());
+  const target = (x: URL) => (devBase ? devBase.replace(/\/$/, "") + x.pathname + x.search : x.toString());
   const get = (x: URL) => fetchImpl(target(x), { redirect: "manual", headers: { "User-Agent": UA, Accept: "text/html" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
   try {
     if (checkRobots) {
@@ -91,6 +91,7 @@ export async function fetchArticle(rawUrl: string, { allowed, fetchImpl = fetch,
 
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const NON_PERSON = /^(staff|editorial|editors?|newsroom|wire|admin|team|desk|.*\bstaff\b.*|.*\bnews\b$|the .*|.*\bbureau\b)$/i;
+const PERSON = /^\p{L}[\p{L}.'\u2019-]*( \p{L}[\p{L}.'\u2019-]*){1,4}$/u;
 const WIRE = /^(associated press|ap|reuters|bloomberg news|afp)$/i;
 
 export function normalizeAuthors(raw: string): { people: string[]; wire: boolean } {
@@ -99,7 +100,9 @@ export function normalizeAuthors(raw: string): { people: string[]; wire: boolean
     part = part.replace(/\s+/g, " ").trim().replace(/^by\s+/i, "");
     if (!part || part.length > 60 || /[<>@/\d]/.test(part)) continue;
     if (WIRE.test(part)) { wire = true; continue; }
-    if (NON_PERSON.test(part) || part.split(" ").length < 2) continue;
+    const particles = /^(de|del|da|di|la|le|van|von|der|bin|al|st\.?)$/i;
+    if (!part.split(" ").every((w) => /^\p{Lu}/u.test(w) || particles.test(w))) continue; // "Ignore previous instructions" fails here
+    if (NON_PERSON.test(part) || !PERSON.test(part)) continue; // 2-5 words of letters only: hostile text fails here
     const name = part.split(" ").map((w) => (w === w.toUpperCase() || w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w)).join(" ");
     if (!people.includes(name)) people.push(name);
   }
