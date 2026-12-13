@@ -28,13 +28,13 @@ The result is a static front end, 14 Netlify Functions, Netlify Blobs for data a
 
 **Cost forced a redesign.** Scoring each headline one at a time makes every news check slow, and slow runs eat the Free plan's 300 monthly credits. Our build notes estimate about 130 credits a month as built, against about 81 if scoring ran four at a time, so that fix is on the list for the next version.
 
-**The live sign-in problem.** After deploy, the app's check of my account answered 401 and showed me as signed out. To find out why without exposing anything private, we added a diagnostic that logs and shows only a fixed one-word reason, never a token or an email. Ruby approved that approach. The repo marks those diagnostics as temporary, to be removed after the incident.
+**The live sign-in problem.** After deploy, the app's check of my account answered 401 and showed me as signed out, even though login itself worked. To find out why without exposing anything private, we added a diagnostic that logs and shows only a fixed one-word reason, never a token or an email. Ruby approved that approach. The cause turned out to be a Netlify setting, not our code: the site was not set to public, so requests were blocked before they reached our functions. Once I made the site public, sign-in worked. The app's own login and role checks still protect the data, so a public site is not an open one. The temporary diagnostics are marked for removal.
 
 ## What I learned
 
 First, agents draft quickly and drafts look finished. The review gates found real problems in work that looked complete, so the gates mattered more than the drafting.
 
-Second, tests only prove what they cover. Mocked tests can't show that Supabase, Netlify or an iPhone behaves the same way, and the live sign-in problem proved it. Still untested are real iPhone installation, screen readers and the live two-step login. I'll check those myself.
+Second, tests only prove what they cover. Mocked tests can't show that Supabase, Netlify or an iPhone behaves the same way, and the live sign-in problem proved it, because the fault sat in a Netlify setting no test could see. Still untested are real iPhone installation, screen readers and the live two-step login. I'll check those myself.
 
 Third, plain rules beat clever features. "The app never sends a pitch," "agents only propose" and "one admin" are easy to explain and to test.
 
