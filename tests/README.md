@@ -17,7 +17,7 @@ node --test tests/e2e/helpers/harness.test.mjs   # harness self-test (no app nee
 
 # full e2e (two terminals)
 npm run dev:mock                           # mock upstreams on :9999 + netlify dev on :8888
-node --test "tests/e2e/**/*.test.mjs"      # e2e against http://localhost:8888
+node --test --test-concurrency=1 "tests/e2e/**/*.test.mjs"   # e2e against http://localhost:8888 (concurrency 1: files share one mock server)
 ```
 Env knobs: `E2E_BASE_URL` (default `http://localhost:8888`), `MOCK_UPSTREAM_BASE` (default `http://127.0.0.1:9999`), `E2E_PROFILES=iphone15-light,pixel7-dark` to narrow the matrix, `AXE_PATH` to point at an axe build.
 
@@ -30,3 +30,12 @@ iPhone 15 and Pixel 7, each light and dark, reduced motion on, timezone America/
 - Test data is fictional. Tests target `test-owner/test-repo` on the mock GitHub only.
 - No secrets in tests. The Supabase URL is a placeholder.
 - axe: 0 serious or critical on every page; automated checks are not a substitute for manual VoiceOver/TalkBack.
+
+## E2E files and what they cover (Wave 2; written against docs/screens-v1.md, not yet run)
+- `pages.e2e.test.mjs` Today, Story, Draft (0 Resend calls, no Send wording), sensitive story, Coming up, How it works, Resources links, /guide/, header and footer. Data endpoints are routed from `helpers/fixtures.mjs`.
+- `access.e2e.test.mjs` role `user` (No access yet, 0 data requests, 403 on every endpoint), 401 with no token, aal1 super_admin, mid-session demotion.
+- `auth.e2e.test.mjs` log in plus code, wrong password, Google PKCE, two-step QR with zero CSP violations, sign out, storage, allowed origins, Supabase down, sign-ups closed, no secret in bundle.
+- `console.e2e.test.mjs` 13 agents, chat, proposal diff, Approve (one commit in test-owner/test-repo, trailers, replay refused), wrong code, sheet accessibility, stale 409, deny-listed path, AI paused, Reject. Real functions plus mock Anthropic, GitHub and Supabase.
+- `pwa.e2e.test.mjs` manifest, service worker scope, offline page, install hint.
+- `a11y-layout.e2e.test.mjs` axe on every page and state, CSP header on every page, no inline script/style, iPhone layout, focus not obscured, forced colours.
+Console and PWA run on a reduced profile set (iphone15-light, pixel7-dark, desktop-light / iphone15-light, pixel7-dark); the rest run on all five.

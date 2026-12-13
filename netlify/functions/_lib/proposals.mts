@@ -168,7 +168,9 @@ export type AuditEntry = {
 };
 
 export async function writeAudit(store: CasStore, e: AuditEntry, now = Date.now()): Promise<boolean> {
-  const str = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : undefined);
+  // B12: allow-listed fields only (no token/authorization/code/email/body/secret keys exist here), control chars
+  // (incl. CR/LF and U+2028/2029) replaced, every string capped.
+  const str = (v: unknown, max = 200) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").slice(0, max) : undefined);
   const entry = {
     ts: new Date(now).toISOString(),
     event: str(e.event, 40), outcome: str(e.outcome, 40),

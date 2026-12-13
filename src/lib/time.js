@@ -39,7 +39,6 @@ export function relativeAge(then, now = Date.now()) {
   return `${d} day${d === 1 ? "" : "s"} ago`;
 }
 
-const MONTHS = ["Jan.", "Feb.", "March", "April", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."];
 export function dateLabel(dateStr, now = new Date()) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr));
   if (!m) return String(dateStr);
@@ -49,6 +48,5 @@ export function dateLabel(dateStr, now = new Date()) {
   if (key === k(today)) return "Today";
   if (key === k(etParts(new Date(now.getTime() + 86400000)))) return "Tomorrow";
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
-  const wd = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }).format(d);
-  return `${wd}, ${MONTHS[+m[2] - 1]} ${+m[3]}`;
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(d);
 }
