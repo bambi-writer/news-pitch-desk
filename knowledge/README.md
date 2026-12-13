@@ -23,6 +23,7 @@ knowledge/<agent-name>/
 | [qa-engineer](qa-engineer/README.md) | Playwright Writing tests, Mock APIs, Accessibility testing |
 | [netlify-engineer](netlify-engineer/README.md) | Netlify Functions API and configuration, Scheduled and Background Functions, Blobs, Environment variables, Custom headers |
 | [media-relations-strategist](media-relations-strategist/README.md) | PRSA Code of Ethics; Claude prompting best practices and structured outputs; our scoring contract (doc 01) |
+| [supabase-auth-engineer](supabase-auth-engineer/README.md) (Garnet) | Supabase API keys, supabase-js auth methods, PKCE, Google sign-in (Supabase + Google OAuth docs), JWTs and signing keys, sessions, RLS, column privileges, Data API grants, MFA, SMTP and auth rate limits, Free-plan pausing |
 
 ## Run every code example
 
