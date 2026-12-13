@@ -3,10 +3,10 @@
   "additionalProperties": false,
   "required": ["priority", "national", "trade", "florida", "outlets"],
   "properties": {
-    "priority": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 } },
-    "national": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 } },
-    "trade": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 } },
-    "florida": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 } },
+    "priority": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z][a-z0-9-]*$", "maxLength": 100 } },
+    "national": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z][a-z0-9-]*$", "maxLength": 100 } },
+    "trade": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z][a-z0-9-]*$", "maxLength": 100 } },
+    "florida": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z][a-z0-9-]*$", "maxLength": 100 } },
     "outlets": {
       "type": "array",
       "items": {
@@ -14,8 +14,8 @@
         "additionalProperties": false,
         "required": ["domain", "name", "tier", "tierRank", "priority", "beats"],
         "properties": {
-          "domain": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]{2,}$", "maxLength": 60 },
-          "name": { "type": "string", "maxLength": 60 },
+          "domain": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z][a-z0-9-]*$", "maxLength": 100 },
+          "name": { "type": "string", "pattern": "^[^<>]*$", "maxLength": 60 },
           "tier": { "type": "string", "enum": ["national", "trade", "florida"] },
           "tierRank": { "type": "integer" },
           "priority": { "type": "boolean" },

@@ -1,6 +1,6 @@
 // Supabase token + role gate for every Netlify Function (doc 11 §3e, doc 07 §3.2-§3.6). Fails closed.
 // Owner: Garnet (supabase-auth-engineer). Ported from knowledge/supabase-auth-engineer/examples/verify-supabase-jwt.mjs.
-// Node built-ins only (node:crypto, global fetch). No getClaims(), no jose, no JWT library (Ruby R3, TOK-8).
+// Node built-ins only (node:crypto, global fetch). No supabase-js getClaims, no jose, no JWT library (Ruby R3, TOK-8).
 // Only SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are used. Never the secret / service_role key.
 //
 // CHECK ORDER (doc 11 §3e, Ruby R3). The first failure stops the request; later steps never run.

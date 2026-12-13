@@ -11,7 +11,7 @@
         "type": "string",
         "enum": ["supply_chain", "ports", "economy", "inflation", "dynamic_pricing", "marketing", "tourism", "hospitality", "real_estate", "housing", "commercial_real_estate", "banking"]
       },
-      "title": { "type": "string", "maxLength": 80 },
+      "title": { "type": "string", "pattern": "^[^<>]*$", "maxLength": 80 },
       "keyDates": {
         "type": "array",
         "items": {
@@ -19,12 +19,12 @@
           "additionalProperties": false,
           "required": ["name", "date"],
           "properties": {
-            "name": { "type": "string", "maxLength": 60 },
+            "name": { "type": "string", "pattern": "^[^<>]*$", "maxLength": 60 },
             "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 }
           }
         }
       },
-      "angles": { "type": "array", "items": { "type": "string", "maxLength": 160 } },
+      "angles": { "type": "array", "items": { "type": "string", "pattern": "^[^<>]*$", "maxLength": 160 } },
       "alsoBeats": {
         "type": "array",
         "items": {
