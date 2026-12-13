@@ -238,18 +238,20 @@ test("W4 G3-2: a full monthly cap (10 approvals this ET month) refuses step-up w
   const w = await world();
   const ids = Array.from({ length: 10 }, (_, i) => `p_${String(i).padStart(20, "X")}`);
   await w.s.store.setJSON(capKey(w.s.clock.ms), { ids });
-  const before = await w.s.inner.list?.({ prefix: "sessions/stepup/" }).catch(() => null);
+  const written = [];
+  const origSet = w.s.store.setJSON.bind(w.s.store);
+  w.s.store.setJSON = (k, ...rest) => { written.push(k); return origSet(k, ...rest); };
   const r = await w.step(postReq(totpAgo(w.s, 10), "/api/auth/step-up", { proposalId: PID }), ctx);
   assert.equal(r.status, 429);
   const b = await r.json();
   assert.equal(b.code, "monthly_limit");
   assert.equal(b.stepUpToken, undefined);
-  const after = await w.s.inner.list?.({ prefix: "sessions/stepup/" }).catch(() => null);
-  if (before && after) assert.equal(after.blobs.length, before.blobs.length, "no step-up token stored");
+  assert.ok(!written.some((k) => String(k).startsWith("sessions/stepup/")), "no step-up token stored");
   assert.equal((await w.s.inner.getWithMetadata(SESSION_KEY(SID))).data.failedStepUps, 0, "cap refusal is not a TOTP failure");
   // a proposal already in this month's slots still gets its token (retry after a GitHub hiccup)
   await w.s.store.setJSON(capKey(w.s.clock.ms), { ids: [...ids.slice(0, 9), PID] });
   assert.equal((await w.step(postReq(totpAgo(w.s, 10), "/api/auth/step-up", { proposalId: PID }), ctx)).status, 200);
+  assert.ok(written.some((k) => String(k).startsWith("sessions/stepup/")), "spy sees the token write when minting is allowed");
   // stored path no longer allow-listed → refused, no token
   await w.proposals.setJSON(`proposals/${PID}`, { id: PID, status: "pending", contentHash: HASH, createdAt: w.s.clock.ms, path: "netlify.toml" });
   const ref = await w.step(postReq(totpAgo(w.s, 10), "/api/auth/step-up", { proposalId: PID }), ctx);
