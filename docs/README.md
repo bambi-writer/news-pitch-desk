@@ -24,6 +24,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 | 11 | [Accounts and sign-in: Supabase Auth](11-supabase-auth.md) | Sign-up, password and Google login, forgot password, `profiles` roles + RLS, every-request token check, step-up before Approve, sessions, env vars, failure modes |
 | 10 | [Sources and open questions](10-sources-and-open-questions.md) | URLs, discrepancies, unverified claims, owner decisions, open questions |
 | — | [Test plan: Approve security](test-plans/console-approve-security.md) | Tests the build must pass before the Agent Console goes live (stale commits, double clicks, allow-list, kill switch, AI spend cap) |
+| — | [Public demo page](demo-page.md) | The no-login `/demo` page with made-up data: what it shows, why it cannot reach real data or spend AI budget, tests |
 | — | [Status](status.md) | What's done, in progress, blocked, and waiting on the owner |
 | — | [Build notes v1](build-notes-v1.md) | How the v1 build differs from the design, the credit budget, and open owner questions |
 | — | [Screens v1](screens-v1.md) | Screen-by-screen spec for the app |

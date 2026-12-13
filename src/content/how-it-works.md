@@ -2,6 +2,10 @@
 
 News Pitch Desk helps you spot business stories you can add to, matches them with FAU College of Business faculty, and drafts a pitch for you. It only drafts. You read it, edit it and email it yourself from your own mail app.
 
+## Try the demo
+
+Want to click through without signing in? [See a demo](/demo/) of Today, a story and a draft pitch. It uses made-up data only: no real people or stories, and nothing is sent.
+
 ## What it watches
 
 It follows 12 beats: supply chain, ports and shipping, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate and banking. About every 30 minutes it checks the news feed from the GDELT Project for stories on those beats.

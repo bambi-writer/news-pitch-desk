@@ -15,3 +15,4 @@ playwright-report/
 .DS_Store
 public/console.js
 public/console.js.map
+public/demo.js

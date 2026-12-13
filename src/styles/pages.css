@@ -62,3 +62,6 @@ main.prose a { min-height: 0; }
 .offline-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); text-align: center; padding: var(--space-6); padding-top: max(var(--space-6), env(safe-area-inset-top)); padding-bottom: max(var(--space-6), env(safe-area-inset-bottom)); background: var(--bg-base); color: var(--label); }
 .offline-page h1 { font-size: var(--text-title); }
 .offline-page p { color: var(--label-secondary); max-width: 28rem; }
+
+/* Public demo (/demo): the made-up-data banner sits above every demo screen. */
+.demo-banner { margin-block-end: var(--space-4); }
