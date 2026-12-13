@@ -57,6 +57,8 @@ test("B16: a deployed CONTEXT fails closed even with all dev variables set", () 
 test("B16: Netlify.context deploy context also fails closed", () => {
   globalThis.Netlify = { context: { deploy: { context: "production" } } };
   try { assert.equal(isLocalDev(dev), false); } finally { delete globalThis.Netlify; }
+  globalThis.Netlify = { context: { deploy: { context: "" } } }; // what `netlify dev` really reports
+  try { assert.equal(isLocalDev(dev), true); } finally { delete globalThis.Netlify; }
   globalThis.Netlify = { context: { deploy: { context: "dev" } } };
   try { assert.equal(isLocalDev(dev), true); } finally { delete globalThis.Netlify; }
 });

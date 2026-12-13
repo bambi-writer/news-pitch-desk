@@ -23,10 +23,10 @@ export const jobKey = (id: string) => id;
 export const STALE_RUNNING_MS = 90_000; // a retry may re-claim a running job idle for > 90 s (Onyx A6)
 const validId = (id: string) => /^[A-Za-z0-9:_-]{1,80}$/.test(id);
 
-export async function createJob(store: any, { id = newJobId(), type, inputRef, owner }: { id?: string; type: string; inputRef?: string; owner?: string }) {
+export async function createJob(store: any, { id = newJobId(), type, inputRef, owner, input }: { id?: string; type: string; inputRef?: string; owner?: string; input?: Record<string, unknown> }) {
   if (!validId(id)) throw new Error("bad job id");
   const now = new Date().toISOString();
-  const rec = { id, type, status: "queued", attempt: 0, createdAt: now, updatedAt: now, progress: null, inputRef: inputRef ?? null, result: null, error: null, owner: owner ?? null };
+  const rec = { id, type, status: "queued", attempt: 0, createdAt: now, updatedAt: now, progress: null, inputRef: inputRef ?? null, input: input ?? null, result: null, error: null, owner: owner ?? null };
   const { modified } = await store.setJSON(jobKey(id), rec, { onlyIfNew: true });
   return modified ? rec : null; // null = already exists
 }
@@ -82,12 +82,4 @@ export function publicJob(job: any) {
 export async function claimRun(store: any, runId: string, extra: Record<string, unknown> = {}) {
   const { modified } = await store.setJSON(runId, { status: "started", at: new Date().toISOString(), ...extra }, { onlyIfNew: true });
   return modified;
-}
-
-// ---- API response helper (Ruby B11): no-store, nosniff, JSON, no CORS, generic errors with a request id ----
-export function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extraHeaders } });
-}
-export function errorResponse(status: number, message: string, requestId?: string, extra: Record<string, unknown> = {}): Response {
-  return jsonResponse({ error: message, ...(requestId ? { requestId } : {}), ...extra }, status);
 }

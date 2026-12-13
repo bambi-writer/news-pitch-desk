@@ -15,9 +15,9 @@ export function subjectFor(slot: string, date: string, items: { beat?: string }[
   return `News Pitch Desk · ${name} · ${items.length} opportunit${items.length === 1 ? "y" : "ies"}${beats ? ` (${beats})` : ""}`;
 }
 
-export interface DigestItem { headline: string; outlet?: string; beat?: string; angle?: string; whyNow?: string; link: string; wsj?: boolean }
+export interface DigestItem { headline: string; outlet?: string; beat?: string; angle?: string; whyNow?: string; link: string; wsj?: boolean; expert?: string; reporters?: string[] }
 // Items carry only headline, outlet, angle, why now and the in-app link. Expert names and reporter names are allowed by the caller; no contacts or notes.
-export function renderDigest({ title, intro, items, appUrl }: { title: string; intro?: string; items: DigestItem[]; appUrl: string }) {
+export function renderDigest({ title, intro, items, appUrl, sections = [] }: { title: string; intro?: string; items: DigestItem[]; appUrl: string; sections?: { heading: string; lines: string[] }[] }) {
   const lines: string[] = []; const html: string[] = [];
   html.push(`<h1>${esc(title)}</h1>`);
   if (intro) html.push(`<p>${esc(intro)}</p>`);
@@ -30,10 +30,15 @@ export function renderDigest({ title, intro, items, appUrl }: { title: string; i
     html.push(`<h2>${esc(beat)}</h2><ul>`); lines.push(`${beat}`, "");
     for (const it of list) {
       const href = safeUrl(it.link);
-      html.push(`<li>${it.wsj ? "<strong>WSJ reporter match. </strong>" : ""}<a href="${esc(href)}">${esc(it.headline)}</a>${it.outlet ? ` (${esc(it.outlet)})` : ""}${it.angle ? `<br>Angle: ${esc(it.angle)}` : ""}${it.whyNow ? `<br>Why now: ${esc(it.whyNow)}` : ""}</li>`);
-      lines.push(`- ${it.wsj ? "[WSJ reporter match] " : ""}${it.headline}${it.outlet ? ` (${it.outlet})` : ""}`, ...(it.angle ? [`  Angle: ${it.angle}`] : []), ...(it.whyNow ? [`  Why now: ${it.whyNow}`] : []), `  ${href}`);
+      html.push(`<li>${it.wsj ? "<strong>WSJ reporter match. </strong>" : ""}<a href="${esc(href)}">${esc(it.headline)}</a>${it.outlet ? ` (${esc(it.outlet)})` : ""}${it.angle ? `<br>Angle: ${esc(it.angle)}` : ""}${it.whyNow ? `<br>Why now: ${esc(it.whyNow)}` : ""}${it.expert ? `<br>Expert: ${esc(it.expert)}` : ""}${it.reporters?.length ? `<br>Reporters: ${esc(it.reporters.slice(0, 3).join(", "))}` : ""}</li>`);
+      lines.push(`- ${it.wsj ? "[WSJ reporter match] " : ""}${it.headline}${it.outlet ? ` (${it.outlet})` : ""}`, ...(it.angle ? [`  Angle: ${it.angle}`] : []), ...(it.whyNow ? [`  Why now: ${it.whyNow}`] : []), ...(it.expert ? [`  Expert: ${it.expert}`] : []), ...(it.reporters?.length ? [`  Reporters: ${it.reporters.slice(0, 3).join(", ")}`] : []), `  ${href}`);
     }
     html.push("</ul>"); lines.push("");
+  }
+  for (const sec of sections) {
+    if (!sec.lines.length) continue;
+    html.push(`<h2>${esc(sec.heading)}</h2><ul>${sec.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`);
+    lines.push(sec.heading, "", ...sec.lines.map((l) => `- ${l}`), "");
   }
   html.push(`<p><a href="${esc(safeUrl(appUrl))}">Open News Pitch Desk</a> to see experts and reporters (sign-in required).</p>`);
   html.push(`<p><small>${esc(ATTRIBUTION.text)}: <a href="${esc(ATTRIBUTION.url)}">gdeltproject.org</a></small></p>`);

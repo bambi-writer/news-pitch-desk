@@ -34,11 +34,11 @@ export function isLocalDev(env: Env = process.env): boolean {
   }
 }
 
-/** Netlify.context?.deploy?.context when the Netlify global exists (Functions runtime). [U: exact value for netlify dev] */
+/** Netlify.context?.deploy?.context when the Netlify global exists (Functions runtime). ("" under `netlify dev` [V]) */
 function netlifyContext(): string | undefined {
   const n = (globalThis as { Netlify?: { context?: { deploy?: { context?: string } } } }).Netlify;
   const c = n?.context?.deploy?.context;
-  return typeof c === "string" ? c : undefined;
+  return typeof c === "string" && c !== "" ? c : undefined; // "" under `netlify dev` [V]: treated as absent
 }
 
 function mockBase(env: Env): string | null {
