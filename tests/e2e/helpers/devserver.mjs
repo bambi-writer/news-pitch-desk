@@ -28,6 +28,7 @@ export function startDevServer({ port = 8888, functionsPort = 8890 } = {}) {
     let file = path.join(pub, p);
     if (!file.startsWith(pub)) { res.writeHead(403); return res.end(); }
     if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, "index.html");
+    if ((!existsSync(file) || !statSync(file).isFile()) && /^\/demo\//.test(p)) file = path.join(pub, "demo", "index.html"); // netlify.toml /demo/* rule
     if (!existsSync(file) || !statSync(file).isFile()) file = path.join(pub, "index.html"); // SPA fallback (200)
     const headers = { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" };
     for (const r of rules) if (match(r.for, p)) for (const [k, v] of Object.entries(r.values)) headers[k.toLowerCase()] = v;

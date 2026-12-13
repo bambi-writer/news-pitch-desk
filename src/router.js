@@ -28,7 +28,7 @@ export function isRouterLink(a, loc = location) {
   if (!href || href.startsWith("#") || a.target && a.target !== "_self" || a.hasAttribute("download")) return false;
   let u; try { u = new URL(href, loc.origin); } catch { return false; }
   if (u.origin !== loc.origin) return false;
-  if (/^\/(guide|api|\.netlify)(\/|$)/.test(u.pathname)) return false;
+  if (/^\/(guide|demo|api|\.netlify)(\/|$)/.test(u.pathname)) return false; // /demo is its own page (public/demo/index.html)
   if (/^\/(how-it-works|resources)\/?$/.test(u.pathname) && a.hasAttribute("data-full")) return false;
   return true;
 }

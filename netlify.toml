@@ -43,6 +43,13 @@
   to = "/api-not-found.json"
   status = 404
 
+# Public demo (made-up data only): deep links like /demo/stories/x load the demo page, never the app shell.
+# /demo/index.html loads /demo.js, which has no sign-in code and makes no /api or Supabase calls.
+[[redirects]]
+  from = "/demo/*"
+  to = "/demo/index.html"
+  status = 200
+
 # SPA fallback. Not forced, so real static files (/guide/, /offline.html, /app.js, ...) win.
 # /api/* are Functions with their own config.path [U: confirm Functions are matched before this rule on a deploy].
 [[redirects]]

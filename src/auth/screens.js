@@ -79,7 +79,8 @@ export function renderLogin(container) {
   forgot.addEventListener("click", () => rememberEmail(email.input.value));
   card.append(form,
     h("p", {}, forgot),
-    h("p", {}, "New here? ", h("a", { href: AUTH_PATHS.signup, "data-link": "" }, "Create account")));
+    h("p", {}, "New here? ", h("a", { href: AUTH_PATHS.signup, "data-link": "" }, "Create account")),
+    h("p", {}, h("a", { href: "/demo/" }, "See a demo"), " with made-up data. No sign-in needed."));
   const describe = (on) => {
     for (const f of [email, pw]) {
       const ids = (f.input.getAttribute("aria-describedby") ?? "").split(" ").filter((x) => x && x !== "login-error");

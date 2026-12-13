@@ -1,4 +1,4 @@
-// Bundles the front end: public/app.js (main), public/console.js (lazy Agent Console), public/app.css.
+// Bundles the front end: public/app.js (main), public/console.js (lazy Agent Console), public/demo.js (public demo), public/app.css.
 // esbuild `define` injects ONLY __SUPABASE_URL__ and __SUPABASE_PUBLISHABLE_KEY__ (the names src/auth/config.js reads; both public by design; Ruby B7).
 // Never the whole environment object, never import.meta env. Run: node scripts/bundle.mjs
 import { build, transform } from "esbuild";
@@ -22,8 +22,11 @@ mkdirSync(out, { recursive: true });
 
 await build({ ...common, entryPoints: [join(root, "src/app.js")], outfile: join(out, "app.js"), external: ["/console.js"] });
 await build({ ...common, entryPoints: [join(root, "src/pages/console.js")], outfile: join(out, "console.js") });
+// Public demo (made-up data only). No define: it never reads the Supabase constants, and must not import src/auth or src/api.js.
+const { define: _noDefine, ...demoCommon } = common;
+await build({ ...demoCommon, entryPoints: [join(root, "src/demo/main.js")], outfile: join(out, "demo.js") });
 
 const css = ["tokens", "glass", "components", "pages"].map((n) => readFileSync(join(root, "src/styles", `${n}.css`), "utf8")).join("\n");
 const min = await transform(css, { loader: "css", minify: true });
 writeFileSync(join(out, "app.css"), min.code);
-console.log(`bundle: app.js, console.js, app.css written to public/ (Supabase host ${new URL(url).host})`);
+console.log(`bundle: app.js, console.js, demo.js, app.css written to public/ (Supabase host ${new URL(url).host})`);
