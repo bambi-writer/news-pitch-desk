@@ -87,7 +87,7 @@ export function hasOurTrailer(message: unknown, id: string): boolean {
 export type FileRead =
   | { ok: true; exists: false; sha: null; text: null }
   | { ok: true; exists: true; sha: string; text: string }
-  | { ok: false; reason: "not-a-file" | "too-large" | "not-text" | "github-token" | "github-busy" | "github-error" };
+  | { ok: false; reason: "not-a-file" | "too-large" | "not-text" | "github-token" | "github-forbidden" | "github-busy" | "github-error" };
 
 export async function readFileForProposal(cfg: GithubConfig, path: string, fetchImpl: typeof fetch = fetch): Promise<FileRead> {
   const safe = allowedPathOrNull(path);
@@ -98,7 +98,9 @@ export async function readFileForProposal(cfg: GithubConfig, path: string, fetch
   } catch { return { ok: false, reason: "github-busy" }; }
   if (res.status === 404) return { ok: true, exists: false, sha: null, text: null };
   if (res.status === 401) return { ok: false, reason: "github-token" };
-  if (res.status === 403 || res.status === 429 || res.status >= 500) return { ok: false, reason: "github-busy" };
+  if (res.status === 429 || res.status >= 500 || (res.status === 403 && (res.headers.get("x-ratelimit-remaining") === "0" || res.headers.has("retry-after"))))
+    return { ok: false, reason: "github-busy" };
+  if (res.status === 403) return { ok: false, reason: "github-forbidden" };
   if (res.status !== 200) return { ok: false, reason: "github-error" };
   const j: any = await res.json().catch(() => null);
   if (!j || Array.isArray(j) || j.type !== "file" || typeof j.sha !== "string") return { ok: false, reason: "not-a-file" }; // dir, symlink, submodule

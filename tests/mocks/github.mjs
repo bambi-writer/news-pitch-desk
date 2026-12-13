@@ -34,7 +34,7 @@ function files(state) { return (state.githubFiles ??= {}); }
 function currentFile(state, path) {
   const f = files(state);
   if (Object.hasOwn(f, path)) return f[path]; // may be null = deleted
-  if (path.startsWith(".git/") || path === ".git") return null;
+  if (/^(\.git|node_modules|\.netlify)(\/|$)/.test(path) || /(^|\/)\.env/i.test(path)) return null; // never serve these
   try {
     const full = join(ROOT, path);
     if (!statSync(full).isFile()) return { dir: true };
