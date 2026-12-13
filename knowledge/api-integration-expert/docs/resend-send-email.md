@@ -5,7 +5,7 @@ Endpoint: `POST https://api.resend.com/emails`, header `Authorization: Bearer $R
 
 ## Body fields we use
 - `from` (required): a sender on a **verified domain**, e.g. `"News Pitch Desk <digest@yourdomain>"`. `onboarding@resend.dev` works only for testing.
-- `to` (required): a string or array, **max 50** recipients. We send to exactly one: `DIGEST_TO`, the owner's university inbox.
+- `to` (required): a string or array, **max 50** recipients. We send to exactly one: `ALERT_EMAIL_TO`, the owner's university inbox (doc 05 §5).
 - `subject` (required).
 - `html` and `text`. Send both: the text part helps deliverability and accessibility.
 - Optional: `reply_to`, `headers`, `tags`, `scheduled_at`. Attachments are capped at 40 MB after Base64; we don't use them.

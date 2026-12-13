@@ -15,6 +15,8 @@ Source (retrieved 2026-12-10): https://cheatsheetseries.owasp.org/cheatsheets/Se
 - Lock down the session store and log session lifecycle events without logging the IDs.
 
 ## Applied to News Pitch Desk
-- There is one owner. The password is checked against `OWNER_PASSWORD_HASH` with a slow hash, behind a `rateLimit` rule on `/api/login`.
-- Session: a random 256-bit ID stored in the Blobs `sessions` store with `expiresAt`. The cookie is `__Host-npd_session` with `Secure; HttpOnly; SameSite=Strict; Path=/`.
-- Idle timeout 30 minutes and absolute timeout 12 hours [U: owner to confirm]. Approve needs a session younger than 15 minutes, otherwise the owner re-enters the password.
+- There is one owner and one login function, `auth-login.mts` (`/api/auth/login`, `/api/auth/step-up`, `/api/auth/logout`), under Netlify rate-limit rule 1 (~10/min/IP). The password is checked against `APP_PASSWORD_HASH` with a slow hash, after the shared failed-attempt counter (docs/07 §3).
+- Session: a random 256-bit ID stored in the Blobs `sessions` store (strong reads) with `createdAt` and `lastSeen`, **rotated at every login**. The cookie is `__Host-npd_session` with `Secure; HttpOnly; SameSite=Strict; Path=/`. Logout deletes the record and clears the cookie; the console kill switch ends console access.
+- Idle timeout **30 minutes** and absolute timeout **12 hours**, enforced on the server (owner decision 2026-12-13).
+- **Every Approve needs a step-up**, however fresh the session: the owner re-enters the password at `/api/auth/step-up`, which returns a single-use token (≥256 bits, TTL ≤ 5 min) bound to `{sessionId, proposalId, contentHash}` and stored in `sessions`. Approve consumes it with `onlyIfMatch` before calling GitHub. Five failed step-ups end the session.
+- Tested example: `examples/session-cookie.mjs`.

@@ -26,6 +26,6 @@ Sources (retrieved 2026-12-12):
 
 ## For News Pitch Desk
 - Console chat streams through a 60-second function, so keep retries short: at most 2, and respect `retry-after` only if it fits the time left. Otherwise tell the owner "Busy. Try again in a minute."
-- Treat the 400 spend-limit error as "monthly AI budget reached". Show it plainly and email nothing.
+- Our $10/month cap (owner, 2026-12-13) arrives as the **400** spend-limit error, not a 429. Never retry it; show **"AI paused: monthly limit reached"** and email nothing. A 429 without `retry-after` is not retried in a loop either.
 - Use `count_tokens` before a large console request (a long diff) to stay under our per-request token cap.
 - Example: `examples/claude-retry.mjs` holds the retry rule, with tests.

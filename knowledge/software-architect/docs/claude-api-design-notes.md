@@ -17,4 +17,4 @@ Sources (retrieved 2026-12-10):
   - about 150 stories × Haiku scoring (~600 in, ~200 out) ≈ $0.02
   - 3 Sonnet pitch drafts (~2k in, ~800 out) ≈ $0.04
   - console chat varies
-  - Set a **monthly spend cap** in the Anthropic console [U: owner to choose the amount].
+  - **Monthly spend cap $10** (owner, 2026-12-13), in Claude Console → Spending → Spend limits. At the cap the API returns HTTP 400 `invalid_request_error` ("You have reached your specified API usage limits"), not 429: never retry; show "AI paused: monthly limit reached".

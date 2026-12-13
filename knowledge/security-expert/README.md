@@ -25,7 +25,7 @@ Notes in `docs/` are summaries of official documentation, each with its source l
 - [`examples/csrf.test.mjs`](examples/csrf.test.mjs)
 - [`examples/password-hash.mjs`](examples/password-hash.mjs): Owner password hashing with Node's built-in scrypt at OWASP minimums.
 - [`examples/password-hash.test.mjs`](examples/password-hash.test.mjs)
-- [`examples/session-cookie.mjs`](examples/session-cookie.mjs): Session ID + cookie per OWASP: CSPRNG ≥128 bits (we use 256), __Host- prefix, Secure, HttpOnly, SameSite=Strict.
+- [`examples/session-cookie.mjs`](examples/session-cookie.mjs): Session ID + cookie per OWASP: CSPRNG ≥128 bits (we use 256), __Host- prefix, Secure, HttpOnly, SameSite=Strict; plus the single-use step-up token for Approve.
 - [`examples/session-cookie.test.mjs`](examples/session-cookie.test.mjs)
 
 ## Run the examples

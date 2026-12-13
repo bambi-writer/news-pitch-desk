@@ -3,8 +3,16 @@ import assert from "node:assert/strict";
 import { isAllowedPath } from "./allowlist.mjs";
 
 test("allowed content paths", () => {
-  for (const p of ["docs/01-use-case-newsjacking.md", "config/beats.json", "config/outlets.json", "src/content/about.md", "public/images/hero.webp"])
+  for (const p of ["docs/01-use-case-newsjacking.md", "docs/pitch-style.md", "config/beats.json", "config/outlets.json", "src/content/about.md", "src/content/help/faq.json", "src/content/templates/pitch.txt"])
     assert.equal(isAllowedPath(p), true, p);
+});
+test("v1 is text only: no images, SVG or other types under src/content or public/images", () => {
+  for (const p of ["public/images/hero.webp", "public/images/logo.svg", "src/content/logo.svg", "src/content/page.html", "src/content/app.js", "src/content/notes"])
+    assert.equal(isAllowedPath(p), false, p);
+});
+test("decision docs and the docs index are off-limits", () => {
+  for (const p of ["docs/README.md", "docs/05-netlify-architecture.md", "docs/06-agent-console.md", "docs/07-agent-console-security.md", "docs/10-sources-and-open-questions.md", "docs/expert-roster.md", "docs/EXPERT-ROSTER.md", "docs/readme.md"])
+    assert.equal(isAllowedPath(p), false, p);
 });
 test("deny list wins and code/config is never editable", () => {
   for (const p of ["netlify.toml", "netlify/functions/approve.mjs", ".github/workflows/deploy.yml", ".claude/agents/orchestrator.md", "package.json", "public/sw.js", "public/manifest.webmanifest", ".env", "docs/.env.local", "config/secrets.json"])

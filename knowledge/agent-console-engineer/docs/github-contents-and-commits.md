@@ -40,11 +40,12 @@ A fine-grained token needs "Contents" **write**.
 - `GET /repos/{owner}/{repo}/commits?path=<file>&per_page=10` lists the history of a file (the audit view).
 - `GET /repos/{owner}/{repo}/commits/{ref}` gets one commit, with `files[].patch` holding the diff.
 
-## Our Approve flow (straight to `main`, owner decision 2026-12-10)
-1. When the proposal is made, store `{path, baseSha, newContent}` in Blobs.
-2. On Approve:
-   - Re-check the session, CSRF token and allow-list.
-   - `GET` the file. If `sha !== baseSha`, stop and show "file changed since proposal".
-   - Otherwise `PUT` with `sha: baseSha` and `branch: "main"`.
-3. On 409, show the same "changed" message, never retry blindly.
-4. The commit to `main` triggers the Netlify production deploy. Undo is Netlify's one-click rollback.
+## Our Approve flow (straight to `main`, owner decision 2026-12-10; security conditions C4-C6, 2026-12-13)
+1. When the proposal is made, `GET` the file and store `{path, baseSha, newContent, contentHash}` in Blobs (`baseSha: null` for a new file).
+2. On Approve (after session, CSRF, step-up token, `pending → committing` lock and re-validation; docs/06 §4):
+   - `PUT` with **`sha: proposal.baseSha`** and `branch: "main"`. **Do not** read the current SHA and send that: it would silently overwrite a change made after the owner reviewed the diff.
+   - New file: send **no** `sha`. If the file now exists, GitHub refuses **[U: status code, likely 422]** → mark `stale`.
+3. On 409, mark the proposal `stale` ("file changed since proposal"); never retry blindly.
+4. On 5xx/timeout, leave it `committing`; the reconcile step looks for the `Proposal: <id>` trailer (or the blob SHA) on `main` before anything is re-sent, so nothing is committed twice.
+5. The commit to `main` triggers the Netlify production deploy. Undo is Netlify's one-click rollback, followed by a revert commit (the rollback leaves the commit on `main`).
+- Example: `examples/github-approve.mjs` (with tests).

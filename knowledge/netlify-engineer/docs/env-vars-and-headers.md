@@ -17,10 +17,14 @@ Our variables:
 - `ANTHROPIC_API_KEY`
 - `GITHUB_TOKEN` (fine-grained, this one repository, Contents read/write)
 - `GITHUB_REPO=bambi-writer/news-pitch-desk`
-- `RESEND_API_KEY`, `DIGEST_TO` (owner's university inbox)
+- `GITHUB_BRANCH=main`
+- `RESEND_API_KEY`, `ALERT_EMAIL_TO` (owner's university inbox, the only recipient), `ALERT_EMAIL_FROM`
 - `FRED_API_KEY`
-- `SESSION_SECRET`, `OWNER_PASSWORD_HASH`
-- optional `OPENALEX_EMAIL`
+- `APP_PASSWORD_HASH` (the one owner login; `CONSOLE_PASSWORD_HASH` was dropped 2026-12-13), `SESSION_SECRET`
+- `CONSOLE_ENABLED` (console kill switch; does not disable app login)
+- optional `OPENALEX_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+
+The canonical list is docs/05-netlify-architecture.md §5; if this note and doc 05 disagree, doc 05 wins.
 
 ## Custom headers
 - Set them in `_headers` (publish dir) or in `[[headers]]` tables in `netlify.toml`.

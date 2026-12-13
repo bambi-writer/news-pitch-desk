@@ -81,7 +81,8 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 4b. Email and calendar: Resend test-sender limits and delivery to the university inbox; FRED `release_id`s per beat and API terms; Netlify cron time zone (assumed UTC).
 5. Netlify: plan features (password protection, Secrets Controller, env scopes); bundling of `.claude/agents`; env change → redeploy.
 6. GitHub: fine-grained PAT org policy; branch protection; multi-file commits.
-7. Anthropic: workspace spend-limit setting.
+7. Anthropic: workspace spend-limit setting. *Resolved 2026-12-13:* Claude Console → Spending → Spend limits; the cap error is HTTP 400 `invalid_request_error` (see how-to-set-anthropic-spend-cap.md). Still open: whether a spend-alert email exists.
+7b. Netlify: whether one `rateLimit` on a function with several `path` entries counts as one rule and shares one counter (knowledge/netlify-engineer/docs/netlify-rate-limiting.md); GitHub status code when creating a file that already exists (likely 422).
 8. Policy: whether reporter notes stored by a public-university employee are public records; university AI-use policy; accessibility office expectations.
 
 ## 4. Decisions made by the owner (2026-12-10)
@@ -101,7 +102,7 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - **Digest deliverability (2026-12-12):** the digest must reach the owner's inbox, not spam. That means a verified sending domain in Resend (SPF, DKIM, DMARC); which domain is still open (see §5).
 - **Crisis binder (2026-12-12):** proprietary; it is **not** uploaded to the app or to any AI system. The sensitivity rules stay generic unless the owner writes a non-confidential list.
 - **GDELT outages (2026-12-13):** when GDELT throttles or fails, the app shows **"News feed delayed"**, backs off (30 → 60 → 120 min) and still sends digests with the last good stories, marked delayed. **No backup news source** for now; revisit only if measured outages justify it.
-- **One login (2026-12-13):** a single `auth-login.mts` serves the app login and the Agent Console, so the Free plan's 2 rate-limit rules cover login and chat. The owner **re-enters the password before every Approve** (doc 07 §3). Owner approved; **security-expert approved with conditions (2026-12-13)**: re-entry runs inside the rate-limited login function and issues a single-use, 5-minute token tied to the exact proposal; docs 05/06/07 must be updated to match before build.
+- **One login (2026-12-13):** a single `auth-login.mts` serves the app login and the Agent Console, so the Free plan's 2 rate-limit rules cover login and chat. The owner **re-enters the password before every Approve** (doc 07 §3). Owner approved; **security-expert approved with conditions (2026-12-13)**: re-entry runs inside the rate-limited login function and issues a single-use, 5-minute token tied to the exact proposal. **Docs 05, 06 and 07, the knowledge notes, examples and skills were updated to match on 2026-12-13** (conditions C1-C11); test plan: [test-plans/console-approve-security.md](test-plans/console-approve-security.md).
 - **Console safety settings (2026-12-13, from the security review):** session ends after **30 min idle** and **12 h absolute**; **no image or SVG proposals in v1** (text, help content and settings only; `src/content/**` limited to `.md`/`.json`/`.txt`); agents may **not** propose edits to `docs/README.md` or the decision docs (05, 06, 07, 10, `expert-roster.md`); at most **20 approved commits per day**.
 
 ## 5. Open questions for the owner

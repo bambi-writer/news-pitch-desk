@@ -3,7 +3,7 @@
 Evidence legend: **[V]** verified in Netlify/Claude docs (2026-12-10), **[R]** recommendation, **[U]** unverified.
 
 
-> **Plan decision (owner, 2026-12-10): Netlify Free plan for now.** Implications: background and scheduled functions are available on credit-based plans including Free **[V]**; **2 rate-limit rules** per project (use them for login and chat); **no env-var scopes**, so secrets are visible to builds too; watch usage credits. Revisit if the app outgrows Free.
+> **Plan decision (owner, 2026-12-10): Netlify Free plan for now.** Implications: background and scheduled functions are available on credit-based plans including Free **[V]**; **2 rate-limit rules** per project (rule 1: `auth-login.mts` for login, step-up and logout; rule 2: console chat); **no env-var scopes**, so secrets are visible to builds too; watch usage credits. Revisit if the app outgrows Free.
 
 ## 1. Shape
 
@@ -68,10 +68,11 @@ Principles **[R]**:
 │  ├─ alert-digest.mts     # schedule → 7:30 am & 2:30 pm ET email digests, every day (DST-safe, once per slot)
 │  ├─ weekly-wrap.mts      # Sunday ~5 pm ET → background job: weekend recap → push-aheads for missed angles (+ FRED/calendar hooks)
 │  ├─ experts-import.mts   # owner uploads faculty CSV/Excel → validate → Blobs
-│  ├─ auth-login.mts       # one login for the app and console; password re-entry before Approve (owner, 2026-12-13)
+│  ├─ auth-login.mts       # one login for app + console (owner, 2026-12-13): /api/auth/login, /api/auth/step-up, /api/auth/logout; rate-limit rule 1 (~10/min/IP); doc 07 §3
+│  │                       #   (if one rule can't cover several paths [U], use a single /api/auth path with the action in the body)
 │  ├─ jobs.mts             # job status polling
-│  ├─ console-agents.mts / console-chat.mts
-│  ├─ console-proposals.mts  # list / approve / reject
+│  ├─ console-agents.mts / console-chat.mts   # console-chat carries rate-limit rule 2 (~20/min/IP)
+│  ├─ console-proposals.mts  # list / approve / reject; approve needs a step-up token; no Netlify rule, in-app limits (doc 07 §7)
 │  └─ _lib/                # auth, allowlist, rate limit, gdelt, fred, email, openalex, bylines, push, github, claude
 └─ tests/
 ```
@@ -106,7 +107,7 @@ Cookie caveat: `netlify.app` is on the Public Suffix List, so cross-subdomain co
 
 Background mode: `export const config = { background: true, path: "/api/jobs/pitch" }`: the client gets an immediate **empty `202`**, the handler's return value is discarded, there is **no streaming**, failures retry after 1 min then 2 min. Available on credit-based plans (Free, Personal, Pro) and Enterprise; **not on Legacy plans except Enterprise.** **[V]** → check which plan the college team is on.
 
-Built-in rate limiting in function `config` **[V]**: `rateLimit: { windowLimit, windowSize, aggregateBy: ["ip","domain"] }`. Rules for functions **cannot** go in `netlify.toml`; enforcement can lag up to 10 s; rule counts per project: 2 (Free/Personal), 5 (Pro/Enterprise), 100 (Enterprise HP Edge). `windowSize` max 180 s.
+Built-in rate limiting in function `config` **[V]**: `rateLimit: { windowLimit, windowSize, aggregateBy: ["ip","domain"] }`. Rules for functions **cannot** go in `netlify.toml`; enforcement can lag up to 10 s; rule counts per project: 2 (Free/Personal), 5 (Pro/Enterprise), 100 (Enterprise HP Edge). `windowSize` max 180 s. Whether one `rateLimit` on a function with several `path` entries counts as one rule and covers all of them is **[U]** (see knowledge/netlify-engineer/docs/netlify-rate-limiting.md).
 
 ## 4. Netlify Blobs **[V]**
 
@@ -127,7 +128,7 @@ Proposed stores **[R]**:
 | `baselines`, `runs` | spike baselines per beat; ingest run log, 429 backoff state | **yes** |
 | `jobs` | background job records | **yes** |
 | `proposals` | agent change proposals + diffs | **yes** |
-| `sessions` / `ratelimit` | console sessions, counters | **yes** |
+| `sessions` / `ratelimit` | owner sessions (app + console, one login), single-use step-up tokens; shared failed-login/step-up counter, daily approve counter, console kill-switch flag | **yes** |
 | `audit` | append-only events | no |
 
 ⚠ Blobs is **not** transactional and holds reporter names and the owner's notes. Public-records rules may apply (doc 01 §9, doc 03 Part C).
@@ -148,15 +149,15 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 | `ANTHROPIC_API_KEY` | scoring, pitch drafts, console chat | Functions scope; monthly spend cap **$10** in the Claude Console, Spending → Spend limits (owner, 2026-12-13 **[V]**; steps in how-to-set-anthropic-spend-cap.md) |
 | `OPENALEX_API_KEY` | optional expert enrichment | doc 03 (free key, $1/day) |
 | `RESEND_API_KEY` | alert emails | Functions scope; free plan 3,000/month **[V]** |
-| `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | alert emails | recipient stays out of the repo |
+| `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | digest and alert emails | recipient (owner's university inbox) stays out of the repo; the only email recipient |
 | `FRED_API_KEY` | Sunday push-ahead calendar | free key, doc 02 §5b **[V]** |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | web push | doc 04 §2a |
-| `APP_PASSWORD_HASH` | owner login for the main app (single user) | same scheme as console, doc 07 |
+| `APP_PASSWORD_HASH` | the one owner login (app and Agent Console) and the step-up re-entry before Approve | scrypt hash, doc 07 §3; there is no `CONSOLE_PASSWORD_HASH` (dropped 2026-12-13) |
 | *(none for GDELT)* | news | no key required |
 | `GITHUB_TOKEN` | proposal approval commit | fine-grained PAT, one repo (doc 07) |
 | `GITHUB_REPO` (`bambi-writer/news-pitch-desk`), `GITHUB_BRANCH` (`main`) | same | non-secret |
-| `SESSION_SECRET` | signs the owner session (app and console share one login, owner 2026-12-13) | doc 07 |
-| `CONSOLE_ENABLED` | kill switch | `false` disables all console endpoints |
+| `SESSION_SECRET` | HMAC key for the CSRF token (`HMAC(SESSION_SECRET, sessionId)`) and any signed values; sessions themselves are random IDs stored server-side | doc 07 §3 |
+| `CONSOLE_ENABLED` | console kill switch | `false` disables console chat, step-up for approve, approve and reject; **not** app login (doc 07 §7). Needs a redeploy **[U]**; a Blobs flag is the instant switch |
 
 ## 6. Claude API usage from functions **[V]**
 

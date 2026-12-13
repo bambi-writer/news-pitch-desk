@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { checkCsrf, csrfTokenFor } from "./csrf.mjs";
 
 const opts = { siteOrigin: "https://newspitchdesk.netlify.app", secret: "s".repeat(32), sessionId: "sess123" };
-const req = (headers, method = "POST") => new Request("https://newspitchdesk.netlify.app/api/approve", { method, headers });
+const req = (headers, method = "POST") => new Request("https://newspitchdesk.netlify.app/api/console/proposals/p1/approve", { method, headers });
 const good = csrfTokenFor(opts.secret, opts.sessionId);
 
 test("same-origin request with the right token passes", () => {

@@ -16,12 +16,14 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 | 04 | [PWA installability and push](04-pwa-installability.md) | Install on iPhone/Android, optional web push, service worker policy, when Capacitor is needed |
 | 05 | [Netlify architecture](05-netlify-architecture.md) | Functions inventory, limits table, Blobs stores, env vars, Claude API usage |
 | 06 | [Agent Console design](06-agent-console.md) | Listing `.claude/agents`, chat, `propose_change`, owner approves the diff → commit to `main` → Netlify redeploy; runtime newsroom prompts |
-| 07 | [Security](07-agent-console-security.md) | Owner login, one-repo token, path allow-list, no browser secrets, rate limits, prompt injection from news |
+| 07 | [Security](07-agent-console-security.md) | One owner login with password re-entry before Approve, one-repo token, path allow-list, no browser secrets, rate limits, prompt injection from news |
 | 08 | [Long-running jobs](08-long-running-jobs.md) | Scheduled (30 s) → background (15 min) ingest; polling; idempotency |
 | 09 | [Testing and accessibility](09-testing-accessibility.md) | ADA Title II / WCAG baseline, fixtures instead of live APIs, a11y checks |
 | — | [Expert roster (agent team)](expert-roster.md) | The 12 agents that design, build, test, deploy and run the console; shared skills matrix; architecture decision check |
 | — | [Agent brains](agent-brains.md) | Each agent's first name, model (opus / sonnet / haiku) and why, personality, and knowledge folder |
 | 10 | [Sources and open questions](10-sources-and-open-questions.md) | URLs, discrepancies, unverified claims, owner decisions, open questions |
+| — | [Test plan: Approve security](test-plans/console-approve-security.md) | Tests the build must pass before the Agent Console goes live (stale commits, double clicks, allow-list, kill switch, AI spend cap) |
+| — | [Status](status.md) | What's done, in progress, blocked, and waiting on the owner |
 
 ## Headline findings
 

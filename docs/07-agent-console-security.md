@@ -27,20 +27,34 @@ The riskiest capability is **"an LLM output can become a commit that auto-deploy
 | 6 | Layered rate limits and spend caps | Cost and abuse |
 | 7 | Audit log + kill switch | Forensics, fast shutdown |
 
-## 3. Password gate
+## 3. Password gate (one login, step-up before Approve)
 
-Netlify offers platform-level protection (basic password protection, or "team login protection" which exposes `context.user`, available for functions deployed on/after **Oct 5, 2026**) **[V]**; plan availability for each was not verified **[U]**. This app has a single owner, so platform protection of the whole site is a reasonable *extra* layer. Still implement an **application-level gate for `/console` and `/api/console/*`** **[R]**:
+Netlify offers platform-level protection (basic password protection, or "team login protection" which exposes `context.user`, available for functions deployed on/after **Oct 5, 2026**) **[V]**; plan availability for each was not verified **[U]**. This app has a single owner, so platform protection of the whole site is a reasonable *extra* layer. The application-level gate below is required **[R]**.
 
-1. `POST /api/console/login {password}`.
-2. Compare to `CONSOLE_PASSWORD_HASH` (scrypt or argon2id hash, per-secret salt) with constant-time comparison. Never store or log the plaintext password.
-3. On success set a session cookie via `context.cookies.set`: **`HttpOnly; Secure; SameSite=Strict; Path=/api/console` (or `/`); Max-Age ≤ 8 h**, value = `base64url(payload).HMAC-SHA256(SESSION_SECRET)` with `{sid, iat, exp}`; store `sid` in `sessions` (strong consistency) so logout and the kill switch can revoke.
-4. **Brute-force defense:** per-IP and global failed-login counters in Blobs (compare-and-swap with `onlyIfMatch`), exponential lockout, plus the Netlify code-based rate limit on the login function (e.g. 10/min/IP). Return the same error for every failure.
-5. **CSRF** (cookie auth): `SameSite=Strict` **and** require a custom header (`X-Console: 1`) **and** verify `Origin`/`Host` on every state-changing request. MDN warns that push/subscription-style endpoints in particular need CSRF protection. **[V]**
+**Owner decision (2026-12-13), security-expert conditions C1-C3, C8:** one login function, `auth-login.mts`, serves the app and the Agent Console. There is no separate console password (`CONSOLE_PASSWORD_HASH` is dropped); the secrets are `APP_PASSWORD_HASH` and `SESSION_SECRET`.
+
+`auth-login.mts` owns three paths, all under the Free plan's rate-limit rule 1 (login, ~10/min/IP; see §7):
+
+| Path | Does |
+|---|---|
+| `POST /api/auth/login {password}` | Checks the password, creates the session |
+| `POST /api/auth/step-up {password, proposalId}` | Re-checks the password before one Approve; returns a step-up token |
+| `POST /api/auth/logout` | Deletes the session record and clears the cookie |
+
+1. **Password check.** Compare to `APP_PASSWORD_HASH` (scrypt, OWASP cost N=2^17, r=8, p=1, per-secret salt, stored with its parameters) with constant-time comparison. Never store or log the plaintext password.
+2. **Brute-force defence (C2).** One **shared failed-attempt counter** for login *and* step-up, in Blobs (`ratelimit` store, strong reads, compare-and-swap with `onlyIfMatch`), **checked before scrypt runs**. Capped exponential backoff (e.g. 1 s doubling, **15 min maximum**). Every failure returns the same generic error. **5 failed step-ups within one session end that session.** The Netlify rate-limit rule (C1) sits in front of this; a per-IP rule alone is not a lockout.
+3. **Session (C3).** On success, create a **256-bit random session ID** (CSPRNG), stored server-side in the `sessions` store (strong reads) with `createdAt`, `lastSeen`. The ID is **rotated at every login** (a pre-login ID is never reused). Cookie: **`__Host-npd_session=<id>; Secure; HttpOnly; SameSite=Strict; Path=/`** (no `Domain`). Timeouts are enforced **on the server**: **30 min idle, 12 h absolute** (owner, 2026-12-13). Logout deletes the record and clears the cookie. The kill switch (§7) ends console sessions. The session ID and any token are **never** put in `localStorage` or `sessionStorage`.
+4. **Step-up before every Approve (C1).** The owner re-enters the password on the Approve screen. `POST /api/auth/step-up` (same counter and backoff as login) returns a **single-use step-up token**: ≥ 256 bits random, stored in the `sessions` store (strong reads), **bound to `{sessionId, proposalId, contentHash}`**, **TTL ≤ 5 min**. The approve function **consumes** it with `onlyIfMatch` (delete/mark used) **before** calling GitHub; a reused, expired or mismatched token fails. **The approve endpoint never receives the password.**
+5. **CSRF (C8), one scheme for every state-changing request:**
+   - `Sec-Fetch-Site` must be `same-origin` when present; when absent, `Origin` must equal the site origin.
+   - `X-CSRF-Token` header = `HMAC-SHA256(SESSION_SECRET, sessionId)`, compared in constant time.
+   - Login and step-up use the same checks. Login has no session yet, so it relies on the Fetch Metadata/Origin check alone **[R: interpretation of C8, for security-expert to confirm]**; step-up, logout and every other POST also need the token.
+   - `SameSite=Strict` is defence in depth only. (The earlier `X-Console: 1` header is replaced by this scheme.)
 6. Cookies are scoped to one host; cross-subdomain cookies would need a custom domain, because `netlify.app` is on the Public Suffix List. **[V]**
-7. **Limitation to document:** one shared password gives no per-person accountability. Record an `actor` label chosen at login (not trusted for security) and plan an upgrade to individual identity (Netlify Identity / SSO) **[R]**.
+7. **Accountability.** There is one owner and one password, so every audit entry and commit records the actor as **`owner`** (no actor label is chosen at login). If the app ever gets a second user, move to individual identity (Netlify Identity / SSO) **[R]**.
 
 ### 3a. The main app is private too
-This is a single-owner tool holding reporter notes, pitch drafts and push subscriptions, so **every page and `/api/*` route requires the owner session** (same scheme, `APP_PASSWORD_HASH`). The Agent Console can share that login or use a second password; recommend the same login plus a re-entry of the password before **Approve** **[R]**. Only the attribution/footer and a login page are public. Add `X-Robots-Tag: noindex` site-wide.
+This is a single-owner tool holding reporter notes, pitch drafts and push subscriptions, so **every page and `/api/*` route requires the owner session** from the login above. Only the attribution/footer and the login page are public. Add `X-Robots-Tag: noindex` site-wide.
 
 ## 4. GitHub token
 
@@ -58,20 +72,22 @@ Create the token as **[R]**:
 - Owner of the token should be a **service/bot account** with write access to this repo only, not an admin's personal account (a PAT inherits its owner's access, bounded by the repo selection)
 - If org policy requires approval for fine-grained PATs, plan for it **[U]**
 
-**Decided (owner, 2026-12-10, per the assignment): Approve commits straight to `main`.** The owner's review is the Approve screen itself (full diff, path, rationale) with password re-entry; the commit triggers the production deploy, and Netlify's one-click rollback is the undo. Consequences: the path allow-list, content checks and re-validation at approve time are the main safety net, so they must be strict; do **not** add GitHub branch protection that blocks the token, or Approve will fail.
+**Decided (owner, 2026-12-10, per the assignment): Approve commits straight to `main`.** The owner's review is the Approve screen itself (full diff, path, rationale) with password re-entry (step-up, §3); the commit triggers the production deploy, and Netlify's one-click rollback is the undo. **Rollback caveat:** a Netlify rollback only republishes an older deploy; the bad commit **stays on `main`**, and the next deploy would bring it back. Always follow a rollback with a revert commit (a new proposal restoring the file, or a revert made in GitHub by the owner). Consequences: the path allow-list, content checks and re-validation at approve time are the main safety net, so they must be strict; do **not** add GitHub branch protection that blocks the token, or Approve will fail.
 
 ## 5. Path allow-list
 
 Enforced **server-side on both proposal creation and approval**; the model's output is untrusted input. **[R]**
 
 ```
-ALLOW (examples; owner to finalise)
-  docs/**                     (markdown only)
+ALLOW (v1, owner decision 2026-12-13)
+  docs/**/*.md                (markdown only; minus the DENY entries below)
   config/beats.json, config/outlets.json, config/calendar.json   (validate as JSON + schema before commit)
-  src/content/**              (copy, pitch templates, help text)
-  public/images/**            (no SVG with scripts; or disallow svg)
+  src/content/**/*.md|.json|.txt   (copy, pitch templates, help text; text only)
+  (no images or SVG in v1: public/images/** is NOT allowed)
 
 DENY (always wins over ALLOW)
+  docs/README.md              index of decisions (owner decision 2026-12-13)
+  docs/05-*.md, docs/06-*.md, docs/07-*.md, docs/10-*.md, docs/expert-roster.md   decision docs (owner decision 2026-12-13)
   .github/**                  workflows = arbitrary code with repo secrets
   netlify.toml, _headers, _redirects
   netlify/functions/**        includes auth, console, github, push, ingest code
@@ -83,7 +99,7 @@ DENY (always wins over ALLOW)
 
 Path hygiene: normalise before matching; reject absolute paths, `..`, backslashes, NUL, percent-encoded separators, leading `./`, and anything outside the repo; compare case-sensitively *and* case-insensitively against the deny list; **no directory creation outside allowed prefixes**; reject paths longer than 200 chars. GitHub also supports symlink entries, so never write to a path whose existing entry type isn't `file`.
 
-Content limits: ≤ 200 KB per file, UTF-8 text only, 1 file per proposal (v1). Secret scan on proposed content: reject patterns such as `sk-ant-`, `ghp_`, `github_pat_`, `-----BEGIN`, and strings that equal any env-var *value* present in the function. **[R]**
+Content limits: ≤ 200 KB per file, UTF-8 text only, 1 file per proposal (v1), **at most 20 approved commits per day** (counter in Blobs, owner decision 2026-12-13). Secret scan on proposed content: reject patterns such as `sk-ant-`, `ghp_`, `github_pat_`, `-----BEGIN`, and strings that equal any env-var *value* present in the function. **[R]**
 
 Review tiers **[R]**: *docs/content* proposals need one click and a diff; anything in a future `code` tier needs a second confirmation (type the filename) and should be disabled by default.
 
@@ -100,25 +116,29 @@ Layered **[R]** (Netlify facts **[V]**):
 
 | Layer | Setting |
 |---|---|
-| Netlify code rule on each console function | e.g. login 10/min/IP; chat 20/min/IP via `config.rateLimit` (`aggregateBy: ["ip","domain"]`). Counting is asynchronous: **up to ~10 s of overshoot**. Plan limits: **2 rules/project (Free/Personal), 5 (Pro/Enterprise)**; spend them on login and chat first (then approve, pitch-draft, experts-import on Pro) |
+| Netlify code rules (Free plan: **2 rules/project**; Pro/Enterprise 5) | **Rule 1:** `auth-login.mts` (login, step-up, logout), ~10/min/IP. **Rule 2:** `console-chat.mts`, ~20/min/IP. Via `config.rateLimit` (`aggregateBy: ["ip","domain"]`). Counting is asynchronous: **up to ~10 s of overshoot**. Whether one rule on a function with several `path` entries counts once and covers every path is **[U]** (knowledge/netlify-engineer/docs/netlify-rate-limiting.md); fallback is a single `/api/auth` path with the action in the body |
+| No third Netlify rule for approve (C7) | Approve is protected by: the step-up token (rate-limited by rule 1), session + CSRF, **one approve in flight** (status lock, doc 06 §4), and the **20 approved commits/day** counter in Blobs. Reject, pitch-draft and experts-import get the same in-app limits (session + CSRF, one in flight, daily counter in Blobs) |
 | App-level per-session budget | N messages/hour and a **daily input+output token budget** stored in Blobs (CAS with `onlyIfMatch`, strong reads). Best effort, since Blobs isn't transactional |
 | Per-request caps | `max_tokens`, max history, max proposal size, max 1 in-flight chat per session |
-| Vendor-side | Spend limit on the Anthropic workspace **[U]** (verify exact setting); GitHub's own API limits; GDELT's ~1 request/5 s (doc 02); Resend free plan 100 emails/day (doc 01); FRED API key limits **[U]**; optional OpenAlex $1/day (doc 03) |
-| Kill switch | `CONSOLE_ENABLED=false` → all console endpoints return 503; redeploy-free via UI env change (new deploy needed for env changes to take effect; verify) **[U]** |
+| Vendor-side | Anthropic monthly spend cap **$10** (owner, 2026-12-13), set in Claude Console → Spending → Spend limits **[V]** (steps: how-to-set-anthropic-spend-cap.md). At the cap the API returns **HTTP 400 `invalid_request_error`, "You have reached your specified API usage limits"** (not 429, no `retry-after`) **[V]**: never retry it; show **"AI paused: monthly limit reached"**; GitHub's own API limits; GDELT's ~1 request/5 s (doc 02); Resend free plan 100 emails/day (doc 01); FRED API key limits **[U]**; optional OpenAlex $1/day (doc 03) |
+| Kill switch (C10) | `CONSOLE_ENABLED=false` disables **console chat, step-up for approve, approve and reject** (503), and ends console access in every open session. It does **not** disable app login or the rest of the app. Env changes need a new deploy to take effect **[U]**, so also keep an **instant switch**: a `console-enabled` flag in Blobs (strong read) checked by the same endpoints. **Fastest full stop:** revoke the GitHub token in GitHub settings; Approve then fails safely |
 
 ## 8. Prompt-injection and "confused deputy" risks **[R]**
 
 - Anything an agent reads can contain instructions (news headlines, article pages fetched for bylines, pasted emails). The **approval gate is the real control**; don't rely on prompt wording.
 - Show the **entire diff**, not the model's summary, and reject proposals whose summary doesn't match the diff size/scope.
-- Commit **exactly the stored, hashed content**; refuse if the file's current SHA changed since the proposal.
+- Commit **exactly the stored, hashed content** with `sha` = the stored **`proposal.baseSha`** (never a freshly read SHA), so GitHub refuses with `409` if the file changed since the proposal (C4, doc 06 §4).
+- In the Approve UI, show the **diff first**, with size and line counts; label the agent's summary and rationale as **the agent's own claims** (unverified), not as facts.
 - **News content is attacker-controllable**: anyone can publish an article that GDELT ingests. Never give agents that read news/article text the `propose_change` tool in the same context; label fetched text as untrusted (separation of duties).
 - The scoring prompt treats headlines as data; validate its JSON output strictly and ignore any extra fields.
 - Agents never receive secrets or env; function code never interpolates them into prompts.
 
-## 9. Logging and audit
+## 9. Logging and audit (C11)
 
-Append-only `audit` entries (actor label, IP hash, agent, proposal id, path, content hash, commit SHA, outcome). Commit message format: `agent(<name>): <summary>\n\nProposal: <id>\nApproved-by: <actor>`. Redact PII and never log request bodies of login/chat.
+Append-only `audit` entries. The actor is always **`owner`** (single user; no actor label). Log the outcome of every **login, step-up and approve** (and reject), with: timestamp, actor `owner`, IP hash, agent, proposal id, path, content hash, commit SHA, outcome. **Never log** the password, the cookie, session or step-up tokens, or request bodies. Redact PII.
+
+Commit message format: `agent(<name>): <summary>\n\nProposal: <id>\nApproved-by: owner`. The `Proposal: <id>` trailer is also how the reconcile step finds a commit after a crash (doc 06 §4).
 
 ## 10. Residual risks to accept explicitly
 
-Shared password; Blobs non-transactional counters; an approved-but-malicious docs change can still mislead staff; PAT compromise bounded to this one repo's contents; a Netlify account takeover bypasses everything (enable MFA on Netlify and GitHub).
+One password with no second factor (single owner; step-up re-entry before every Approve); Blobs non-transactional counters (CAS narrows but does not remove races); Netlify rollback leaves the bad commit on `main` until reverted; an approved-but-malicious docs change can still mislead staff; PAT compromise bounded to this one repo's contents; a Netlify account takeover bypasses everything (enable MFA on Netlify and GitHub).

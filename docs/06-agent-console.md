@@ -13,6 +13,7 @@ sequenceDiagram
   participant C as console-chat fn
   participant M as Claude API
   participant P as proposals store (Blobs)
+  participant L as auth-login fn
   participant G as console-proposals fn
   participant GH as GitHub Contents API
   participant N as Netlify
@@ -22,12 +23,16 @@ sequenceDiagram
   C->>M: messages.stream(system=agent prompt, tools=[propose_change])
   M-->>C: text deltas (SSE) / tool_use propose_change
   C-->>U: stream text; proposal card when tool_use
-  C->>P: save proposal {path, content, baseSha, hash, status: pending}
-  U->>G: POST /api/console/proposals/{id}/approve (cookie + CSRF header)
-  G->>P: load stored proposal (not client-supplied content)
-  G->>G: re-validate allow-list, size, content scan
-  G->>GH: PUT /repos/{owner}/{repo}/contents/{path} {message, content(base64), sha, branch}
+  C->>P: save proposal {path, content, baseSha, contentHash, status: pending}
+  U->>L: POST /api/auth/step-up {password, proposalId} (cookie + CSRF; rate-limit rule 1)
+  L-->>U: single-use stepUpToken (≤5 min, bound to session + proposal + contentHash)
+  U->>G: POST /api/console/proposals/{id}/approve {proposalId, contentHash, stepUpToken} (cookie + CSRF)
+  G->>P: consume stepUpToken (onlyIfMatch); load stored proposal (strong)
+  G->>P: status pending → committing (onlyIfMatch; a second click gets 409)
+  G->>G: re-hash content; re-run allow-list, size, secret scan, JSON schema; age < 24 h; daily cap
+  G->>GH: PUT /repos/{owner}/{repo}/contents/{path} {message, content(base64), sha = proposal.baseSha, branch}
   GH-->>N: push webhook → build → deploy
+  G->>P: status committed + commit SHA; audit entry
   G-->>U: commit URL
 ```
 
@@ -102,20 +107,23 @@ Define a **client tool** **[V]** (our code runs it) whose execution has *no side
 
 Flow when `stop_reason === "tool_use"` **[V loop shape]**:
 1. Validate input against the **path allow-list and size limits** (doc 07). If invalid, return a `tool_result` with `is_error: true` and the reason so the model can correct itself.
-2. Fetch the file's current blob `sha` and content from GitHub (`GET /repos/{o}/{r}/contents/{path}?ref={branch}`; 404 → new file).
+2. Fetch the file's current blob `sha` and content from GitHub (`GET /repos/{o}/{r}/contents/{path}?ref={branch}`; 404 → new file, `baseSha: null`; an existing entry whose `type` isn't `file` → reject).
 3. Compute a unified diff and a SHA-256 of the proposed content; save `proposals/<id>` `{agent, path, content, baseSha, contentHash, diff, summary, rationale, status:"pending", createdAt, createdBy}`.
 4. Reply to Claude with `tool_result: "Queued as proposal <id>. Awaiting human approval; it has NOT been applied."` and let the model finish its message.
 5. Stream a **proposal card** event to the UI.
 
-**Approve** (`POST /api/console/proposals/:id/approve`) **[V GitHub API]**:
-- Load the *stored* proposal; **ignore any content the browser sends**.
-- Re-run validation; refuse if `status !== "pending"` or older than N hours; refuse if `contentHash` mismatch.
-- `PUT /repos/{owner}/{repo}/contents/{path}` with `message`, `content` (Base64), `branch`, a fixed `committer`, and `sha` = the file's **current** blob SHA (**required when updating**; a stale SHA gives `409`, which we surface as "file changed; regenerate proposal"). Requires a fine-grained PAT with **Contents: write**.
-- Record `status: "committed"`, commit SHA/URL, approver label, timestamp in `proposals` and `audit`.
+**Approve** (`POST /api/console/proposals/:id/approve`) **[V GitHub API]**, per security-expert conditions C1, C4-C7 (2026-12-13):
+- **Step-up first.** The Approve screen asks for the password and calls `POST /api/auth/step-up` (in `auth-login.mts`, doc 07 §3). The approve request body is **only** `{proposalId, contentHash, stepUpToken}`; it never carries the password, the content or the diff. **Ignore anything else the browser sends.**
+- **Checks, in order:** session valid (30 min idle / 12 h absolute) and CSRF (doc 07 §3) → kill switch off (doc 07 §7) → consume the step-up token with `onlyIfMatch` (must match this session, `proposalId` and `contentHash`; unused; ≤ 5 min old) → load the *stored* proposal with strong consistency → `status === "pending"` and **age < 24 h** → **re-hash the stored content** and compare with `contentHash` → re-run allow-list, size, secret scan and JSON schema (for `config/*.json`) → daily cap (**≤ 20 approved commits/day**, counter in Blobs).
+- **Status lock (C6).** Move the proposal `pending → committing` with `onlyIfMatch` on its ETag **before** calling GitHub. A second click (or a second tab) loses the compare-and-swap and gets `409 "already in progress"`. The UI disables the Approve button while the request is in flight.
+- **Commit (C4).** `PUT /repos/{owner}/{repo}/contents/{path}` with `message`, `content` (Base64), `branch`, a fixed `committer`, and **`sha` = the stored `proposal.baseSha`**, never the file's current SHA. (Reading the current SHA and sending it would silently overwrite a change made after the proposal.) GitHub returns **`409`** when `baseSha` is no longer the file's blob SHA: mark the proposal **`stale`** ("file changed; ask the agent for a new proposal"). **New file** (`baseSha: null`): send **no** `sha`; if GitHub says the file already exists, mark it `stale` **[U: status code, likely 422]**. Never retry a 409/422 automatically. Requires a fine-grained PAT with **Contents: write**.
+- **Commit message:** `agent(<name>): <summary>\n\nProposal: <id>\nApproved-by: owner` (doc 07 §9).
+- On success: `status: "committed"`, commit SHA/URL, actor `owner`, timestamp in `proposals` and `audit`. On a GitHub error other than 409/422 (5xx, timeout): leave the proposal in `committing` and run the reconcile step.
+- **Reconcile after a crash (C6).** A proposal stuck in `committing` is never re-sent blindly. First look on `main` for the commit: list recent commits for the path and match the **`Proposal: <id>` trailer**, or compare the file's current blob SHA with the SHA of the stored content. Found → mark `committed`. Not found and the file still has `baseSha` → back to `pending` (the owner may approve again, with a new step-up). Otherwise → `stale`. This guarantees a proposal is **never committed twice**.
 - The commit goes **straight to `main`** (owner decision 2026-12-10, from the assignment). Netlify builds and deploys production from that push, which is the redeploy the Approve click triggers. **[V/R]**
-- The owner's review happens **before** Approve: the proposal card shows the path, summary, rationale and full diff, and Approve requires re-entering the password. Undo after deploy is Netlify's one-click rollback **[V]** (or a new proposal reverting the file).
+- The owner's review happens **before** Approve (see §5 for the screen). Undo after deploy is Netlify's one-click rollback **[V]**, **but the bad commit stays on `main`**: follow every rollback with a revert (a new proposal restoring the file, or a revert in GitHub), or the next deploy brings the change back.
 
-**Reject** sets `status:"rejected"`; stale proposals expire.
+**Reject** (`POST /api/console/proposals/:id/reject`) sets `status:"rejected"` with the same session, CSRF, kill-switch and one-in-flight checks (no step-up needed). Proposals older than 24 h expire and can't be approved.
 
 One tool call = one file = one commit. The Contents API writes a single file per call, so a multi-file change would be several commits (and several redeploys). For atomic multi-file commits, the Git Data API (blobs/trees/commits) is the usual route **[U]**, not researched. Start with single-file proposals. **[R]**
 
@@ -123,8 +131,8 @@ One tool call = one file = one commit. The Contents API writes a single file per
 
 - **Agents list**: cards with **name**, **model** (alias + resolved ID), **personality**; keyboard-accessible; "Chat" button.
 - **Chat**: message list as a log region; streaming text announced politely, not token-by-token (doc 09); "Stop" button aborts the fetch.
-- **Proposal card**: path, summary, rationale, **full diff** (not colour-only), file size, **Approve** and **Reject** buttons. Approve opens a confirmation showing the path and stating that the change **goes live immediately** on the production site.
-- **History** page: audit entries (who approved what, commit link).
+- **Proposal card**: the **full diff first** (built server-side, rendered as plain text, not colour-only), with file size and lines added/removed; then path; then the agent's summary and rationale, **labelled as the agent's own description (not checked)**; **Approve** and **Reject** buttons. Approve opens a confirmation that shows the path, states that the change **goes live immediately** on the production site, and asks for the password (step-up). The Approve button is disabled while a request is in flight.
+- **History** page: audit entries (what was approved or rejected, when, commit link; actor is always `owner`).
 - Must work in the installed PWA but **not be cached by the service worker**. Also set `noindex`. **[R]**
 
 ## 6. What agents can and can't do

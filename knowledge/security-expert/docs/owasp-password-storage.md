@@ -13,7 +13,8 @@ Source (retrieved 2026-12-12): https://cheatsheetseries.owasp.org/cheatsheets/Pa
 - Accept any Unicode and long passphrases.
 
 ## For News Pitch Desk
-- `APP_PASSWORD_HASH` / `CONSOLE_PASSWORD_HASH` use **scrypt via Node's built-in `crypto`**, so we add no dependency.
+- There is **one** password hash, `APP_PASSWORD_HASH`, used by `auth-login.mts` for login and for the step-up re-entry before Approve (owner decision 2026-12-13; `CONSOLE_PASSWORD_HASH` was dropped). It uses **scrypt via Node's built-in `crypto`**, so we add no dependency.
+- Check the shared failed-attempt counter **before** running scrypt, so a flood of guesses can't burn CPU (docs/07 §3, condition C2).
 - Node's default scrypt cost (N=16384) is **below** OWASP's minimum. Pass `N: 2**17, r: 8, p: 1`, and raise `maxmem`, because 128·N·r = 128 MiB is above Node's 32 MiB default.
 - Store the hash as `scrypt$N$r$p$salt$hash` and compare with `timingSafeEqual`.
 - Tested example: `examples/password-hash.mjs`.

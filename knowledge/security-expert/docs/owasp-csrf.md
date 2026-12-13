@@ -10,7 +10,7 @@ Summary recommendations:
 - `SameSite` cookies are defence in depth only.
 
 ## Applied to News Pitch Desk
-State-changing routes are `/api/approve`, `/api/reject`, `/api/logout`, `/api/upload-experts` and `/api/chat`. Each must:
+This is the **one** CSRF scheme for the whole app (security-expert condition C8, 2026-12-13); it replaces the old `X-Console: 1` header. State-changing routes include `/api/auth/step-up`, `/api/auth/logout`, `/api/console/chat`, `/api/console/proposals/:id/approve`, `/api/console/proposals/:id/reject`, the experts import and pitch-draft routes (doc 05 §2). `/api/auth/login` gets step 2 only, because no session exists yet. Each must:
 1. Require the session.
 2. Reject if `Sec-Fetch-Site` is present and not `same-origin`. Otherwise require `Origin` to equal the site URL.
 3. Require `X-CSRF-Token` equal to `HMAC(SESSION_SECRET, sessionId)`, compared in constant time.

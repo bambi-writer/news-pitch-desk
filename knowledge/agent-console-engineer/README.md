@@ -20,7 +20,7 @@ Notes in `docs/` are summaries of official documentation, each with its source l
 - [`examples/allowlist.mjs`](examples/allowlist.mjs): Copy of knowledge/security-expert/examples/allowlist.mjs (the security expert owns the rules).
 - [`examples/claude-retry.mjs`](examples/claude-retry.mjs): Decide whether to retry a failed Claude API call, per platform.claude.com/docs/en/api/errors
 - [`examples/claude-retry.test.mjs`](examples/claude-retry.test.mjs)
-- [`examples/github-approve.mjs`](examples/github-approve.mjs): The Approve path: optimistic-concurrency commit of ONE allow-listed file to main.
+- [`examples/github-approve.mjs`](examples/github-approve.mjs): The Approve path: commit ONE allow-listed file to main with the stored baseSha (409 → stale).
 - [`examples/github-approve.test.mjs`](examples/github-approve.test.mjs)
 - [`examples/sse.mjs`](examples/sse.mjs): Incremental parser for Claude's streaming Messages API (SSE). Chunks may split events anywhere.
 - [`examples/sse.test.mjs`](examples/sse.test.mjs)

@@ -3,14 +3,15 @@
 const ALLOW = [
   /^docs\/[A-Za-z0-9._\/-]+\.md$/,
   /^config\/(beats|outlets|calendar)\.json$/,
-  /^src\/content\/[A-Za-z0-9._\/-]+$/,
-  /^public\/images\/[A-Za-z0-9._\/-]+\.(png|jpe?g|webp|svg)$/,
+  /^src\/content\/[A-Za-z0-9._\/-]+\.(md|json|txt)$/,   // text only in v1; no images or SVG (owner 2026-12-13)
 ];
 const DENY = [
   /^\.github\//, /^\.claude\//, /^netlify\/functions\//, /^scripts\//,
   /^netlify\.toml$/, /(^|\/)_headers$/, /(^|\/)_redirects$/,
   /^package\.json$/, /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/,
   /^public\/sw\.js$/, /manifest(\.webmanifest|\.json)$/, /(^|\/)\.env/, /\.(pem|key)$/i,
+  // Decision docs the agents may not edit (owner decision 2026-12-13).
+  /^docs\/readme\.md$/i, /^docs\/(05|06|07|10)-[^/]*$/, /^docs\/expert-roster\.md$/i,
 ];
 
 export function normalisePath(input) {
@@ -27,6 +28,6 @@ export function normalisePath(input) {
 export function isAllowedPath(input) {
   const p = normalisePath(input);
   if (!p) return false;
-  if (DENY.some((r) => r.test(p))) return false;
+  if (DENY.some((r) => r.test(p) || r.test(p.toLowerCase()))) return false; // deny is case-insensitive too
   return ALLOW.some((r) => r.test(p));
 }
