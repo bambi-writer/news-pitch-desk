@@ -1,6 +1,6 @@
 /* News Pitch Desk design tokens (Saphire). Semantic names; values adapt to light, dark and increased contrast.
    Every text/background pair is checked by tests/unit/design/contrast.test.mjs (text >= 4.5:1, UI >= 3:1).
-   No external fonts, no @import. Colour values that carry meaning are 6-digit hex so the test can read them. */
+   No external fonts, no CSS imports. Colour values that carry meaning are 6-digit hex so the test can read them. */
 :root {
   color-scheme: light dark;
 
@@ -59,7 +59,7 @@
   --status-ok: #0b5a26;
   --separator: #c6c6cc;
   --focus: #0a5bd3;
-  --glass-fill: rgb(255 255 255 / 0.78);
+  --glass-fill: rgb(255 255 255 / 0.9);
   --glass-stroke: rgb(255 255 255 / 0.7);
   --glass-solid: #ffffff;
   --scrim: rgb(0 0 0 / 0.4);
