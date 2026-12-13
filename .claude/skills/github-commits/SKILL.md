@@ -8,8 +8,11 @@ user-invocable: false
 
 - **Token:** fine-grained personal access token, resource owner = repo owner, **only `bambi-writer/news-pitch-desk`**, permission **Contents: read and write** (Metadata read is implied). No Workflows permission, so `.github/workflows/**` stays unwritable. Short expiry; rotate. Stored as `GITHUB_TOKEN` env var.
 - **Owner decision:** Approve commits **straight to `main`**; Netlify then deploys production. The owner's review is the Approve screen (full diff, path, size, rationale) plus password re-entry.
-- `PUT /repos/{owner}/{repo}/contents/{path}` with `message`, base64 `content`, `branch: main`, fixed `committer`, and **`sha` of the current file when updating** [V]. `409` = file changed since the proposal → mark stale, ask the agent to regenerate.
+- `PUT /repos/{owner}/{repo}/contents/{path}` with `message`, base64 `content`, `branch: main`, fixed `committer`, and, when updating, the **stored `baseSha`** captured by the GET at *proposal* time [V]. Approve makes **no GET**; never read and send the current SHA (it would overwrite a later change). `409` = file changed since the proposal → mark `stale`, ask the agent to regenerate. New file: no `sha`; "still has baseSha" means "still absent".
 - Commit only the **stored** proposal (ignore any content the browser sends); recheck the path allow-list and content hash at approve time.
-- Commit message: `agent(<name>): <summary>` + `Proposal: <id>` + `Approved-by: owner`. Write an `audit` entry with the commit SHA.
+- **Approve order:** cheap checks first (session/CSRF, kill switch, `body.proposalId === :id`, consume step-up token, strong load, pending and < 24 h, allow-list, read-only cap check) → `pending → committing` lock + CAS reservation of a daily slot → content checks (re-hash, size, secret scan, schema) → PUT with `baseSha`. Any refusal after the lock → terminal `refused`, never left `committing`.
+- **Daily cap 20**; only commits that go live count; the reserved slot is released on refusal, stale or failure.
+- **Commit message:** `agent(<name>): <summary>`; summary sanitised (control chars, CR, LF stripped; ≤ 72 chars); agent name from the server roster, not the model. Final block: `Proposal: <id>` + `Approved-by: owner`. Write an `audit` entry with the commit SHA.
+- **Reconcile** only proposals `committing` > 90 s: mark `committed` only if the final trailer block matches **and** the blob SHA at that commit equals the git blob SHA of the stored content; otherwise never re-send.
 - One Contents call = one file = one commit = one deploy; batch multi-file changes later via the Git Data API if needed **[R]**.
 - If `main` gets branch protection that blocks the token, Approve will fail: surface the error, never bypass.

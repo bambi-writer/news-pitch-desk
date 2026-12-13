@@ -42,7 +42,7 @@ A fine-grained token needs "Contents" **write**.
 
 ## Our Approve flow (straight to `main`, owner decision 2026-12-10; security conditions C4-C6, 2026-12-13)
 1. When the proposal is made, `GET` the file and store `{path, baseSha, newContent, contentHash}` in Blobs (`baseSha: null` for a new file).
-2. On Approve (after session, CSRF, step-up token, `pending → committing` lock and re-validation; docs/06 §4):
+2. On Approve (cheap checks, then `pending → committing` lock + daily-slot reservation, then content checks; any refusal after the lock → `refused`; **no GET at approve**; docs/06 §4):
    - `PUT` with **`sha: proposal.baseSha`** and `branch: "main"`. **Do not** read the current SHA and send that: it would silently overwrite a change made after the owner reviewed the diff.
    - New file: send **no** `sha`. If the file now exists, GitHub refuses **[U: status code, likely 422]** → mark `stale`.
 3. On 409, mark the proposal `stale` ("file changed since proposal"); never retry blindly.

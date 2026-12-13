@@ -15,6 +15,6 @@ Source (retrieved 2026-12-12): https://docs.github.com/en/rest/using-the-rest-ap
   - Continuing while limited can get the integration banned.
 
 ## For News Pitch Desk
-- Approve makes one GET (file sha) and one PUT per file, far under every limit.
+- One GET per proposal (at proposal time, to capture `baseSha`) and one PUT per Approve; Approve itself makes no GET. Far under every limit.
 - On 403 or 429, **do not auto-retry the commit**. Mark the proposal "not committed", show "GitHub is busy. Try Approve again in a minute," and write an audit entry.
-- A 409 (sha conflict) is separate: re-read the file and show the new diff before letting the owner approve again.
+- A 409 (sha conflict) is separate: mark the proposal `stale`; the agent re-reads the file and proposes again, so the owner reviews a new diff.

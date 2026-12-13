@@ -19,6 +19,8 @@ Notes in `docs/` are summaries of official documentation, each with its source l
 
 - [`examples/allowlist.mjs`](examples/allowlist.mjs): Copy of knowledge/security-expert/examples/allowlist.mjs (the security expert owns the rules).
 - [`examples/allowlist.test.mjs`](examples/allowlist.test.mjs): mirror of the security expert's allow-list tests.
+- [`examples/daily-cap.mjs`](examples/daily-cap.mjs): daily approve cap (20/day, New York day); only commits that go live keep a slot.
+- [`examples/daily-cap.test.mjs`](examples/daily-cap.test.mjs)
 - [`examples/claude-retry.mjs`](examples/claude-retry.mjs): Decide whether to retry a failed Claude API call, per platform.claude.com/docs/en/api/errors
 - [`examples/claude-retry.test.mjs`](examples/claude-retry.test.mjs)
 - [`examples/github-approve.mjs`](examples/github-approve.mjs): The Approve path: commit ONE allow-listed file to main with the stored baseSha (409 → stale); sanitised summary, roster-only agent name, and the reconcile step (final trailer block + blob SHA, > 90 s).
