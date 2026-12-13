@@ -10,6 +10,8 @@ skills:
   - claude-api-usage
   - external-api-integration
   - web-app-security
+  - supabase-auth
+  - supabase-rls
   - orchestration-and-handoffs
   - cost-control
   - privacy-and-records

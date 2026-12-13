@@ -1,5 +1,7 @@
 # OWASP Session Management (owner login)
 
+> **Update 2026-12-13:** login and sessions now use Supabase Auth (accounts and roles), not a self-made password and cookie: see `docs/11-supabase-auth.md`. The advice below still applies to anything we store ourselves.
+
 Source (retrieved 2026-12-10): https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
 
 - Session IDs need **≥64 bits of entropy**. If you make your own, use a CSPRNG with **≥128 bits**. Tokens and verifiers: ≥128 bits, preferably 160 or more.

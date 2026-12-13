@@ -10,6 +10,7 @@ skills:
   - claude-api-usage
   - github-commits
   - web-app-security
+  - supabase-auth
   - frontend-build
   - testing-automation
   - agent-design

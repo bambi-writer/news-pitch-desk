@@ -5,6 +5,7 @@ model: sonnet
 tools: Read, Grep, Glob, Bash, Write, Edit
 skills:
   - project-context
+  - supabase-auth
   - pwa-install-and-push
   - apple-hig-ux
   - liquid-glass-visual-design

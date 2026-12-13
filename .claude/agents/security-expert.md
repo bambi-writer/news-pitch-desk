@@ -10,6 +10,8 @@ skills:
   - github-commits
   - pwa-install-and-push
   - web-app-security
+  - supabase-auth
+  - supabase-rls
   - agent-design
   - privacy-and-records
 color: red

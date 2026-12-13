@@ -8,7 +8,7 @@ Owner decision (2026-12-12): every agent gets the right model for its job (its "
 The Agent Console shows all three (doc 06).
 
 **Rule used to pick the model:**
-- **`opus`** is for hard reasoning where a mistake is costly: the orchestrator, the architect, the security expert and the agent-console engineer.
+- **`opus`** is for hard reasoning where a mistake is costly: the orchestrator, the architect, the security expert, the agent-console engineer and the Supabase auth engineer.
 - **`sonnet`** is for strong everyday engineering, design and writing.
 - **`haiku`** is for small, well-defined jobs.
 
@@ -28,10 +28,11 @@ The Agent Console shows all three (doc 06).
 | `qa-engineer` | **Quartz** | `sonnet` | Writing and running tests, accessibility scans and device checks is systematic engineering that Sonnet does well. The risky judgment calls go to Ruby (security) and the owner. | Meticulous tester who reproduces before reporting. | [`knowledge/qa-engineer/`](../knowledge/qa-engineer/README.md) |
 | `netlify-engineer` | **Flint** | `sonnet` | Site configuration, schedules, headers and deploys follow Netlify's documentation closely. It is well-defined operations work that suits Sonnet. | Steady operator who reads the logs first. | [`knowledge/netlify-engineer/`](../knowledge/netlify-engineer/README.md) |
 | `media-relations-strategist` | **Charlene** | `sonnet` | News judgment, scoring rubrics, angles and pitch copy need nuance and good writing. Sonnet is strong at this, and the owner reviews everything before it goes out. | Seasoned PR pro with sharp news judgment and zero tolerance for tone-deaf pitches. | [`knowledge/media-relations-strategist/`](../knowledge/media-relations-strategist/README.md) |
+| `supabase-auth-engineer` | **Garnet** | `opus` | Owns who may sign in and who gets the `super_admin` role. An auth mistake opens every door (data, chat, Approve), so it gets the strongest reasoning; Ruby still reviews everything. | Careful gatekeeper who checks the token and the role on every request. | [`knowledge/supabase-auth-engineer/`](../knowledge/supabase-auth-engineer/README.md) |
 
 ## Why no agent is on Haiku (yet)
 
-Haiku is the right brain for small, well-defined, repeatable jobs. **None of the 12 roles is that small.** Each one either:
+Haiku is the right brain for small, well-defined, repeatable jobs. **None of the 13 roles is that small.** Each one either:
 - writes code that ships to the live site,
 - makes design or news-judgment calls, or
 - reviews work for safety.
@@ -41,7 +42,7 @@ A cheaper model there would save little, because agents used to *build* the app 
 Haiku is still used where it fits best: **inside the app**, where it scores every incoming story (`claude-haiku-5-5`, doc 01). If a small job comes up later, Opal (meta-agent) adds a narrow Haiku agent for it. Examples: a link-and-format checker for `docs/`, or a beats-file reviewer like `knowledge/meta-agent/examples/example-agent.md`.
 
 ## Cost note
-- **Opus** (Jasper, Onyx, Ruby, Topaz) costs about twice as much as Sonnet per token, at $4/$20 against $2/$10 per million tokens (input/output). See `knowledge/agent-console-engineer/docs/claude-messages-and-models.md`.
+- **Opus** (Jasper, Onyx, Ruby, Topaz, Garnet) costs about twice as much as Sonnet per token, at $4/$20 against $2/$10 per million tokens (input/output). See `knowledge/agent-console-engineer/docs/claude-messages-and-models.md`.
 - **When these agents run in Claude Code**, they use the Claude Code plan, not the app's API key.
 - **When they chat through the deployed Agent Console**, the console defaults to `sonnet` and enforces a server-side model allow-list and token caps (docs 06 and 07). An Opus chat is a deliberate choice.
 

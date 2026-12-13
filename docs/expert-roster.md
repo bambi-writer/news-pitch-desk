@@ -24,9 +24,9 @@ Watch-outs, already documented:
 
 If the app ever needs relational queries across many users, a database would be the first thing to add. It doesn't today **[R]**.
 
-## 2. The team (12 agents)
+## 2. The team (13 agents)
 
-11 roles are required by the assignment brief. **One is added:** the **Media Relations Strategist**. The app's value lies in news judgment: which stories are worth newsjacking, which angles, what tone, and what is too sensitive to touch. None of the technical roles owns that.
+11 roles are required by the assignment brief. **Two are added:** the **Media Relations Strategist** and (2026-12-13) the **Supabase Auth Engineer**. The app's value lies in news judgment: which stories are worth newsjacking, which angles, what tone, and what is too sensitive to touch. None of the technical roles owns that.
 
 Roles considered and **not** added, because existing roles cover them:
 - **Accessibility specialist:** shared skill of UX, UI, QA and PWA (skill S12).
@@ -49,6 +49,7 @@ Roles considered and **not** added, because existing roles cover them:
 | 10 | `qa-engineer` (**Quartz**) | sonnet | Meticulous tester who reproduces before reporting. | Proves it works: test plans, unit/integration/end-to-end and accessibility tests, device checks, and a pass/fail report on every proposed change. |
 | 11 | `netlify-engineer` (**Flint**) | sonnet | Steady operator who reads the logs first. | Runs the platform: site setup, `netlify.toml`, env vars, scheduled/background functions, Blobs, deploy previews, rollbacks and usage monitoring. |
 | 12 | `media-relations-strategist` (**Charlene**) *(added)* | sonnet | Seasoned PR pro with sharp news judgment and zero tolerance for tone-deaf pitches. | Owns the newsroom logic: beats and search terms, scoring rubric, angles, push-ahead playbook, pitch and digest writing, sensitivity rules and outlet tiers. |
+| 13 | `supabase-auth-engineer` (**Garnet**) *(added 2026-12-13)* | opus | Careful gatekeeper who checks the token and the role on every request. | Owns Supabase Auth: email/password and Google sign-in, the `profiles` table and RLS SQL, the token and role helper for Functions, sessions, step-up and redirect config. |
 
 **Substitution: GDELT replaces Open-Meteo.** The assignment template names Open-Meteo (a weather API) for the API integration role. News Pitch Desk uses no weather data, so the owner swapped in **GDELT**, with the instructor's approval, the API that plays the same part in this app: a free, keyless, public data API that the whole product depends on. It is also the hardest integration here, with an unpublished rate limit, error pages returned as HTTP 200, no bylines, and required attribution (doc 02).
 
@@ -62,7 +63,7 @@ Each skill can become a reusable skill file (`.claude/skills/<name>/SKILL.md`) t
 
 | ID | Skill | What it covers | Agents who share it |
 |---|---|---|---|
-| S1 | **project-context** | The `docs/` folder, the owner's decisions, evidence tags, and the rule that nothing goes live without approval | **All 12** |
+| S1 | **project-context** | The `docs/` folder, the owner's decisions, evidence tags, and the rule that nothing goes live without approval | **All 13** |
 | S2 | **netlify-functions** | Sync / streaming / scheduled / background functions, their time and size limits, `config.rateLimit`, `context` | Architect, Netlify Engineer, Agent-Console Engineer, API Integration, Security |
 | S3 | **netlify-blobs-data** | Stores, keys, metadata, `onlyIfNew` / `onlyIfMatch` conditional writes, eventual vs strong consistency | Architect, Netlify Engineer, API Integration, Agent-Console Engineer, QA |
 | S4 | **netlify-deploy-config** | `netlify.toml`, env vars and scopes, deploy contexts, Deploy Previews, branch deploys, rollbacks | Netlify Engineer, Security, QA, Orchestrator |
@@ -82,23 +83,26 @@ Each skill can become a reusable skill file (`.claude/skills/<name>/SKILL.md`) t
 | S18 | **email-digests** | Resend, digest layout and copy, schedule across time zones, one-send-per-slot, deliverability to a university inbox | API Integration, Media Strategist, UI (Saphire), QA |
 | S19 | **cost-control** | Model choice per task, token caps, Anthropic spend cap, Netlify and vendor free-tier limits | Orchestrator, Architect, Agent-Console Engineer, Meta Agent, Netlify Engineer |
 | S20 | **privacy-and-records** | Faculty and reporter data kept minimal and behind the login, no contact harvesting, public-records awareness | Security, Media Strategist, Architect |
+| S21 | **supabase-auth** | Publishable key only, PKCE, redirect allow-list, token-check order in Functions, step-up, session limits | Security, Architect, Agent-Console Engineer, Mobile/PWA, QA, Supabase Auth Engineer |
+| S22 | **supabase-rls** | `profiles` trigger with fixed search_path, select-own policy, no role update, explicit GRANTs, PGlite tests | Security, Architect, QA, Supabase Auth Engineer |
 
 ### Skill matrix (agent × skill)
 
-| Agent | S1 | S2 | S3 | S4 | S5 | S6 | S7 | S8 | S9 | S10 | S11 | S12 | S13 | S14 | S15 | S16 | S17 | S18 | S19 | S20 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| orchestrator | ● | | | ● | | | | | | | | | | | ● | ● | | | ● | |
-| meta-agent | ● | | | | ● | ● | | | | | | | | | ● | ● | ● | | ● | |
-| software-architect | ● | ● | ● | | ● | | ● | | ● | | | | | | | ● | | | ● | ● |
-| api-integration-expert | ● | ● | ● | | ● | | ● | | | | | | | ● | | | ● | ● | | |
-| mobile-pwa-expert | ● | | | | | | | ● | | ● | ● | ● | ● | ● | | | | | | |
-| security-expert | ● | ● | | ● | | ● | | ● | ● | | | | | | ● | | | | | ● |
-| agent-console-engineer | ● | ● | ● | | ● | ● | | | ● | | | | ● | ● | ● | | | | ● | |
-| ui-designer-apple-liquid-glass (Saphire) | ● | | | | | | | | | ● | ● | ● | ● | | | | | ● | | |
-| ux-designer-apple-hig (Diamond) | ● | | | | | | | ● | | ● | ● | ● | | | | | ● | | | |
-| qa-engineer | ● | | ● | ● | | | ● | ● | ● | | | ● | ● | ● | | | | ● | | |
-| netlify-engineer | ● | ● | ● | ● | | ● | ● | | ● | | | | | ● | | | | | ● | |
-| media-relations-strategist | ● | | | | ● | | | | | | | ● | | | | | ● | ● | | ● |
+| Agent | S1 | S2 | S3 | S4 | S5 | S6 | S7 | S8 | S9 | S10 | S11 | S12 | S13 | S14 | S15 | S16 | S17 | S18 | S19 | S20 | S21 | S22 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| orchestrator | ● | | | ● | | | | | | | | | | | ● | ● | | | ● | |  |  |
+| meta-agent | ● | | | | ● | ● | | | | | | | | | ● | ● | ● | | ● | |  |  |
+| software-architect | ● | ● | ● | | ● | | ● | | ● | | | | | | | ● | | | ● | ● | ● | ● |
+| api-integration-expert | ● | ● | ● | | ● | | ● | | | | | | | ● | | | ● | ● | | |  |  |
+| mobile-pwa-expert | ● | | | | | | | ● | | ● | ● | ● | ● | ● | | | | | | | ● |  |
+| security-expert | ● | ● | | ● | | ● | | ● | ● | | | | | | ● | | | | | ● | ● | ● |
+| agent-console-engineer | ● | ● | ● | | ● | ● | | | ● | | | | ● | ● | ● | | | | ● | | ● |  |
+| ui-designer-apple-liquid-glass (Saphire) | ● | | | | | | | | | ● | ● | ● | ● | | | | | ● | | |  |  |
+| ux-designer-apple-hig (Diamond) | ● | | | | | | | ● | | ● | ● | ● | | | | | ● | | | |  |  |
+| qa-engineer | ● | | ● | ● | | | ● | ● | ● | | | ● | ● | ● | | | | ● | | | ● | ● |
+| netlify-engineer | ● | ● | ● | ● | | ● | ● | | ● | | | | | ● | | | | | ● | |  |  |
+| media-relations-strategist | ● | | | | ● | | | | | | | ● | | | | | ● | ● | | ● |  |  |
+| supabase-auth-engineer | ● | ● |   |   |   |   |   |   | ● |   |   |   |   | ● |   |   |   |   | ● | ● | ● | ● |
 
 ## 4. How the team works together **[R]**
 
@@ -113,7 +117,7 @@ Each skill can become a reusable skill file (`.claude/skills/<name>/SKILL.md`) t
    - The Meta Agent writes and refines every `.claude/agents` file.
 3. **Test.** QA runs the tests with vendor APIs mocked, the accessibility scans and the iPhone/Android checks. Security reviews every change that touches auth, keys, the allow-list or GitHub commits.
 4. **Deploy.** Team changes reach `main` only with the owner's review. Agent Console proposals are committed **straight to `main`** when the owner clicks **Approve** after reading the diff; Netlify deploys production, and rollback is one click.
-5. **Run the Agent Console.** All 12 agents appear in the console with name, model and personality.
+5. **Run the Agent Console.** All 13 agents appear in the console with name, model and personality.
    - The Orchestrator is the default first chat and hands off to specialists.
    - Agents may only *propose* changes to allow-listed files.
    - The Agent-Console Engineer and Security keep the approve-and-commit path safe.
@@ -121,7 +125,7 @@ Each skill can become a reusable skill file (`.claude/skills/<name>/SKILL.md`) t
 
 ## 5. Where the team lives
 
-All 12 agents are built as project subagents in `.claude/agents/` and all 20 skills as project skills in `.claude/skills/<skill-name>/SKILL.md`; each agent preloads its skills with the `skills:` field, matching the matrix above. S5 is named `claude-api-usage` so it doesn't replace Claude Code's bundled `/claude-api` skill. Only the `orchestrator` has the `Agent` tool, so every handoff goes through it. See the root `CLAUDE.md`.
+All 13 agents are built as project subagents in `.claude/agents/` and all 22 skills as project skills in `.claude/skills/<skill-name>/SKILL.md`; each agent preloads its skills with the `skills:` field, matching the matrix above. S5 is named `claude-api-usage` so it doesn't replace Claude Code's bundled `/claude-api` skill. Only the `orchestrator` has the `Agent` tool, so every handoff goes through it. See the root `CLAUDE.md`.
 
 **Knowledge folders (2026-12-10).** Each agent also has [`knowledge/<agent-name>/`](../knowledge/README.md):
 - `docs/` holds reference notes from the official documentation, each with its source link.

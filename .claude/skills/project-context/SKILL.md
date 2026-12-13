@@ -8,7 +8,7 @@ user-invocable: false
 
 **What it is:** a single-user PWA on Netlify for the Director of Media Relations at FAU's college of business. It watches business news on 12 beats, scores newsjacking opportunities, matches uploaded faculty experts, suggests reporters (including new ones), drafts pitches on demand, and emails digests.
 
-**Architecture (fixed):** static front end + Netlify Functions (on-request, scheduled, background) for every outside call (Claude, GitHub, GDELT, FRED, Resend, optional OpenAlex) + Netlify Blobs. No other servers.
+**Architecture (fixed):** static front end + Netlify Functions (on-request, scheduled, background) for every outside call (Claude, GitHub, GDELT, FRED, Resend, optional OpenAlex) + Netlify Blobs + Supabase Auth (accounts and roles only; no app data). No other servers.
 
 ## Non-negotiable rules
 1. **The app never sends a pitch.** It drafts; the owner sends every pitch from their own email. Emails go only to the owner (digests).
@@ -23,6 +23,9 @@ user-invocable: false
 - Experts: owner uploads the FAU faculty directory (CSV/Excel); OpenAlex enrichment optional.
 - Digests to the owner's university email at ~7:30 am and ~2:30 pm ET every day; Sunday 5 pm ET Wrap-up with push-aheads for missed weekend angles. Seasonal calendar: holiday shopping only.
 - GDELT replaces Open-Meteo in the API role. **No rip-current proxy**: this app has no weather/safety data; if a weather or beach-safety question ever comes up, link out to the National Weather Service (weather.gov) rather than proxying data.
+
+## Owner decision (2026-12-13)
+- **Supabase Auth** replaces the single password: email/password + Google; `profiles.role` is `user` or `super_admin`; only `super_admin` reaches data, the Agents page, chat and Approve; Functions verify token and role on every request; publishable key only, never the secret key. Design: `docs/11-supabase-auth.md`.
 
 ## Where to look
 `docs/README.md` (index) · `docs/01`-`10` · `docs/expert-roster.md` (team and skills). Evidence tags: **[V]** verified, **[V2]** secondary, **[R]** recommendation, **[U]** unverified; verify [U] items before relying on them and update the doc when you do.

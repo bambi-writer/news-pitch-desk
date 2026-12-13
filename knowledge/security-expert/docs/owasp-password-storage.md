@@ -1,5 +1,7 @@
 # OWASP password storage (for Ruby)
 
+> **Update 2026-12-13:** login and sessions now use Supabase Auth (accounts and roles), not a self-made password and cookie: see `docs/11-supabase-auth.md`. The advice below still applies to anything we store ourselves.
+
 Source (retrieved 2026-12-12): https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 
 - Never store passwords in plain text or with fast hashes (SHA-256, MD5). Use a slow, salted password hash:

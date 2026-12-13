@@ -6,11 +6,11 @@ News Pitch Desk is a single-user, installable web app (PWA) on Netlify for the D
 - It drafts pitches on demand and emails the owner a digest twice a day.
 - A password-protected **Agent Console** lets the owner chat with this team and approve agent-proposed changes.
 
-**Architecture:** static front end, Netlify Functions (on-request, scheduled, background) for every outside call (Claude, GitHub, GDELT, FRED, Resend, optional OpenAlex), Netlify Blobs for storage, and no other servers. Research and decisions live in [`docs/`](docs/README.md). Start there.
+**Architecture:** static front end, Netlify Functions (on-request, scheduled, background) for every outside call (Claude, GitHub, GDELT, FRED, Resend, optional OpenAlex), Netlify Blobs for storage, Supabase Auth (accounts and roles only), and no other servers. Research and decisions live in [`docs/`](docs/README.md). Start there.
 
 ## The team
 
-Twelve project subagents live in `.claude/agents/`. Twenty shared skills live in `.claude/skills/<skill-name>/SKILL.md`, and each agent preloads its skills through the `skills:` field. Each agent also has its own **knowledge folder**, [`knowledge/<agent-name>/`](knowledge/README.md), holding `docs/` (notes from official documentation, with source links) and `examples/` (small worked examples, tested). Every agent's **Before you answer** section tells it to read that folder first and prefer it over memory. Roles and the full skill matrix are in [`docs/expert-roster.md`](docs/expert-roster.md); names, models and personalities are in [`docs/agent-brains.md`](docs/agent-brains.md).
+Thirteen project subagents live in `.claude/agents/`. Twenty-two shared skills live in `.claude/skills/<skill-name>/SKILL.md`, and each agent preloads its skills through the `skills:` field. Each agent also has its own **knowledge folder**, [`knowledge/<agent-name>/`](knowledge/README.md), holding `docs/` (notes from official documentation, with source links) and `examples/` (small worked examples, tested). Every agent's **Before you answer** section tells it to read that folder first and prefer it over memory. Roles and the full skill matrix are in [`docs/expert-roster.md`](docs/expert-roster.md); names, models and personalities are in [`docs/agent-brains.md`](docs/agent-brains.md).
 
 | Agent | Name | Model | Role |
 |---|---|---|---|
@@ -26,6 +26,7 @@ Twelve project subagents live in `.claude/agents/`. Twenty shared skills live in
 | `qa-engineer` | Quartz | sonnet | Tests, accessibility, device checks, pass/fail reports |
 | `netlify-engineer` | Flint | sonnet | Site config, schedules, deploys, Free-plan limits |
 | `media-relations-strategist` | Charlene | sonnet | Beats, scoring, angles, push-aheads, pitch and digest content |
+| `supabase-auth-engineer` | Garnet | opus | Supabase Auth, Google sign-in, profiles and RLS, token and role checks in Functions |
 
 ## How the team works
 
@@ -52,3 +53,4 @@ Twelve project subagents live in `.claude/agents/`. Twenty shared skills live in
 - **No rip-current proxy.** The app uses no weather or beach-safety data; if that topic ever comes up, link out to the National Weather Service (weather.gov).
 - **GDELT replaces Open-Meteo** in the API integration role (instructor approved).
 - The owner's other decisions are listed in `docs/10-sources-and-open-questions.md` §4.
+- **Supabase Auth (2026-12-13, owner request).** Email/password and Google sign-in; `profiles.role` is `user` or `super_admin`; only `super_admin` reaches data, the Agents page, chat and Approve; Functions verify the token and role on every request; publishable key only, never the secret key. See `docs/11-supabase-auth.md`.

@@ -10,6 +10,8 @@ skills:
   - external-api-integration
   - pwa-install-and-push
   - web-app-security
+  - supabase-auth
+  - supabase-rls
   - accessibility-wcag
   - frontend-build
   - testing-automation
