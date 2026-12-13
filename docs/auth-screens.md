@@ -4,6 +4,8 @@ Author: Diamond (ux-designer-apple-hig) · 2026-12-13 · Status: draft for Saphi
 Backs the Supabase Auth plan (owner request 2026-12-13). Technical design lives in `docs/11-supabase-auth.md`; this file is screens only.
 Wave 3 (2026-12-13, Ruby's rulings R1, R6): Approve needs the 6-digit authenticator code, with no "sign in again" fallback and no `prompt=login`; two-step login enrolment screens added (10b to 10d); the app is owner-only, so sign-ups close after the owner is promoted; account emails never reveal who has an account; accessibility fixes from Quartz.
 
+Wave 4 (2026-12-13): email-confirmation links end on Log in with "Email confirmed. Log in to continue." (sections 5 and 8). Wave 3 review fixes (Resend offline text, visible "Still no access" line, no `aria-label` on the setup key) are tracked in the Wave 3 findings, not restated here.
+
 Evidence tags: **[V]** verified in our knowledge folder, **[R]** recommendation, **[U]** unverified. The Google docs host (developers.google.com) did not resolve from this session, so every Google rule below is **[U]**. To verify, open Google's Sign in with Google branding guidelines and OAuth 2.0 policies pages, and update this file.
 
 ## 1. Principles
@@ -196,7 +198,7 @@ Footnote: New accounts need approval before they can see anything.
 | Too many tries / email limit | Inline error (single alert region) | "Too many tries. Wait a minute, then try again." | Shown only for a real rate-limit response (HTTP 429 / over email rate limit **[U]**). Built-in Supabase email is about 2 an hour **[U]**; no custom email service (R6). The limit is project-wide, not per address, so this reveals nothing about any account |
 | Email couldn't be sent (any other send failure) | **Same "Check your email" screen as success** | Identical title, body, buttons and timing as the Success row | Built-in email reaches only Supabase team members, so a send to anyone else fails. Showing "We couldn't send the email" would reveal who is on the team, so **that message is never used for account emails**. Only a network failure ("You're offline") or an unreachable service ("Can't reach sign-in right now") may show an error, and those are the same for every address |
 | Offline | Offline banner | "You're offline. Connect to create an account." | |
-| Link opened (confirm) | Callback screen | Section 8 | After confirmation the person is signed in and lands on **No access yet** (role `user`) |
+| Link opened (confirm) | Callback screen, then Log in | Section 8 | Wave 4 (owner default 2026-12-13): email-link sessions are not app sessions. The callback signs out locally and shows Log in with the info banner **"Email confirmed. Log in to continue."** (confirmed by Diamond, Wave 3). The banner appears only after a valid link, so it reveals nothing about who has an account. Log in then lands on **No access yet** for role `user`, or on the code step for `super_admin` |
 | Link expired or used | Full screen | Title "Link expired". Body "Links work once and expire. Log in, or ask for a new one." Buttons **Log in**, **Resend email** | Generic, no account info |
 
 ### Email copy (Supabase templates, Flint sets them) **[R]**
@@ -309,6 +311,7 @@ This page also handles the email confirmation link. It never shows tokens, codes
 | Slow (over 8 seconds) | Same screen plus text under the spinner | "Still working. This is taking longer than usual." and button **Cancel** | Cancel returns to Log in. Don't alert |
 | Success, `super_admin` | "Enter your code" (10c), or "Set up two-step login" (10b) if none; then saved page or Today | none | Replace history entry so Back doesn't return to the callback. No data loads until the code is accepted |
 | Success, `user` | No access yet | | |
+| Success, email-confirmation link (session has no password or Google sign-in) | Log in with info banner | **"Email confirmed. Log in to continue."** | Wave 4. Sign out locally first, so a link alone never opens the app. `role=status`, plain sentence, no exclamation mark. Same screen as a normal Log in, so nothing new to learn |
 | Cancelled at Google (user taps Cancel or closes) | Log in screen with inline info banner | **"Sign-in was cancelled. You can try again."** | Provider returns `error=access_denied` **[U]**. Not an error tone |
 | Google or provider error | Full screen | Title **"Couldn't sign in with Google"**. Body "Something went wrong. Try again, or log in with your email." Buttons **Try Again**, **Log in** | No technical text. Log details to the console only, never to screen |
 | Blocked in an in-app browser (Google `disallowed_useragent`) | Full screen | Title **"Open in Safari to sign in"**. Body "Google doesn't allow sign-in inside some apps. Open this page in your browser." Buttons **Copy link**, **Open Browser** | See section 11 **[U]** |

@@ -11,12 +11,13 @@ const DENY = [
   /^package\.json$/, /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/,
   /^public\/sw\.js$/, /manifest(\.webmanifest|\.json)$/, /(^|\/)\.env/, /\.(pem|key)$/i,
   // Decision docs the agents may not edit (owner decision 2026-12-13).
-  /^docs\/readme\.md$/i, /^docs\/(05|06|07|10)-[^/]*$/, /^docs\/expert-roster\.md$/i,
+  /^docs\/readme\.md$/i, /^docs\/(05|06|07|10)-/i, /^docs\/expert-roster\.md$/i,
   // QA test plans are owned by the qa-engineer and the owner (owner decision 2026-12-13).
   /^docs\/test-plans\//i,
   // Supabase Auth round (security review R7, 2026-12-13): migrations, the auth design doc, setup how-tos,
   // the security rules page and the auth screens are never agent-editable. Matched case-insensitively.
-  /^supabase\//i, /^docs\/11-[^/]*$/i, /^docs\/how-to-[^/]*$/i,
+  // Prefix forms (main-session ruling 2026-12-13, Topaz finding C9-16): also deny FOLDERS named docs/11-* and docs/how-to-*.
+  /^supabase\//i, /^docs\/11-/i, /^docs\/how-to-/i,
   /^docs\/security-rules-and-env-vars\.md$/i, /^docs\/auth-screens\.md$/i,
 ];
 

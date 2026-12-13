@@ -1,0 +1,127 @@
+/* News Pitch Desk design tokens (Saphire). Semantic names; values adapt to light, dark and increased contrast.
+   Every text/background pair is checked by tests/unit/design/contrast.test.mjs (text >= 4.5:1, UI >= 3:1).
+   No external fonts, no CSS imports. Colour values that carry meaning are 6-digit hex so the test can read them. */
+:root {
+  color-scheme: light dark;
+
+  /* type: rem so browser zoom and iOS text size scale it. Floor is 0.75rem (12px). */
+  --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-large-title: 2.125rem;
+  --text-title: 1.75rem;
+  --text-title-2: 1.375rem;
+  --text-headline: 1.0625rem;
+  --text-body: 1.0625rem;
+  --text-callout: 1rem;
+  --text-footnote: 0.8125rem;
+  --text-caption: 0.75rem;
+  --leading-body: 1.4;
+  --leading-tight: 1.2;
+
+  /* size, shape, 4-pt grid */
+  --tap-min: 44px;
+  --radius-sm: 8px;
+  --radius-card: 16px;
+  --radius-glass: 24px;
+  --radius-pill: 999px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --content-max: 44rem;
+  --bar-height: 56px;
+  --tab-height: 64px;
+
+  /* elevation */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.05);
+  --shadow-glass: 0 8px 24px rgb(0 0 0 / 0.12);
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.18);
+
+  /* motion */
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+  --ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* glass recipe (functional layer only) */
+  --glass-blur: 20px;
+  --glass-saturate: 180%;
+
+  /* light colour */
+  --bg-base: #f2f2f7;
+  --bg-elevated: #ffffff;
+  --label: #111114;
+  --label-secondary: #4a4a52;
+  --accent: #0a5bd3;
+  --on-accent: #ffffff;
+  --accent-pressed: #084aae;
+  --status-sensitive: #a1161b;
+  --status-hot: #8a4b00;
+  --status-ok: #0b5a26;
+  --separator: #c6c6cc;
+  --focus: #0a5bd3;
+  --glass-fill: rgb(255 255 255 / 0.9);
+  --glass-stroke: rgb(255 255 255 / 0.7);
+  --glass-solid: #ffffff;
+  --scrim: rgb(0 0 0 / 0.4);
+
+  /* badges: text label always present, colour only reinforces */
+  --badge-sensitive-bg: #fde8e8; --badge-sensitive-fg: #8f1217;
+  --badge-wsj-bg: #fff1d6;       --badge-wsj-fg: #6b3a00;
+  --badge-new-bg: #dff3e4;       --badge-new-fg: #0b5a26;
+  --badge-info-bg: #e6efff;      --badge-info-fg: #0a4aa8;
+
+  /* diff: +/- markers carry meaning, tint is secondary */
+  --diff-add-bg: #e3f5e8;
+  --diff-remove-bg: #fde8e8;
+  --diff-hunk-bg: #e9e9ef;
+
+  /* skeleton */
+  --skeleton-base: #e5e5ea;
+  --skeleton-shine: #f2f2f7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-base: #000000;
+    --bg-elevated: #1c1c1e;
+    --label: #f5f5f7;
+    --label-secondary: #b4b4bc;
+    --accent: #5aa2ff;
+    --on-accent: #001a3d;
+    --accent-pressed: #82b8ff;
+    --status-sensitive: #ff8a8a;
+    --status-hot: #ffb35c;
+    --status-ok: #7fdc9a;
+    --separator: #3a3a3e;
+    --focus: #82b8ff;
+    --glass-fill: rgb(28 28 30 / 0.88);
+    --glass-stroke: rgb(255 255 255 / 0.14);
+    --glass-solid: #1c1c1e;
+    --scrim: rgb(0 0 0 / 0.6);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-glass: 0 8px 24px rgb(0 0 0 / 0.5);
+    --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.6);
+
+    --badge-sensitive-bg: #4a1517; --badge-sensitive-fg: #ffb3b3;
+    --badge-wsj-bg: #4a3000;       --badge-wsj-fg: #ffd08a;
+    --badge-new-bg: #0f3a1f;       --badge-new-fg: #9be3b0;
+    --badge-info-bg: #10294d;      --badge-info-fg: #a9ceff;
+
+    --diff-add-bg: #12301c;
+    --diff-remove-bg: #3d1618;
+    --diff-hunk-bg: #2a2a2e;
+
+    --skeleton-base: #2c2c2e;
+    --skeleton-shine: #3a3a3c;
+  }
+}
+
+/* Increase Contrast: stronger secondary text, solid surfaces, visible borders. */
+@media (prefers-contrast: more) {
+  :root {
+    --label-secondary: var(--label);
+    --glass-fill: var(--glass-solid);
+    --separator: var(--label);
+    --glass-stroke: var(--label);
+  }
+}

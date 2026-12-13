@@ -141,7 +141,7 @@ Approve sheet (diff already shown)
      Browser ──mfa.challengeAndVerify(factorId, code)──▶ Supabase ──▶ refreshed token: aal2, newest amr = {totp, now}
 Browser ──POST /api/auth/step-up {proposalId}  (Bearer)──▶ auth-stepup.mts  [Netlify rule 1, ~10/min/IP]
   3e steps 1-7 (incl. aal2 and getUser), kill switch;
-  fresh-auth check: aal == "aal2" AND an amr entry method "totp" with timestamp ≥ now − 5 min   else 401 (counts as a failed step-up)
+  fresh-auth check: aal == "aal2" AND an amr entry method "totp" with timestamp ≥ now − 5 min   else 403 "stale_totp" (counts as a failed step-up; Ruby L2 build item, 2026-12-13: the token is valid, the proof is old, so 403 not 401)
   strong-load proposals/<proposalId>: status pending
   mint token: 256-bit random, stored sessions/stepup/<sha256(token)> {session_id, sub, proposalId,
               contentHash (from the stored proposal, never the client), exp: now + 5 min}   (onlyIfNew)

@@ -1,0 +1,21 @@
+{
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "label", "group", "terms", "exclude", "tradeOutlets", "floridaHooks", "facultyAreas"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "enum": ["supply_chain", "ports", "economy", "inflation", "dynamic_pricing", "marketing", "tourism", "hospitality", "real_estate", "housing", "commercial_real_estate", "banking"]
+      },
+      "label": { "type": "string", "pattern": "^[^<>]*$", "maxLength": 40 },
+      "group": { "type": "string", "enum": ["A", "B", "C", "D", "E"] },
+      "terms": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9 \"'&.-]+$", "maxLength": 60 } },
+      "exclude": { "type": "array", "items": { "type": "string", "pattern": "^-[A-Za-z0-9 \"'&.-]+$", "maxLength": 40 } },
+      "tradeOutlets": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z][a-z0-9-]*$", "maxLength": 100 } },
+      "floridaHooks": { "type": "array", "items": { "type": "string", "pattern": "^[^<>]*$", "maxLength": 80 } },
+      "facultyAreas": { "type": "array", "items": { "type": "string", "pattern": "^[^<>]*$", "maxLength": 80 } }
+    }
+  }
+}

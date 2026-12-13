@@ -1,0 +1,31 @@
+{
+  "priority": ["wsj.com"],
+  "national": ["wsj.com", "cnn.com", "nytimes.com", "washingtonpost.com", "cbsnews.com", "abcnews.go.com", "nbcnews.com", "npr.org", "apnews.com", "reuters.com", "bloomberg.com", "cnbc.com"],
+  "trade": ["freightwaves.com", "skift.com", "adage.com", "bisnow.com", "americanbanker.com", "housingwire.com", "costar.com", "realtor.com", "homes.com"],
+  "florida": ["sun-sentinel.com", "miamiherald.com"],
+  "outlets": [
+    { "domain": "wsj.com", "name": "The Wall Street Journal", "tier": "national", "tierRank": 0, "priority": true, "beats": [] },
+    { "domain": "cnn.com", "name": "CNN", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "nytimes.com", "name": "The New York Times", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "washingtonpost.com", "name": "The Washington Post", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "cbsnews.com", "name": "CBS News", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "abcnews.go.com", "name": "ABC News", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "nbcnews.com", "name": "NBC News", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "npr.org", "name": "NPR", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "apnews.com", "name": "The Associated Press", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "reuters.com", "name": "Reuters", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "bloomberg.com", "name": "Bloomberg", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "cnbc.com", "name": "CNBC", "tier": "national", "tierRank": 1, "priority": false, "beats": [] },
+    { "domain": "freightwaves.com", "name": "FreightWaves", "tier": "trade", "tierRank": 2, "priority": false, "beats": ["supply_chain", "ports"] },
+    { "domain": "skift.com", "name": "Skift", "tier": "trade", "tierRank": 2, "priority": false, "beats": ["tourism", "hospitality"] },
+    { "domain": "adage.com", "name": "Ad Age", "tier": "trade", "tierRank": 2, "priority": false, "beats": ["marketing"] },
+    { "domain": "bisnow.com", "name": "Bisnow", "tier": "trade", "tierRank": 2, "priority": false, "beats": ["commercial_real_estate"] },
+    { "domain": "americanbanker.com", "name": "American Banker", "tier": "trade", "tierRank": 2, "priority": false, "beats": ["banking"] },
+    { "domain": "housingwire.com", "name": "HousingWire", "tier": "trade", "tierRank": 2, "priority": false, "beats": ["housing", "real_estate"] },
+    { "domain": "costar.com", "name": "CoStar", "tier": "trade", "tierRank": 2, "priority": false, "beats": ["commercial_real_estate"] },
+    { "domain": "realtor.com", "name": "Realtor.com", "tier": "trade", "tierRank": 2, "priority": false, "beats": ["housing", "real_estate"] },
+    { "domain": "homes.com", "name": "Homes.com", "tier": "trade", "tierRank": 2, "priority": false, "beats": ["housing", "real_estate"] },
+    { "domain": "sun-sentinel.com", "name": "Sun Sentinel", "tier": "florida", "tierRank": 3, "priority": false, "beats": [] },
+    { "domain": "miamiherald.com", "name": "Miami Herald", "tier": "florida", "tierRank": 3, "priority": false, "beats": [] }
+  ]
+}
