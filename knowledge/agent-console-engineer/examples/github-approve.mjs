@@ -8,6 +8,8 @@
 // and later reconcileProposal's result, to slotAction() in ./approve-cap.mjs: "keep" (committed), "release" (refused or
 // stale: give the slot back with releaseSlot) or "hold" (5xx/timeout: reconcile decides).
 import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { isAllowedPath } from "./allowlist.mjs";
 
 const API = "https://api.github.com";
@@ -16,11 +18,31 @@ const ghHeaders = (token) => ({ Authorization: `Bearer ${token}`, Accept: "appli
 const encPath = (p) => p.split("/").map(encodeURIComponent).join("/");
 
 // Server-side roster: built from .claude/agents/*.md at build time (the public-safe agent index), never from model output.
+// 13 agents since supabase-auth-engineer (Garnet) joined on 2026-12-13. rosterFromAgentFiles() derives the same set from
+// the agent files; the test keeps this constant and the files in step, so a new agent cannot be forgotten here.
 export const ROSTER = new Set([
   "orchestrator", "meta-agent", "software-architect", "api-integration-expert", "mobile-pwa-expert", "security-expert",
   "agent-console-engineer", "ui-designer-apple-liquid-glass", "ux-designer-apple-hig", "qa-engineer", "netlify-engineer",
-  "media-relations-strategist",
+  "media-relations-strategist", "supabase-auth-engineer",
 ]);
+
+// Build-time helper: read `name:` from each agent file's YAML frontmatter. Fails closed (throws) on a file without
+// frontmatter, a missing or malformed name, a name that differs from the file name, or a duplicate.
+export function rosterFromAgentFiles(dir) {
+  const names = new Set();
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".md")).sort()) {
+    const text = readFileSync(join(dir, file), "utf8").replace(/\r\n/g, "\n");
+    const fm = /^---\n([\s\S]*?)\n---(\n|$)/.exec(text);
+    if (!fm) throw new Error(`no-frontmatter:${file}`);
+    const m = /^name:[ \t]*["']?([^"'\n]*?)["']?[ \t]*$/m.exec(fm[1]);
+    const name = m?.[1];
+    if (!name || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) throw new Error(`bad-name:${file}`);
+    if (`${name}.md` !== file) throw new Error(`name-mismatch:${file}`);
+    if (names.has(name)) throw new Error(`duplicate:${name}`);
+    names.add(name);
+  }
+  return names;
+}
 
 export const SUMMARY_MAX = 72;
 // One line, no control characters (C0, DEL, C1, Unicode line/paragraph separators), collapsed spaces, ≤ 72 chars.

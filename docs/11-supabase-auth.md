@@ -4,7 +4,7 @@ Evidence legend: **[V]** verified in Supabase docs (retrieved 2026-12-13, source
 
 > **Owner decision (2026-12-13):** add Supabase Auth with email + password (sign up, log in, log out, forgot password) and **Continue with Google**. A `profiles` table holds each account's `role`. Only `super_admin` may use the app's data, the Agents page, console chat and Approve. Every Netlify Function checks the Supabase access token and the role on every request. Only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are used; the Supabase secret / service-role key is never set. **This replaces** the single-password login (`auth-login.mts`, `APP_PASSWORD_HASH`, the session cookie and the CSRF HMAC), which is recorded as *replaced 2026-12-13*.
 >
-> Design note by Onyx (software-architect). Ruby (security-expert) reviews it before anything is built.
+> Design note by Onyx (software-architect). Updated 2026-12-13 (wave 3) for Ruby's rulings R1-R7: TOTP-only step-up, ES256 `node:crypto` verifier, fixed check order, not-before, owner-only email, strict CSP. Ruby (security-expert) reviews it before anything is built.
 
 ## 1. Limits we design to
 
@@ -74,7 +74,7 @@ If the trigger fails, sign-up fails with "Database error saving new user" **[V]*
 
 ### 3b. Password log in
 ```
-Browser ──signInWithPassword(email, password)──▶ Supabase Auth (its own rate limits; optional CAPTCHA [U])
+Browser ──signInWithPassword(email, password)──▶ Supabase Auth (its own rate limits: /token 150 per 5 min per IP; no CAPTCHA in v1)
   ◀── access token (amr=[{method:"password", timestamp}], aal1, session_id) + refresh token
 Browser ──GET /api/me (Bearer)──▶ Function: verify → create sessions/<session_id> {sub, firstSeen} (onlyIfNew) → role
   super_admin at aal1 ──▶ 200 {role:"super_admin", needsTotp:true}, no data ──▶ app asks for the 6-digit code
@@ -100,58 +100,74 @@ Link ──▶ /reset?code=… ──exchangeCodeForSession──▶ updateUser(
 Same generic message whether or not the email exists **[R]**. Built-in email allows only 2 per hour and reaches only project team members (the owner) **[V]**. A password reset does not bypass TOTP: the new session is `aal1` until the code is entered.
 
 ### 3e. Every request to a Function (`_lib/supabase-auth.mts`)
+
+Order fixed by Ruby (R3, 2026-12-13). Every step fails closed with a generic error. Before step 9 the only Blobs writes are creating the session record (step 4) and the `ended` tombstone; `lastSeen` is written only in step 9.
 ```
-1. State-changing method?  Sec-Fetch-Site must be same-origin (or Origin == production URL)        else 403
-2. Authorization: Bearer <jwt> present                                                               else 401
-3. Verify JWT locally against JWKS: alg ∈ {ES256, RS256}; iss == SUPABASE_URL + "/auth/v1";
-   aud == "authenticated"; exp in future; role == "authenticated"; sub, session_id, amr present;
-   is_anonymous != true. Any error, missing claim or JWKS fetch failure → fail closed            else 401
-4. Blobs sessions/<session_id> (strong read): create {userId, createdAt, lastSeen} with onlyIfNew if absent;
-   ended (logout tombstone)? idle > 30 min? now − signInTime > 12 h?                                else 401 "session expired"
+1. State-changing method?  Sec-Fetch-Site must be same-origin (or, if absent, Origin == production URL)  else 403
+2. Authorization: Bearer <jwt> present                                                                   else 401
+3. Verify the JWT locally with node:crypto against the JWKS (<SUPABASE_URL>/auth/v1/.well-known/jwks.json):
+   header alg == "ES256" ONLY (no RS256, no HS256, no "none"); kid present and found in the JWKS
+   (unknown kid → refetch JWKS once, rate-limited, then refuse); key kty EC / crv P-256;
+   ES256 signature (ieee-p1363); iss == SUPABASE_URL + "/auth/v1"; aud == "authenticated";
+   exp > now with NO grace / clock skew; role == "authenticated"; sub and session_id are UUIDs;
+   is_anonymous != true; amr present. Any error, missing claim or JWKS fetch failure                  else 401
+4. Blobs (strong reads) sessions/<session_id> and auth/not-before:
+   absent → create {sub, firstSeen: now} with onlyIfNew (no lastSeen yet); record.sub != sub → refuse;
+   ended?  not-before > firstSeen OR not-before > amr sign-in time?
+   idle: now − (lastSeen ?? firstSeen) > 30 min?  absolute: now − min(amr sign-in, firstSeen) > 12 h?
+   any yes → write ended (never revived)                                                     else 401 "session_expired"
 5. role = GET <SUPABASE_URL>/rest/v1/profiles?select=role&id=eq.<sub>
-          headers: apikey: <publishable key>, Authorization: Bearer <jwt>   (RLS: own row only)
-   no row / error → treat as no access; endpoint needs super_admin and role != super_admin        else 403
-6. High-risk endpoints (console chat, step-up, approve, reject, logout): supabase.auth.getUser(jwt)
-   to catch a revoked session or deleted user [U: confirm getUser rejects a signed-out session_id]  else 401
-7. Update lastSeen at most once per 60 s (plain write; last-write-wins is fine for a timestamp)
+          headers: apikey: <publishable key>, Authorization: Bearer <jwt>   (RLS: own row only, no cache)
+   no row / error → no access; endpoint needs super_admin and role != super_admin               else 403
+6. role == super_admin → token aal must be "aal2" (only GET /api/me answers aal1, with needsTotp:true)  else 403
+7. High-risk endpoints (console chat, step-up, approve, reject, logout): supabase.auth.getUser(jwt)
+   to catch a signed-out session or deleted user (403 session_not_found / user_not_found)       else 401
+8. Endpoint-specific checks (kill switch, body checks, ...)
+9. Only now: write lastSeen = now (at most once per 60 s; plain write, last-write-wins is fine for a timestamp)
 ```
+- **Verifier [R]:** our own small ES256 verifier on `node:crypto` (`createPublicKey({key: jwk, format: "jwk"})`, `verify("sha256", …, {key, dsaEncoding: "ieee-p1363"}, sig)`), JWKS cached in memory per function instance (≤ 10 min). **No `getClaims()` in Functions** and no `jose` dependency: one less package to trust, and the algorithm, issuer and audience pins live in our code. Reference and tests: `knowledge/supabase-auth-engineer/examples/verify-supabase-jwt.mjs` (+ `.test.mjs`). (Earlier drafts allowed `getClaims` or `jose`; withdrawn 2026-12-13 per R3.)
+- **Signing key:** the project must use an **ES256 asymmetric signing key** (§1a). With only the legacy HS256 secret the JWKS is empty and step 3 refuses every token; HS256 is never accepted.
 - **No role cache [R]:** step 5 runs on every request so a demotion works on the next call. Cost: one PostgREST round trip (~tens of ms **[U: benchmark from `cmh`]**); acceptable for one active user.
-- Signature verification is local for asymmetric keys; with a legacy symmetric key `getClaims` calls the Auth server every time **[V]**, so the project must use an **asymmetric signing key (ES256 recommended) [V]**.
-- Implementation may use `supabase.auth.getClaims(jwt)` or `jose` `createRemoteJWKSet` + `jwtVerify`; either way the issuer, audience and algorithm list are pinned in our code **[R]**.
-- Data endpoints (`api.mts`, `jobs.mts`, `pitch-draft`, `experts-import`, `push-subscribe`) and all console endpoints require `super_admin`. Only `GET /api/me` answers a plain `user` (with `{role:"user"}`, nothing else).
+- **`lastSeen` only after every check passes (R3):** a refused request never extends the idle window.
+- Data endpoints (`api.mts`, `jobs.mts`, `pitch-draft`, `experts-import`, `push-subscribe`) and all console endpoints require `super_admin` at `aal2`. Only `GET /api/me` answers a plain `user` (`{role:"user"}`) or an `aal1` `super_admin` (`{role:"super_admin", needsTotp:true}`), nothing else.
+- `POST /api/auth/logout` runs steps 1-4 and 7 but **not** 5-6 (any signed-in person may end their own session); see §6.
 
 ### 3f. Step-up, then Approve
+
+**TOTP only (Ruby R1, 2026-12-13).** The fresh-sign-in fallback (old option B) is **withdrawn**: Google documents no `prompt=login` value, so a Google re-sign-in cannot be forced to be fresh, and a stolen password alone must never approve. **No TOTP factor → Approve stays off.**
 ```
 Approve sheet (diff already shown)
-  Option A (preferred, super_admin has TOTP): owner types the current 6-digit code
-     Browser ──mfa.challengeAndVerify(factorId, code)──▶ Supabase ──▶ refreshed token: aal2, amr[0] = {totp, now}
-  Option B (fallback, no TOTP enrolled): owner signs in again (password or Google)
-     ──▶ new token, amr[0].timestamp = now (this is a NEW session_id; the browser uses it from here on)
+  owner types the current 6-digit code
+     Browser ──mfa.challengeAndVerify(factorId, code)──▶ Supabase ──▶ refreshed token: aal2, newest amr = {totp, now}
 Browser ──POST /api/auth/step-up {proposalId}  (Bearer)──▶ auth-stepup.mts  [Netlify rule 1, ~10/min/IP]
-  checks 3e steps 1-6 (incl. getUser), kill switch, role super_admin;
-  fresh-auth check:  A: aal == "aal2" and an amr entry method "totp" with timestamp ≥ now − 5 min
-                     B: (no TOTP factor) an amr entry password/oauth with timestamp ≥ now − 5 min
-                     super_admin WITH a verified TOTP factor must pass A (B is not accepted)   [R]
+  3e steps 1-7 (incl. aal2 and getUser), kill switch;
+  fresh-auth check: aal == "aal2" AND an amr entry method "totp" with timestamp ≥ now − 5 min   else 401 (counts as a failed step-up)
   strong-load proposals/<proposalId>: status pending
-  mint token: 256-bit random, stored sessions/stepup/<hash(token)> {session_id, sub, proposalId,
+  mint token: 256-bit random, stored sessions/stepup/<sha256(token)> {session_id, sub, proposalId,
               contentHash (from the stored proposal, never the client), exp: now + 5 min}   (onlyIfNew)
   ◀── {stepUpToken}
 Browser ──POST /api/console/proposals/:id/approve {proposalId, contentHash, stepUpToken} (Bearer)──▶ console-proposals.mts
-  3e steps 1-6, kill switch, body.proposalId == :id, consume step-up token (onlyIfMatch; must match
+  3e steps 1-7, kill switch, body.proposalId == :id, consume step-up token (onlyIfMatch; must match
   session_id + sub + proposalId + contentHash, unexpired) ──▶ the rest of doc 06 §4 unchanged
 ```
+- **TOTP is required for `super_admin`.** The owner enrols TOTP **before** running the promotion SQL (§5); every `super_admin` request needs `aal2` (3e step 6). If the owner has no verified factor, the Approve button is off with "Set up two-step sign-in to approve" **[R]**.
+- **[U] TOTP re-verify and `amr`:** whether a second `challengeAndVerify` on a session that is already `aal2` writes a new `amr` totp timestamp is unverified. Test on the real project before building. If it does not, the Approve sheet tells the owner to sign out, sign in again and enter the code (a new session with a fresh totp entry); the server rule above does not change.
 - Not `supabase.auth.reauthenticate()`: its nonce is meant for `updateUser` (password change), not for our own endpoints **[U: check the JS reference for `reauthenticate`]**.
-- Whether a repeated TOTP verify on an already-aal2 session writes a fresh `amr` totp timestamp is **[U]**: test it on the real project before building Option A; if it does not, Option A becomes "sign in again + TOTP".
-- 5 failed step-ups in one session end that session (tombstone in Blobs) **[R]**, as before.
+- **5 failed step-ups in one session end that session** (`ended` tombstone in Blobs, never revived) **[R]**.
 
-## 4. `profiles` table and RLS (in words; SQL lives in `supabase/migrations/`)
+## 4. `profiles` table and RLS (in words; SQL in `supabase/migrations/20261213000000_profiles.sql`)
+
+The migration file is written by Garnet (supabase-auth-engineer) from `knowledge/supabase-auth-engineer/examples/profiles-rls.sql` and reviewed by Ruby and Quartz (R4). It has a header (purpose, run once in the SQL Editor, reviewers and date) and its body runs inside `begin; … commit;`. The **promotion SQL is not in the file** (§5).
+
 
 - **Table `public.profiles`:** `id uuid` primary key referencing `auth.users(id)` on delete cascade; `role text not null default 'user'` with `check (role in ('user','super_admin'))`; `created_at timestamptz default now()`. No email, name or other personal data **[R]** (the email already lives in `auth.users`).
 - **Grants (project has auto-grant OFF, so the migration must grant explicitly):** revoke all on `profiles` from `anon` and `authenticated`; grant **select only** to `authenticated`. No insert, update or delete grants to either role, so `role` cannot be changed through the Data API even if a policy were added later **[R]**.
 - **RLS:** enabled (auto-enable is ON; the migration also says `enable row level security` so it never depends on a setting) **[R]**. One policy: `SELECT` for `authenticated` using `(select auth.uid()) = id` (the `select` wrapper is Supabase's performance advice **[V]**). No INSERT, UPDATE or DELETE policies.
+- **At most one `super_admin` (R4):** `create unique index profiles_one_super_admin on public.profiles (role) where role = 'super_admin';` A second promotion fails instead of silently creating a second admin **[R]**.
 - **Trigger:** `after insert on auth.users` runs `private.handle_new_user()`, `security definer`, `set search_path = ''`, schema-qualified names, inserting `(new.id)` with the default role. Supabase advises an empty `search_path` and **not** placing `security definer` functions in an exposed schema **[V]**, so it lives in a non-exposed `private` schema **[R]** (Supabase's own example uses `public` **[V]**; we deviate on purpose). `execute` revoked from `public`, `anon`, `authenticated`.
 - **Never** read roles from `user_metadata` / `raw_user_meta_data`: users can change it with `updateUser()` **[V]**. The trigger ignores metadata entirely.
-- **Optional hardening [R]:** a restrictive policy requiring `aal2` once a user has a verified factor (Supabase pattern **[V]**). Not needed in v1 because the role check is in our Functions.
+- **Optional hardening [R]:** a restrictive policy requiring `aal2` once a user has a verified factor (Supabase pattern **[V]**). Not needed in v1 because our Functions already require `aal2` for `super_admin` (§3e step 6).
+- **Post-run checks (R4):** Security Advisor shows nothing for `profiles`; a test sign-up creates a `user` row. Whether the trigger in the `private` schema runs correctly under Supabase's auth role is **[U]** until seen live.
 - Migration is applied by the owner (or Garnet with the owner) through the Supabase dashboard SQL editor or CLI, never by the app or an agent proposal. `supabase/**` is on the console deny list (doc 07 §5).
 
 ## 5. Role model
@@ -159,24 +175,30 @@ Browser ──POST /api/console/proposals/:id/approve {proposalId, contentHash, 
 | Role | Gets | How |
 |---|---|---|
 | `user` (default) | Sign in, `/api/me`, the "No access yet" screen | Every new account, password or Google |
-| `super_admin` | Everything: Today, stories, faculty, reporters, pitches, digests settings, Agents page, chat, step-up, Approve | Promoted **once by the owner** in the Supabase dashboard SQL editor: `update public.profiles set role = 'super_admin' where id = '<owner uuid>';` (the editor runs as a privileged role, so RLS does not block it **[U: confirm in dashboard]**) |
+| `super_admin` | Everything: Today, stories, faculty, reporters, pitches, digests settings, Agents page, chat, step-up, Approve Promoted **once by the owner** in the Supabase dashboard SQL editor, **after enrolling TOTP**: `update public.profiles set role = 'super_admin' where id = '<owner uuid>' returning id, role;` expect exactly 1 row (how-to Step 8; the editor runs as a privileged role, so RLS does not block it **[U: confirm in dashboard]**) |
 
 - Never promoted via the app, an API, a Function or an agent proposal **[R]**. There is no "make admin" button.
 - Demotion is the same SQL with `'user'`; it takes effect on the next request (no role cache).
 - Audit actor = `sub` (user UUID) + role, never the email **[R]**. Whether the commit trailer adds the UUID next to `Approved-by: owner` is for Topaz to decide in doc 06 **[R]**.
-- Because only one person should ever be `super_admin`, the owner may later turn off public sign-ups in Supabase **[R; owner question]**.
+- **Order is fixed (R1):** sign up → enrol TOTP → promotion SQL → turn sign-ups off. A `super_admin` without a verified TOTP factor cannot pass §3e step 6, so sees no data and cannot Approve.
+- Only one `super_admin` can exist (unique index, §4).
 
 ## 6. Sessions (enforced in Functions)
 
 | Rule | Where | Source of truth |
 |---|---|---|
-| **30 min idle** | `_lib/supabase-auth` step 4 | Blobs `sessions/<session_id>.lastSeen` (strong read), updated ≤ once per 60 s |
-| **12 h absolute** | same | sign-in time = the **oldest** `amr` timestamp in the token (the first-factor sign-in) **[R]**; no `amr` → 401 (fail closed) **[R]** |
-| Logout | `POST /api/auth/logout` in `auth-stepup.mts` writes `sessions/<session_id>.ended = true`; browser calls `signOut()` | tombstone kept until 12 h after `createdAt`, then pruned by the maintenance job |
+| Session record | `_lib/supabase-auth` step 4 | Blobs `sessions/<session_id>` = `{sub, firstSeen, lastSeen?, ended?, failedStepUps}` (strong read), created with `onlyIfNew` |
+| **30 min idle** | step 4 | `now − (lastSeen ?? firstSeen) > 30 min`. `lastSeen` is written **only after every check passes** (§3e step 9), ≤ once per 60 s |
+| **12 h absolute** | step 4 | from the **earlier** of the oldest primary sign-in `amr` timestamp (`password`, `oauth`) and `firstSeen` (R5); no sign-in `amr` entry → 401 (fail closed) |
+| **Not-before (sign out everyone)** | step 4 | Blobs `auth/not-before` (strong read). A session is refused if **either** its `firstSeen` **or** its `amr` sign-in time is earlier than it (R5) |
+| **Ended** | step 4 | `ended` is a tombstone: idle, absolute, not-before, logout and 5 failed step-ups all set it, and it is **never revived** (a new sign-in gets a new `session_id`) |
+| Logout | `POST /api/auth/logout` in `auth-stepup.mts` (§3e steps 1-4 and 7, incl. `getUser`) writes `ended`; the browser then calls `signOut({scope: "global"})` (R2) | tombstone kept until 12 h after `firstSeen`, then pruned by the maintenance job |
 | Step-up tokens | `sessions/stepup/<sha256(token)>` | single use, ≤ 5 min |
 
-- When idle or absolute fails, the Function returns 401 `session_expired`; the browser calls `signOut()` and shows login. The refresh token alone cannot bring the session back because our Blobs record is keyed by `session_id` and stays expired **[R]**.
-- **Token storage in the browser:** supabase-js keeps the session in `localStorage` by default **[U: confirm in the supabase-js `createClient` reference]**. This conflicts with the old rule "never in localStorage" (C3). **Open for Ruby (security-expert):** (a) keep localStorage + strict CSP (`script-src 'self'`, no inline or third-party scripts, `connect-src 'self' https://<ref>.supabase.co`), or (b) memory-only custom `storage` (safer against XSS, but every reload or new tab means signing in again). My lean: **(a)**, because the CSP already forbids every script source but our own and the access token lives ~10-15 min **[R]**.
+- **`auth-stepup.mts` has two paths**, not one: `POST /api/auth/step-up` (§3f) and `POST /api/auth/logout`. Logout is not blocked by the kill switch and needs no role, so anyone signed in can end their own session.
+- **Sign out everyone (R5):** `POST /api/auth/logout {everywhere: true}` from a `super_admin` at `aal2` (full §3e checks) also writes `auth/not-before = now`; only a `super_admin` can set it **[R]**. The browser's `signOut({scope: "global"})` ends the Supabase sessions too. No ad-hoc SQL against the `auth` schema.
+- When ended, idle, absolute or not-before fails, the Function returns 401 `session_expired`; the browser calls `signOut()` and shows login. The refresh token alone cannot bring the session back because our Blobs record is keyed by `session_id` and stays expired **[R]**.
+- **Token storage in the browser (decided by Ruby, R2, 2026-12-13):** supabase-js default `localStorage` plus this exact CSP: `default-src 'self'; script-src 'self'; connect-src 'self' https://<ref>.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`. No inline, third-party or CDN scripts; lockfile-pinned dependencies; model and news text rendered with `textContent` only; Log out uses global scope. Memory-only storage was rejected (every reload would mean signing in again).
 
 ## 7. Environment variables
 
@@ -193,14 +215,18 @@ Google OAuth client ID and secret are entered **in the Supabase dashboard** (Aut
 
 ## 8. Rate limits
 
-- **Netlify rule 1 → `auth-stepup.mts`** (`/api/auth/step-up`, `/api/auth/logout`), ~10/min/IP. If one rule on a multi-path function does not cover every path **[U]**, use a single `/api/auth` path with a strict `action` enum (`step-up | logout`).
+- **Netlify rule 1 → `auth-stepup.mts`** (`POST /api/auth/step-up`, `POST /api/auth/logout`), ~10/min/IP. If one rule on a multi-path function does not cover every path **[U]**, use a single `/api/auth` path with a strict `action` enum (`step-up | logout`).
 - **Netlify rule 2 → `console-chat.mts`**, unchanged.
-- **Log in, sign up, reset, refresh, MFA** are rate-limited by Supabase itself (§1) **[V]**; optional CAPTCHA (hCaptcha / Turnstile) **[U: plan availability]**.
+- **Log in, sign up, reset, refresh, MFA** are rate-limited by Supabase itself **[V]**: `/token` 150 per 5 min per IP; `/signup` and `/recover` 30 per 5 min per IP; MFA verify 15 per min per IP (not configurable) (§1). No CAPTCHA in v1: its script would break `script-src 'self'` (R2), and sign-ups are off after promotion.
 - The old shared failed-login counter in Blobs is dropped for login (Supabase owns it); the **failed step-up counter per session** stays.
 
 ## 9. Emails
 
-Supabase sends **confirmation and password-reset emails to the account holder**. This is the only exception to "the app emails only the owner" and it carries no pitch or app data **[owner to confirm]**. Built-in sending is 2/hour **[V]**; optional custom SMTP through Resend (counts against Resend's 3,000/month) **[R]**.
+**Owner-only (Ruby R6, 2026-12-13).**
+- Supabase's **built-in email** sends confirm and reset emails: **2 per hour**, and it **delivers only to members of the Supabase project team** **[V]**, which here is the owner. So no account email ever reaches anyone but the owner, and "the app emails only the owner" holds without an exception.
+- **No custom SMTP** (Resend SMTP was optional in the first draft; withdrawn): it would let Supabase email anyone and would put another secret in Supabase.
+- **Sign-ups are turned off** in Supabase right after the owner is promoted (§5). The sign-up screen stays and shows a friendly "Sign-ups are closed" message.
+- **Google Auth Platform → Audience stays in Testing** with the owner as the **only test user**, so no one else can complete Continue with Google **[V: Testing limits sign-in to listed test users]**. Testing-mode refresh-token expiry does not matter here, because Supabase issues its own session after the Google step **[U: confirm]**.
 
 ## 10. Failure modes
 
@@ -210,10 +236,12 @@ Supabase sends **confirmation and password-reset emails to the account holder**.
 | JWKS fetch fails | Cannot verify → 401 | Cache JWKS in memory per function instance; never skip verification |
 | PostgREST role read fails | Role unknown → 403 | Fail closed; UI says "Can't check your access right now" |
 | **Google outage** | "Continue with Google" fails | **Password login still works**; the owner sets a password once via forgot-password so both work **[R]** |
-| Built-in email limit (2/h) reached | Reset email delayed | Wait, or set up Resend SMTP |
+| Built-in email limit (2/h) reached | Reset email delayed | Wait an hour (no custom SMTP, §9) |
+| Signing keys not switched to ES256 (JWKS empty) | Every token refused → nobody gets past `/api/me` | Owner prerequisite §1a; the how-to checks the JWKS URL returns one ES256 key before go-live |
+| A second account promoted by mistake | Promotion SQL fails on the unique index | Intended; demote first if the owner really changes accounts |
 | Trigger bug | Sign-ups fail "Database error saving new user" **[V]** | Test migration locally first; existing users unaffected |
-| Owner loses TOTP device | Cannot pass Option A step-up | Recovery: owner unenrols the factor in the Supabase dashboard **[U: confirm dashboard action]**, then re-enrols |
-| Token stolen (XSS) | Up to token lifetime of access as that user | Strict CSP; short tokens; step-up needs a fresh TOTP or sign-in; Approve also needs the step-up token |
+| Owner loses TOTP device | Cannot reach aal2 → no data, no step-up, no Approve | Recovery: owner unenrols the factor in the Supabase dashboard **[U: confirm dashboard action]**, then re-enrols; scheduled digests keep arriving meanwhile |
+| Token stolen (XSS) | Up to token lifetime of access as that user | Strict CSP (§6); short tokens; data needs aal2; step-up needs a fresh TOTP (a password or Google session alone is not enough); Approve also needs the step-up token |
 
 ## 11. Alternatives rejected
 
@@ -224,6 +252,10 @@ Supabase sends **confirmation and password-reset emails to the account holder**.
 - **Move app data into Supabase Postgres:** out of scope; Blobs stays (doc 05).
 - **`@supabase/ssr` cookies:** the app is a static PWA with bearer calls to Functions; cookies would bring CSRF back.
 - **Supabase time-boxed sessions:** Pro only **[V]**.
+- **Fresh sign-in as a step-up fallback (old option B):** withdrawn (R1). Google cannot force a re-login through Supabase, and a stolen password alone must never approve.
+- **`getClaims()` or `jose` in Functions:** replaced by our pinned `node:crypto` ES256 verifier (R3); `getClaims` falls back to a network call for symmetric keys, and we want the algorithm, issuer and audience pins visible in our own code.
+- **RS256 or HS256 support:** not needed; accepting more algorithms only widens the attack surface (R3).
+- **Custom SMTP (Resend):** withdrawn (R6); built-in email reaching only the team is the safer limit for an owner-only app.
 
 ## 12. Sources (retrieved 2026-12-13)
 

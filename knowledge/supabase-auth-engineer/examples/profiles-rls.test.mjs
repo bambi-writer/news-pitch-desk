@@ -1,4 +1,5 @@
-// Tests profiles-rls.sql against PGlite (Postgres in WASM) with a minimal Supabase emulation.
+// Runs the REAL migration supabase/migrations/20261213000000_profiles.sql against PGlite
+// (Postgres in WASM), after the test-only Supabase emulation in ./profiles-rls.sql.
 // Install once:  (cd knowledge/supabase-auth-engineer/examples && npm install)
 // Run:           node --test knowledge/supabase-auth-engineer/examples/profiles-rls.test.mjs
 // If PGlite is not installed, every test is skipped with a message.
@@ -14,34 +15,28 @@ try {
 }
 const skip = PGlite ? false : "PGlite (@electric-sql/pglite) not installed";
 
-// Just enough of Supabase: roles, auth schema, auth.users, auth.uid()/auth.jwt() reading request.jwt.claims
-// the way PostgREST sets it. NOT part of the migration.
-const SUPABASE_EMULATION = `
-  create role anon nologin;
-  create role authenticated nologin;
-  create schema auth;
-  create table auth.users (
-    id uuid primary key,
-    email text,
-    raw_user_meta_data jsonb default '{}'::jsonb
-  );
-  create function auth.jwt() returns jsonb language sql stable as $$
-    select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
-  $$;
-  create function auth.uid() returns uuid language sql stable as $$
-    select nullif(auth.jwt() ->> 'sub', '')::uuid
-  $$;
-  grant usage on schema public, auth to anon, authenticated;
-  grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
-`;
+const MIGRATION_URL = new URL("../../../supabase/migrations/20261213000000_profiles.sql", import.meta.url);
+const EMULATION_URL = new URL("./profiles-rls.sql", import.meta.url);
+const MIGRATION = await readFile(MIGRATION_URL, "utf8");
+const EMULATION = await readFile(EMULATION_URL, "utf8");
+
+// The owner's promotion statement, exactly as in docs/how-to-set-up-supabase-auth.md Step 8 (not in the migration).
+const PROMOTE = `update public.profiles set role = 'super_admin'
+where id = (select id from auth.users where email = $1)
+returning id, role;`;
 
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
 let db;
 
+async function freshDb() {
+  const d = new PGlite();
+  await d.exec(EMULATION);
+  return d;
+}
 // Run fn inside a transaction as `role` with the given JWT claims (like a PostgREST request).
-async function asRole(role, claims, fn) {
-  return db.transaction(async (tx) => {
+async function asRole(role, claims, fn, d = db) {
+  return d.transaction(async (tx) => {
     await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims ?? {})]);
     await tx.exec(`set local role ${role}`);
     return fn(tx);
@@ -49,25 +44,60 @@ async function asRole(role, claims, fn) {
 }
 const asUser = (sub, fn) => asRole("authenticated", { sub, role: "authenticated", aud: "authenticated" }, fn);
 const asAnon = (fn) => asRole("anon", { role: "anon" }, fn);
+// Sign-up the way Supabase Auth does it: an insert into auth.users by its own role, which has no rights on profiles.
+const signUp = (id, email, meta = {}, d = db) =>
+  asRole("supabase_auth_admin", {}, (tx) =>
+    tx.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [id, email, JSON.stringify(meta)]), d);
 const denied = (err) => err?.code === "42501" || /permission denied/i.test(String(err?.message));
 
 before(async () => {
   if (!PGlite) return;
-  db = new PGlite();
-  await db.exec(SUPABASE_EMULATION);
-  await db.exec(await readFile(new URL("./profiles-rls.sql", import.meta.url), "utf8"));
-  // Sign-ups (Supabase Auth inserts into auth.users as its own privileged role; here: postgres).
-  await db.query(`insert into auth.users (id, email) values ($1, 'alice@example.edu')`, [ALICE]);
+  db = await freshDb();
+  await db.exec(MIGRATION); // the file exactly as the owner pastes it
+  await signUp(ALICE, "alice@example.edu");
   // Bob tries to give himself super_admin through user metadata at sign-up.
-  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'bob@example.edu', '{"role":"super_admin"}')`, [BOB]);
+  await signUp(BOB, "bob@example.edu", { role: "super_admin" });
 });
 after(async () => { await db?.close(); });
 
-test("signup trigger creates a profile with role 'user' (metadata ignored)", { skip }, async () => {
+// --- the migration file itself ---
+test("migration file is pasteable: one transaction, no emulation, no promotion statement", () => {
+  const code = MIGRATION.replace(/--.*$/gm, "").trim(); // strip comments
+  assert.match(code, /^begin;/i);
+  assert.match(code, /commit;$/i);
+  assert.equal((code.match(/\bbegin;/gi) ?? []).length, 1);
+  assert.equal((code.match(/\bcommit;/gi) ?? []).length, 1);
+  assert.doesNotMatch(code, /create\s+role|create\s+schema\s+auth\b|create\s+table\s+auth\./i);
+  assert.doesNotMatch(code, /update\s+public\.profiles/i);
+  assert.doesNotMatch(code, /sb_secret_|service_role/i);
+});
+
+test("transaction wrapper: a failure late in the file leaves nothing behind", { skip }, async () => {
+  const d = await freshDb();
+  try {
+    // Make the second-to-last statement (create trigger) fail: a trigger with that name already exists.
+    await d.exec(`create function public.noop() returns trigger language plpgsql as $$ begin return new; end; $$;
+      create trigger on_auth_user_created after insert on auth.users for each row execute function public.noop();`);
+    await assert.rejects(d.exec(MIGRATION), /already exists/);
+    await d.exec("rollback"); // what the SQL Editor does when the script errors
+    const { rows } = await d.query(`select to_regclass('public.profiles') as t,
+      to_regprocedure('private.handle_new_user()') as f,
+      (select count(*)::int from pg_namespace where nspname = 'private') as s`);
+    assert.deepEqual(rows, [{ t: null, f: null, s: 0 }]);
+  } finally { await d.close(); }
+});
+
+// --- sign-up trigger ---
+test("signup trigger (fired by the auth admin role) creates a profile with role 'user'; metadata ignored", { skip }, async () => {
   const { rows } = await db.query(`select id, role from public.profiles order by id`);
   assert.deepEqual(rows.map((r) => [r.id, r.role]), [[ALICE, "user"], [BOB, "user"]]);
 });
 
+test("the auth admin role itself cannot write profiles directly", { skip }, async () => {
+  await assert.rejects(asRole("supabase_auth_admin", {}, (tx) => tx.query(`update public.profiles set role = 'super_admin'`)), denied);
+});
+
+// --- RLS ---
 test("a signed-in user reads only their own row", { skip }, async () => {
   const rows = await asUser(ALICE, async (tx) => (await tx.query(`select id, role from public.profiles`)).rows);
   assert.deepEqual(rows, [{ id: ALICE, role: "user" }]);
@@ -125,12 +155,23 @@ test("role check rejects unknown values", { skip }, async () => {
   await assert.rejects(db.query(`update public.profiles set role = 'admin' where id = $1`, [ALICE]), /check constraint/);
 });
 
-test("owner promotion SQL works as the table owner (postgres), and the user then sees super_admin", { skip }, async () => {
-  const res = await db.query(`update public.profiles set role = 'super_admin'
-    where id = (select id from auth.users where email = 'alice@example.edu')`);
-  assert.equal(res.affectedRows, 1);
+// --- owner promotion (how-to Step 8) and the one-super_admin index ---
+test("a misspelt email promotes nobody (0 rows)", { skip }, async () => {
+  const res = await db.query(PROMOTE, ["Alice@example.edu "]);
+  assert.equal(res.rows.length, 0);
+});
+
+test("owner promotion (as postgres) returns exactly 1 row, and the user then sees super_admin", { skip }, async () => {
+  const res = await db.query(PROMOTE, ["alice@example.edu"]);
+  assert.deepEqual(res.rows, [{ id: ALICE, role: "super_admin" }]);
   const rows = await asUser(ALICE, async (tx) => (await tx.query(`select role from public.profiles`)).rows);
   assert.deepEqual(rows, [{ role: "super_admin" }]);
+});
+
+test("one-super_admin index rejects a second super_admin, even by the owner", { skip }, async () => {
+  await assert.rejects(db.query(PROMOTE, ["bob@example.edu"]), (e) => e?.code === "23505" && /profiles_one_super_admin/.test(e.message));
+  const { rows } = await db.query(`select count(*)::int as n from public.profiles where role = 'super_admin'`);
+  assert.equal(rows[0].n, 1);
 });
 
 test("deleting the auth user cascades to the profile", { skip }, async () => {

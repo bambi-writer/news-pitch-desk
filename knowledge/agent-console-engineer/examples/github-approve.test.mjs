@@ -140,3 +140,32 @@ test("reconcile: GitHub list failure leaves it committing for a later try", asyn
   const { fetchImpl } = router([[/\/commits\?/, () => json({}, 503)]]);
   assert.equal((await reconcileProposal({ proposal: stuck, repo: "o/r", token: "t", now: T0 + 91_000, fetchImpl })).action, "retry-later");
 });
+
+// Roster (Quartz finding, 2026-12-13): supabase-auth-engineer joined; the roster must match .claude/agents/*.md.
+import { ROSTER, rosterFromAgentFiles } from "./github-approve.mjs";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const AGENTS_DIR = fileURLToPath(new URL("../../../.claude/agents/", import.meta.url));
+test("roster has 13 agents including supabase-auth-engineer, and commits for it are allowed", () => {
+  assert.equal(ROSTER.size, 13);
+  assert.equal(ROSTER.has("supabase-auth-engineer"), true);
+  assert.equal(commitMessage({ ...proposal, agent: "supabase-auth-engineer" }).split("\n")[0], "agent(supabase-auth-engineer): Tidy beats");
+});
+test("ROSTER equals the roster derived from .claude/agents/*.md", () => {
+  assert.deepEqual([...rosterFromAgentFiles(AGENTS_DIR)].sort(), [...ROSTER].sort());
+});
+test("rosterFromAgentFiles reads frontmatter names, ignores non-.md files, fails closed on bad files", () => {
+  const mk = (files) => { const d = mkdtempSync(join(tmpdir(), "roster-")); for (const [f, t] of Object.entries(files)) writeFileSync(join(d, f), t); return d; };
+  const ok = mk({ "a-b.md": "---\nname: a-b\ndescription: x\n---\nbody", "c.md": "---\r\ndescription: y\r\nname: \"c\"\r\n---\r\n", "notes.txt": "name: evil" });
+  assert.deepEqual([...rosterFromAgentFiles(ok)].sort(), ["a-b", "c"]);
+  for (const [files, err] of [
+    [{ "x.md": "no frontmatter\nname: x" }, /no-frontmatter/],
+    [{ "x.md": "---\ndescription: d\n---\n" }, /bad-name/],
+    [{ "x.md": "---\nname: X): evil\n---\n" }, /bad-name/],
+    [{ "x.md": "---\nname: y\n---\n" }, /name-mismatch/],
+    [{ "x.md": "---\ndescription: d\n---\nname: x\n" }, /bad-name/], // a name in the body does not count
+  ]) assert.throws(() => rosterFromAgentFiles(mk(files)), err);
+});
