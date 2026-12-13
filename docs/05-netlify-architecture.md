@@ -25,7 +25,7 @@ flowchart LR
   UI -->|HTML/JS/CSS| CDN
   UI -->|sign up / log in / Google / reset<br/>publishable key, PKCE| SB
   UI -->|fetch JSON / SSE<br/>Authorization: Bearer| F1
-  F1 -->|verify JWT via JWKS,<br/>read own role (RLS)| SB
+  F1 -->|verify ES256 JWT via JWKS,<br/>read own role (RLS)| SB
   F1 --> BL
   F1 -->|202 + job id| F2
   F2 --> BL
@@ -47,6 +47,7 @@ Principles **[R]**:
 2. **Static first.** The PWA is plain static output (vanilla/Preact/Vite, framework left to the build team) served from the CDN; functions exist only for things that need a secret, a webhook endpoint, or server-side validation.
 3. **State lives in Blobs** (articles, stories, experts, reporters, pitches, alerts, job records, agent proposals, audit log). Supabase holds only accounts and `profiles.role` (doc 11); no app data goes there **[R]**.
 4. **Anything that can exceed ~25 s runs as a background job** (doc 08).
+5. **Strict CSP on every page** (Ruby R2, 2026-12-13; set in `netlify.toml` / `_headers` for static files, and by Functions on their own responses): `default-src 'self'; script-src 'self'; connect-src 'self' https://<ref>.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`. No inline, third-party or CDN scripts; dependencies pinned by the lockfile; model and news text rendered with `textContent` only. This is what makes supabase-js's default `localStorage` session acceptable (doc 11 §6). Google sign-in is a top-level redirect, so it needs no CSP entry **[R]**.
 
 ## 2. Proposed repo layout **[R]**
 
@@ -56,7 +57,7 @@ Principles **[R]**:
 ├─ package.json            # build script also emits agents.json (doc 06)
 ├─ .claude/agents/*.md     # agent definitions (read at build time)
 ├─ docs/                   # this folder
-├─ supabase/migrations/    # profiles table, grants, RLS, new-user trigger (doc 11 §4); applied by the owner, never by the app; console deny list
+├─ supabase/migrations/    # 20261213000000_profiles.sql: profiles table, grants, RLS, new-user trigger, one-super_admin unique index (doc 11 §4); run once by the owner, never by the app; console deny list
 ├─ public/                 # manifest.webmanifest, icons, sw.js, offline.html
 ├─ src/                    # PWA UI
 │  ├─ today/               # ranked opportunities
@@ -74,13 +75,17 @@ Principles **[R]**:
 │  ├─ alert-digest.mts     # schedule → 7:30 am & 2:30 pm ET email digests, every day (DST-safe, once per slot)
 │  ├─ weekly-wrap.mts      # Sunday ~5 pm ET → background job: weekend recap → push-aheads for missed angles (+ FRED/calendar hooks)
 │  ├─ experts-import.mts   # owner uploads faculty CSV/Excel → validate → Blobs
-│  ├─ auth-stepup.mts      # /api/auth/step-up (fresh TOTP or fresh sign-in → single-use token) and /api/auth/logout; rate-limit rule 1 (~10/min/IP); doc 11 §3f
+│  ├─ auth-stepup.mts      # two paths: POST /api/auth/step-up (fresh TOTP, aal2 → single-use token; TOTP only, R1) and
+│  │                       #   POST /api/auth/logout (ended tombstone + getUser; {everywhere:true} from super_admin also sets auth/not-before);
+│  │                       #   rate-limit rule 1 (~10/min/IP); doc 11 §3f, §6
 │  │                       #   (if one rule can't cover several paths [U], use a single /api/auth path with the action in the body)
 │  │                       #   replaces auth-login.mts (replaced 2026-12-13); log-in itself happens in the browser against Supabase
 │  ├─ jobs.mts             # job status polling
 │  ├─ console-agents.mts / console-chat.mts   # console-chat carries rate-limit rule 2 (~20/min/IP)
 │  ├─ console-proposals.mts  # list / approve / reject; approve needs a step-up token; no Netlify rule, in-app limits (doc 07 §7)
-│  └─ _lib/                # supabase-auth.mts (every request: Fetch-Metadata/Origin, JWT via JWKS, idle/absolute, role; doc 11 §3e),
+│  └─ _lib/                # supabase-auth.mts (every request, doc 11 §3e order: Fetch-Metadata/Origin → bearer → ES256 verify
+│                          #   with node:crypto + JWKS (iss/aud pinned, no exp grace) → session ended/not-before/idle/absolute →
+│                          #   role under RLS → aal2 for super_admin → getUser on high-risk → lastSeen last),
 │                          #   allowlist, rate limit, gdelt, fred, email, openalex, bylines, push, github, claude
 └─ tests/
 ```
@@ -117,7 +122,7 @@ Background mode: `export const config = { background: true, path: "/api/jobs/pit
 
 Built-in rate limiting in function `config` **[V]**: `rateLimit: { windowLimit, windowSize, aggregateBy: ["ip","domain"] }`. Rules for functions **cannot** go in `netlify.toml`; enforcement can lag up to 10 s; rule counts per project: 2 (Free/Personal), 5 (Pro/Enterprise), 100 (Enterprise HP Edge). `windowSize` max 180 s. Whether one `rateLimit` on a function with several `path` entries counts as one rule and covers all of them is **[U]** (see knowledge/netlify-engineer/docs/netlify-rate-limiting.md).
 
-**Our two rules (updated 2026-12-13, doc 11 §8) [R]:** rule 1 on `auth-stepup.mts` (~10/min/IP; step-up and logout), rule 2 on `console-chat.mts` (~20/min/IP). Sign-up, log-in, password reset, token refresh and MFA go from the browser straight to Supabase and use **Supabase's own rate limits** (sign-up/sign-in 30 per 5 min per IP, configurable; MFA 15/min per IP) **[V]**. Approve, reject, pitch-draft and experts-import keep in-app limits (doc 07 §7).
+**Our two rules (updated 2026-12-13, doc 11 §8) [R]:** rule 1 on `auth-stepup.mts` (~10/min/IP; step-up and logout), rule 2 on `console-chat.mts` (~20/min/IP). Sign-up, log-in, password reset, token refresh and MFA go from the browser straight to Supabase and use **Supabase's own rate limits** **[V]**: `/token` (password sign-in, refresh, PKCE exchange) 150 per 5 min per IP; `/signup` and `/recover` 30 per 5 min per IP; MFA verify 15 per min per IP (not configurable). `getUser()` (`/user`) shares the 30-per-5-min bucket, so it runs only on chat, step-up, approve, reject and logout. Approve, reject, pitch-draft and experts-import keep in-app limits (doc 07 §7).
 
 ## 4. Netlify Blobs **[V]**
 
@@ -138,7 +143,7 @@ Proposed stores **[R]**:
 | `baselines`, `runs` | spike baselines per beat; ingest run log, 429 backoff state | **yes** |
 | `jobs` | background job records | **yes** |
 | `proposals` | agent change proposals + diffs | **yes** |
-| `sessions` / `ratelimit` | `sessions/<session_id>` = `{userId, createdAt, lastSeen, ended?}` for the 30 min idle / 12 h absolute checks (Supabase `session_id` claim; no passwords or tokens), `sessions/stepup/<sha256(token)>` single-use step-up tokens; failed step-up counter per session, monthly approve counter, console kill-switch flag (doc 11 §6) | **yes** |
+| `sessions` / `ratelimit` | `sessions/<session_id>` = `{sub, firstSeen, lastSeen?, ended?, failedStepUps}` for the ended / not-before / 30 min idle / 12 h absolute checks (Supabase `session_id` claim; no passwords or tokens; `lastSeen` written only after all checks pass), `auth/not-before` (sign out everyone, set only by a `super_admin`), `sessions/stepup/<sha256(token)>` single-use step-up tokens; failed step-up counter per session, monthly approve counter, console kill-switch flag (doc 11 §6) | **yes** |
 | `audit` | append-only events | no |
 
 ⚠ Blobs is **not** transactional and holds reporter names and the owner's notes. Public-records rules may apply (doc 01 §9, doc 03 Part C).
@@ -162,7 +167,7 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 | `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | digest and alert emails | recipient (owner's university inbox) stays out of the repo; the only email recipient |
 | `FRED_API_KEY` | Sunday push-ahead calendar | free key, doc 02 §5b **[V]** |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | web push | doc 04 §2a |
-| `SUPABASE_URL` | browser (build-time constant) and every Function (`_lib/supabase-auth`: JWKS, issuer pin, role read, `getUser`) | not secret; doc 11 §7 |
+| `SUPABASE_URL` | browser (build-time constant) and every Function (`_lib/supabase-auth`: JWKS, issuer pin, role read, `getUser`) | not secret; doc 11 §7. The project must use **ES256 signing keys** with the legacy HS256 secret revoked and legacy anon/service_role keys disabled (doc 11 §1a), or the JWKS is empty and nobody can sign in |
 | `SUPABASE_PUBLISHABLE_KEY` | same | not secret (RLS limits it); shipped to the browser. The Supabase **secret / service-role key is never set** |
 | ~~`APP_PASSWORD_HASH`~~ | — | **replaced 2026-12-13** by Supabase Auth (doc 11) |
 | *(none for Google sign-in)* | Continue with Google | the Google OAuth client ID and secret are entered in the **Supabase dashboard**, not in Netlify **[U: confirm in Supabase Google provider guide]** |
@@ -170,7 +175,7 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 | `GITHUB_TOKEN` | proposal approval commit | fine-grained PAT, one repo (doc 07) |
 | `GITHUB_REPO` (`bambi-writer/news-pitch-desk`), `GITHUB_BRANCH` (`main`) | same | non-secret |
 | `SESSION_SECRET` | HMAC key for background-job auth (`X-Job-Auth = HMAC(SESSION_SECRET, "job:"+id)`, M1) and IP hashing (L3); **no longer used for CSRF** (bearer tokens replaced the cookie, 2026-12-13) | doc 11 §7 |
-| `CONSOLE_ENABLED` | console kill switch | `false` disables console chat, step-up for approve, approve and reject; **not** app login (doc 07 §7). Needs a redeploy **[U]**; a Blobs flag is the instant switch |
+| `CONSOLE_ENABLED` | console kill switch | `false` disables console chat, step-up for approve, approve and reject; **not** app login or logout (doc 07 §7). Needs a redeploy **[U]**; a Blobs flag is the instant switch |
 
 ## 6. Claude API usage from functions **[V]**
 
