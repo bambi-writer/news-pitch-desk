@@ -1,0 +1,15 @@
+{
+ "_note": "LIVE capture 2026-12-13 (UTC) from GDELT DOC 2.0 ArtList, ports & shipping query from docs/02 \u00a74 with sourcelang:english sourcecountry:US, timespan=24h, maxrecords=10. Returned 1 article, off-beat and sensitive (matched via the broad 'port of' phrase).",
+ "articles": [
+  {
+   "url": "https://www.wvgazettemail.com/ap/international/kyiv-car-bomb-kills-a-senior-ukrainian-commander-in-an-attack-russians-say-was-an/article_79090ca4-6d9c-5bae-8253-21e6522d786f.html",
+   "url_mobile": "",
+   "title": "Kyiv car bomb kills a senior Ukrainian commander in an attack Russians say was an overdue response",
+   "seendate": "20261212T013000Z",
+   "socialimage": "https://bloximages.newyork1.vip.townnews.com/wvgazettemail.com/content/tncms/assets/v3/editorial/3/21/321a6758-4757-5583-ad2b-77acb49739a7/6b1c94113dcc2.image.jpg?crop=1763%2C926%2C0%2C124",
+   "domain": "wvgazettemail.com",
+   "language": "English",
+   "sourcecountry": "United States"
+  }
+ ]
+}
