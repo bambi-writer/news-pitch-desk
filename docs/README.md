@@ -25,6 +25,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 | — | [Test plan: Approve security](test-plans/console-approve-security.md) | Tests the build must pass before the Agent Console goes live (stale commits, double clicks, allow-list, kill switch, AI spend cap) |
 | — | [Status](status.md) | What's done, in progress, blocked, and waiting on the owner |
 | — | [Security rules and environment variables](security-rules-and-env-vars.md) | How strangers are kept out and credits protected; what each env var is for; incident checklist |
+| — | [PWA install checklist](pwa-install-checklist.md) | What makes the app installable on iPhone and Android; the most common mistake |
 | — | [Set the Anthropic spend cap](how-to-set-anthropic-spend-cap.md) | Owner steps for the $10/month limit and the API key |
 
 ## Headline findings
