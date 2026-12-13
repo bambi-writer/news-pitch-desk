@@ -1,4 +1,4 @@
-// Shared daily AI budget (~$0.35 per ET day), pitch-draft cap (10/day) and the "AI paused" flag (CAP-7).
+// Shared daily AI budget (~$1.50 per ET day), pitch-draft cap (10/day) and the "AI paused" flag (CAP-7).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakeStore } from "../../helpers/fake-blobs.mjs";
@@ -6,9 +6,9 @@ import * as B from "../../../netlify/functions/_lib/budget.mts";
 
 const T = Date.parse("2026-12-13T15:00:00Z");
 
-test("constants live in code: $0.35/day and 10 pitch drafts/day", () => {
-  assert.equal(B.DAILY_BUDGET_USD, 0.35);
-  assert.equal(B.DAILY_BUDGET_MICROS, 350_000);
+test("constants live in code: $1.50/day and 10 pitch drafts/day", () => {
+  assert.equal(B.DAILY_BUDGET_USD, 1.5);
+  assert.equal(B.DAILY_BUDGET_MICROS, 1_500_000);
   assert.equal(B.PITCH_DRAFT_DAILY_CAP, 10);
 });
 test("ET day rolls at ET midnight, not UTC", () => {
@@ -25,7 +25,7 @@ test("cost maths in micro-dollars", () => {
 });
 test("reserve refuses past the daily budget; settle replaces the reservation by the real cost", async () => {
   const s = fakeStore();
-  const r1 = await B.reserveBudget(s, 300_000, { now: T });
+  const r1 = await B.reserveBudget(s, 1_450_000, { now: T });
   assert.equal(r1.ok, true);
   assert.deepEqual(await B.reserveBudget(s, 60_000, { now: T }), { ok: false, reason: "daily-budget" });
   await B.settleBudget(s, r1.reservation, 10_000);
@@ -36,8 +36,10 @@ test("reserve refuses past the daily budget; settle replaces the reservation by 
 test("budget is shared: concurrent reservations never pass the limit", async () => {
   const s = fakeStore();
   const rs = await Promise.all(Array.from({ length: 20 }, () => B.reserveBudget(s, 50_000, { now: T, maxTries: 100 })));
-  assert.equal(rs.filter((r) => r.ok).length, 7); // 7 x 50,000 = 350,000
-  assert.equal((await B.budgetStatus(s, T)).spentMicros, 350_000);
+  assert.equal(rs.filter((r) => r.ok).length, 20); // 20 x 50,000 = 1,000,000 (all fit)
+  const more = await Promise.all(Array.from({ length: 20 }, () => B.reserveBudget(s, 50_000, { now: T, maxTries: 100 })));
+  assert.equal(more.filter((r) => r.ok).length, 10); // 10 more x 50,000 reaches 1,500,000
+  assert.equal((await B.budgetStatus(s, T)).spentMicros, 1_500_000);
 });
 test("pitch-draft cap: 10 per ET day, idempotent per job, releasable", async () => {
   const s = fakeStore();
@@ -60,10 +62,10 @@ test("CAP-7: while paused, no calls except one probe per hour; a success clears 
 });
 
 test("A11: chat, pitch drafts and angles stop at 80% of the day budget; scoring and the Wrap-up may use the rest", () => {
-  assert.equal(B.budgetLimitFor("chat"), 280_000);
-  assert.equal(B.budgetLimitFor("pitch"), 280_000);
-  assert.equal(B.budgetLimitFor("angles"), 280_000);
-  assert.equal(B.budgetLimitFor("score"), 350_000);
-  assert.equal(B.budgetLimitFor("wrapup"), 350_000);
-  assert.equal(B.budgetLimitFor("anything-else"), 280_000);
+  assert.equal(B.budgetLimitFor("chat"), 1_200_000);
+  assert.equal(B.budgetLimitFor("pitch"), 1_200_000);
+  assert.equal(B.budgetLimitFor("angles"), 1_200_000);
+  assert.equal(B.budgetLimitFor("score"), 1_500_000);
+  assert.equal(B.budgetLimitFor("wrapup"), 1_500_000);
+  assert.equal(B.budgetLimitFor("anything-else"), 1_200_000);
 });

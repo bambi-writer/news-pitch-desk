@@ -54,7 +54,7 @@ test("CAP-7: after the cap is seen, the next call makes no request until the hou
 });
 test("daily budget used up: AiPausedError reason daily-budget, no request", async () => {
   const store = fakeStore();
-  await reserveBudget(store, 349_990, { now: T });
+  await reserveBudget(store, 1_499_990, { now: T });
   const { calls, d } = deps([ok()]);
   await assert.rejects(callClaude(base(store), d), (e) => e.name === "AiPausedError" && e.reason === "daily-budget");
   assert.equal(calls.length, 0);
@@ -143,7 +143,7 @@ test("trimHistory: last 20, starts on a plain user turn, never an orphan tool_re
 
 test("A11 wiring: at 80% spent, chat is refused (daily-budget) but scoring still runs", async () => {
   const store = fakeStore();
-  await reserveBudget(store, 279_000, { now: T });
+  await reserveBudget(store, 1_199_000, { now: T });
   const chat = deps([ok()]);
   await assert.rejects(callClaude(base(store), chat.d), (e) => e.name === "AiPausedError" && e.reason === "daily-budget");
   assert.equal(chat.calls.length, 0);

@@ -11,7 +11,7 @@ import { combinedRank } from "./prompts/score.mts";
 
 // Scoring makes ONE Haiku call PER HEADLINE (buildScoreRequest is per story), at most MAX_SCORED_PER_RUN per run, and at most
 // MAX_OTHER_TIER of those for outlets outside the owner's list. Worst case 12 x 48 runs = 576 calls/day, about $0.10 to $0.12/day
-// (about 30% of the $0.35 daily budget); typical days are well below that because most runs find fewer new headlines.
+// (about 30% of a $0.35 daily budget (now $1.50)); typical days are well below that because most runs find fewer new headlines.
 // The score prompt is under 2,048 tokens, so prompt caching may not apply [U: verify on first live run].
 export const MAX_SCORED_PER_RUN = 12;
 export const MAX_OTHER_TIER = 3;
