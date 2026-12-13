@@ -108,6 +108,10 @@ img, svg { max-width: 100%; }
   transition: background var(--dur-fast) var(--ease-out);
 }
 .tab-bar-link[aria-current="page"] { color: var(--accent); font-weight: 700; } /* colour plus weight plus text, never colour alone */
+.tab-bar-link { position: relative; }
+/* Agents "waiting" badge: pinned to the icon's top-right so the bar height never changes */
+.tab-bar-link > .badge { position: absolute; top: 4px; left: calc(50% + 6px); min-height: 18px; padding: 0 6px; font-size: var(--text-caption); }
+.app-nav-link > .badge { margin-left: var(--space-2); }
 .tab-bar-icon { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .tab-bar-label { line-height: 1.1; }
 
@@ -133,6 +137,20 @@ img, svg { max-width: 100%; }
 .card-title { font-size: var(--text-headline); font-weight: 600; line-height: var(--leading-tight); }
 .card-title a { color: var(--label); text-decoration: none; display: inline-block; min-height: var(--tap-min); padding: var(--space-2) 0; }
 .card-title a:hover { text-decoration: underline; }
+/* whole-card links and buttons (More rows) */
+a.card, button.card {
+  font: inherit; color: var(--label); text-decoration: none; text-align: left; width: 100%;
+  min-height: var(--tap-min); cursor: pointer; appearance: none;
+}
+a.card:active, button.card:active { background: var(--bg-base); }
+/* More rows and the Install button: block, no underline, full width, left-aligned, >= 44 px */
+.list-row {
+  display: block; width: 100%; min-height: var(--tap-min);
+  font: inherit; color: var(--label); text-decoration: none; text-align: left;
+  appearance: none; cursor: pointer;
+}
+button.list-row { background: var(--bg-elevated); border: 1px solid var(--separator); border-radius: var(--radius-card); padding: var(--space-4); }
+.list-row:active { background: var(--bg-base); }
 .card-meta { font-size: var(--text-footnote); color: var(--label-secondary); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .score { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -222,6 +240,9 @@ img, svg { max-width: 100%; }
 .chat-message-user { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
 .chat-message-agent { align-self: flex-start; background: var(--bg-elevated); color: var(--label); border: 1px solid var(--separator); }
 .chat-meta { font-size: var(--text-caption); color: var(--label-secondary); }
+.chat-message-user .chat-meta { color: inherit; } /* label-secondary on the accent bubble would fail 4.5:1 */
+.chat-message-user a { color: inherit; }
+.chat-text { overflow-wrap: anywhere; white-space: pre-wrap; }
 .chat-composer { display: flex; gap: var(--space-2); align-items: flex-end; padding-bottom: env(safe-area-inset-bottom); }
 .chat-typing { color: var(--label-secondary); font-size: var(--text-footnote); }
 
@@ -237,6 +258,14 @@ img, svg { max-width: 100%; }
 .diff-hunk { background: var(--diff-hunk-bg); color: var(--label-secondary); }
 
 /* ---- draft ---- */
+.draft-field > h2, .sheet-header > h2 { font-size: var(--text-headline); font-weight: 700; }
+.draft-text {
+  background: var(--bg-elevated); color: var(--label); border: 1px solid var(--separator);
+  border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4);
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
+  line-height: var(--leading-body);
+}
+.stack li > a { display: inline-flex; align-items: center; min-height: var(--tap-min); } /* resource links */
 .draft { display: flex; flex-direction: column; gap: var(--space-4); }
 .draft-field { display: flex; flex-direction: column; gap: var(--space-2); }
 .draft-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

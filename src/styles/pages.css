@@ -14,7 +14,24 @@
 .proposal-card { background: var(--bg-elevated); border: 1px solid var(--separator); border-radius: var(--radius-card); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
 .page-draft .textarea { min-height: 14rem; }
 
+.sheet-layer { display: contents; }
+.page-host { display: block; }
+code { font-family: var(--font-mono); font-size: 0.9em; background: var(--bg-elevated); border: 1px solid var(--separator); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
+
+/* static /guide/ page: <main class="prose"> carries its own width and safe-area padding */
+main.prose {
+  max-width: var(--content-max); margin: 0 auto; padding: var(--space-6) var(--space-4);
+  padding-left: max(var(--space-4), env(safe-area-inset-left));
+  padding-right: max(var(--space-4), env(safe-area-inset-right));
+  padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
+}
+main.prose > h1 { font-size: var(--text-large-title); line-height: var(--leading-tight); }
+main.prose a { min-height: 0; }
+
 /* auth screens */
+.btn-google { min-height: 48px; font-weight: 600; } /* plain text button; no Google logo or brand artwork */
+.totp-qr-wrap { display: flex; justify-content: center; padding: var(--space-3); background: #ffffff; border-radius: var(--radius-card); border: 1px solid var(--separator); } /* QR always dark on light, even in dark mode */
+.totp-qr { width: 12.5rem; height: 12.5rem; max-width: 100%; display: block; }
 .auth-card { max-width: 26rem; margin: var(--space-8) auto 0; display: flex; flex-direction: column; gap: var(--space-4); background: var(--bg-elevated); border: 1px solid var(--separator); border-radius: var(--radius-glass); padding: var(--space-6); }
 .auth-divider { display: flex; align-items: center; gap: var(--space-3); color: var(--label-secondary); font-size: var(--text-footnote); }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; border-top: 1px solid var(--separator); }
