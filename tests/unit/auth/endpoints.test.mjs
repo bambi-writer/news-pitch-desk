@@ -258,3 +258,21 @@ test("W4 G3-2: a full monthly cap (10 approvals this ET month) refuses step-up w
   assert.equal(ref.status, 409);
   assert.equal((await ref.json()).code, "refused");
 });
+
+test("R5-1: GET console-switch skips getUser (still super_admin + aal2); POST keeps getUser", async () => {
+  const w = await world();
+  const userCalls = () => w.s.calls.filter((c) => c === "/auth/v1/user").length;
+  const n0 = userCalls();
+  const g = await w.step(postReq(totpAgo(w.s, 900), "/api/auth/console-switch", undefined, { method: "GET" }), ctx);
+  assert.equal(g.status, 200);
+  assert.equal(userCalls(), n0, "GET makes no getUser call");
+  assert.equal((await w.step(postReq(w.s.token({ aal: "aal1", sessionId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }), "/api/auth/console-switch", undefined, { method: "GET" }), ctx)).status, 403, "aal1 refused");
+  assert.equal((await w.step(postReq(w.s.token({ sub: USER, sessionId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }), "/api/auth/console-switch", undefined, { method: "GET" }), ctx)).status, 403, "user refused");
+  const n1 = userCalls();
+  const p = await w.step(postReq(totpAgo(w.s, 900), "/api/auth/console-switch", { enabled: false }), ctx);
+  assert.equal(p.status, 200);
+  assert.equal(userCalls(), n1 + 1, "POST runs getUser");
+  // a revoked Supabase session can still read the state (no getUser) but cannot switch
+  w.s.state.supabase.revokedSessions.push(SID);
+  assert.equal((await w.step(postReq(totpAgo(w.s, 900), "/api/auth/console-switch", { enabled: false }), ctx)).status, 401);
+});

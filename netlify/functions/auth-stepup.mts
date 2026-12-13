@@ -132,7 +132,8 @@ export function makeHandler(deps: Deps = {}) {
     if (route === "/api/auth/console-switch") {
       let auth: AuthResult;
       try {
-        auth = await requireAuth(req, context, { need: "super_admin", highRisk: true, store: sessions, deps: deps.authDeps,
+        // R5-1: the read-only GET needs super_admin + aal2 but no getUser(); every other method stays high-risk.
+        auth = await requireAuth(req, context, { need: "super_admin", highRisk: req.method !== "GET", store: sessions, deps: deps.authDeps,
           audit: authAuditSink(audit, { route: "console-switch", consoleRoute: true }) });
       } catch (e) { return fail(e); }
       if (req.method === "GET") {

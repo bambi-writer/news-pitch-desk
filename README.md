@@ -75,6 +75,7 @@ Changed values take effect on the next deploy **[U: confirm on the first rotatio
 - **Rollback:** Netlify, Deploys, open the last good deploy, **Publish deploy**. It is instant and rebuilds nothing.
 - **Then revert.** Rollback leaves the bad commit on `main`; the next deploy would bring it back. Revert the commit in GitHub straight afterwards.
 - **Fastest stop for the Agent Console:** revoke `GITHUB_TOKEN` in GitHub (instant, no redeploy). Then use the Blobs kill switch, then `CONSOLE_ENABLED=false` and redeploy.
+- **Deploy only through git pushes to `main`.** Never run `netlify deploy` from a laptop: a local `.netlify/` folder can hold an old resolved config.
 - Incident order of steps: [`docs/security-rules-and-env-vars.md`](docs/security-rules-and-env-vars.md) section 3.
 
 ## Free-plan credits guard

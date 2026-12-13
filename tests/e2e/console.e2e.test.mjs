@@ -146,6 +146,8 @@ forEachProfile("console", ({ open }) => {
     assert.equal((await mockState()).commits.length, 0);
     const alert = page.getByRole("alertdialog");
     assert.equal(await alert.count(), 1, "FINDING (UI-4): stale result must be a role=alertdialog with a safe focus target; the app shows an inline alert");
+    assert.equal(await alert.evaluate((d) => d.contains(document.activeElement)), true, "focus inside the alertdialog");
+    assert.match(await page.evaluate(() => document.activeElement?.textContent ?? ""), /Close/, "focus on the safe action (Close)");
     await page.keyboard.press("Escape");
     await alert.waitFor({ state: "hidden" });
     await ctx.close();
