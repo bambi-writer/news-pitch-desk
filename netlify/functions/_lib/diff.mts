@@ -14,7 +14,7 @@ const MAX_EDIT_DISTANCE = 4000;
 export type DiffStats = { added: number; removed: number; hiddenChars: number; oldLines: number; newLines: number };
 export type DiffResult = { text: string; stats: DiffStats; identical: boolean };
 
-const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f­؜ᅟᅠ᠎​-‏‪-‮⁠-⁤⁦-⁩ㅤ﻿︀-️￹-￻]/gu;
+const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\ufe00-\ufe0f\ufff9-\ufffb]/gu;
 
 export function revealInvisible(line: string): { text: string; count: number } {
   let count = 0;

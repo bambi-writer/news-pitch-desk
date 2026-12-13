@@ -56,7 +56,7 @@ const timeout = () => AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 
 /** One line, no control characters (C0, DEL, C1, U+2028/2029), collapsed spaces, <= 72 code points. */
 export function sanitizeSummary(s: unknown): string {
-  const one = String(s ?? "").replace(/[\u0000-\u001f\u007f-\u009f  ]+/g, " ").replace(/\s+/g, " ").trim();
+  const one = String(s ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
   const capped = [...one].slice(0, SUMMARY_MAX).join("").trimEnd();
   return capped || "proposed change";
 }
