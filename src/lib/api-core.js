@@ -2,7 +2,8 @@
 // 401 and 403 are handled by authFetch (Garnet): it routes to "session expired" or "no access yet".
 export class ApiError extends Error {
   constructor(status, code, message, body) { super(message); this.name = "ApiError"; this.status = status; this.code = code; this.body = body; }
-  get handled() { return this.status === 401 || this.status === 403; }
+  // authFetch (Garnet) already showed the sign-in screen for 401, and for 403 need_totp / no_access.
+  get handled() { return this.status === 401 || (this.status === 403 && /^(need_totp|no_access)$/.test(this.code ?? "")); }
 }
 
 export function isAiPaused(err) {
@@ -27,6 +28,7 @@ export function createApi(fetcher) {
     }
     if (res.ok) return res;
     const body = await readBody(res);
+    if (body.code === "offline") throw new ApiError(0, "offline", "offline");
     const code = body.code || (res.status === 429 ? "rate_limited" : res.status === 409 ? "conflict" : `http_${res.status}`);
     throw new ApiError(res.status, code, body.message || body.error || `Request failed (${res.status})`, body);
   }

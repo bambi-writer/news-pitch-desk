@@ -12,7 +12,7 @@ const O = self.location.origin;
 const r = (path, extra = {}) => ({ method: "GET", url: O + path, mode: "cors", ...extra });
 
 test("api, netlify, agents and console are never cached", () => {
-  for (const p of ["/api/stories?view=today", "/api/console/chat", "/api/console/proposals/p1/approve", "/.netlify/functions/x", "/agents", "/agents/x", "/console.js", "/assets/console-abc.js"])
+  for (const p of ["/api/stories?view=today", "/api/console/chat", "/api/console/proposals/p1/approve", "/.netlify/functions/x", "/agents", "/agents/x", "/console.js", "/assets/console-abc.js", "/auth/callback?code=abc", "/two-step", "/two-step/code"])
     assert.equal(strategyFor(r(p), O), "network-only", p);
 });
 test("non-GET and third-party are network-only", () => {

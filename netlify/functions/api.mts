@@ -2,7 +2,7 @@
 // No per-view AI (Onyx A8): angles are the scoring angle plus deterministic playbook templates; experts come from deterministic matching.
 import { guarded, STORY_ID, roster, type BaseDeps } from "./_lib/api-common.mts";
 import { errorResponse, json, methodNotAllowed } from "./_lib/http.mts";
-import { liveStores, envGet, siteConfig } from "./_lib/news-runtime.mts";
+import { liveStores, siteConfig } from "./_lib/news-runtime.mts";
 import { upstreamBase } from "./_lib/site.mts";
 import { matchExperts } from "./_lib/matching.mts";
 import { outletOf, etDate } from "./_lib/ingest.mts";
@@ -97,7 +97,7 @@ export function makeApi(deps: ApiDeps) {
     const today = etDate(now()); const nowMs = now().getTime();
     let fred = (await S.runs.getWithMetadata("fred-upcoming", { type: "json", consistency: "strong" }))?.data;
     if (!fred || nowMs - Date.parse(fred.fetchedAt) > STALE_FRED_MS) {
-      const key = deps.env?.FRED_API_KEY ?? envGet("FRED_API_KEY");
+      const key = deps.env ? deps.env.FRED_API_KEY : process.env.FRED_API_KEY;
       if (key) {
         const r = await (deps.fetchFred ?? fetchUpcoming)({ origin: upstreamBase("fred"), apiKey: key, today, days: 14 });
         if (r.ok) { fred = { fetchedAt: now().toISOString(), hooks: r.hooks }; await S.runs.setJSON("fred-upcoming", fred, {}); }

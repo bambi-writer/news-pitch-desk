@@ -4,6 +4,10 @@ import { diffView } from "./diff.js";
 import { diffStats, parseDiff } from "../lib/diff-lines.js";
 
 export function approveMessage(err, who = "the agent") {
+  if (err?.name === "StepUpError") { // Garnet: .code and exact copy from auth-screens 10a
+    const kind = { no_factor: "noauth", offline: "offline", console_off: "off", not_pending: "stale", rate_limited: "tries" }[err.code] ?? "code";
+    return { kind, text: err.message };
+  }
   const t = `${err?.code ?? ""} ${err?.message ?? ""}`;
   if (err?.status === 0) return { kind: "offline", text: "You're offline. Connect to approve." };
   if (/need[_ -]?totp|no[_ -]?(totp|factor|authenticator)/i.test(t)) return { kind: "noauth", text: "Approve needs two-step login. Set up an authenticator app first." };
@@ -52,7 +56,7 @@ export function openApproveSheet({ proposal: p, ctx, displayName, onDone }) {
           onDone({ status: "committed", commitUrl: r?.commitUrl ?? r?.url ?? null });
         } catch (err) {
           if (err?.name === "AbortError") return;
-          if (err?.handled) { close("expired"); return; } // authFetch shows the session-expired / no-access screen
+          if (err?.handled || err?.code === "signed_out") { close("expired"); return; } // authFetch shows the session-expired / no-access screen
           const m = approveMessage(err, displayName);
           msg.textContent = m.text;
           working = false; code.readOnly = false; approve.textContent = "Approve"; approve.disabled = m.kind === "noauth" || m.kind === "off" || code.value.length !== 6;

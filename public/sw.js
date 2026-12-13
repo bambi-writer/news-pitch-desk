@@ -17,6 +17,8 @@ function strategyFor(req, origin) {
   if (u.origin !== origin) return "network-only";
   const p = u.pathname;
   if (p.startsWith("/api/") || p.startsWith("/.netlify/") || p === "/agents" || p.startsWith("/agents/") || /^\/agents[-_.]/.test(p) || /console/i.test(p)) return "network-only";
+  // B10: auth screens and the OAuth callback (?code=...) are never served from or written to a cache.
+  if (p.startsWith("/auth/") || p === "/two-step" || p.startsWith("/two-step/")) return "network-only";
   if (p === "/sw.js" || p === "/manifest.webmanifest") return "network-only";
   if (mode === "navigate") return "network-first-offline";
   if (SHELL.includes(p)) return "network-first-cache";
@@ -53,7 +55,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const s = strategyFor(req, self.location.origin);
-  if (s === "network-only") return; // let the browser handle it; nothing is stored
+  if (s === "network-only") return; // no respondWith: the browser handles it (this includes every non-same-origin request); nothing is stored
   if (s === "network-first-offline") {
     event.respondWith(fetch(req).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()));
     return;

@@ -1,5 +1,5 @@
 // Bundles the front end: public/app.js (main), public/console.js (lazy Agent Console), public/app.css.
-// esbuild `define` injects ONLY SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (both public by design; Ruby B7).
+// esbuild `define` injects ONLY __SUPABASE_URL__ and __SUPABASE_PUBLISHABLE_KEY__ (the names src/auth/config.js reads; both public by design; Ruby B7).
 // Never process.env as a whole, never import.meta.env. Run: node scripts/bundle.mjs
 import { build, transform } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -15,7 +15,7 @@ if (/secret|service_role/i.test(key) || !/^(sb_publishable_|eyJ)/.test(key)) { c
 
 const common = {
   bundle: true, format: "esm", target: "es2022", minify: true, sourcemap: false, legalComments: "none", logLevel: "warning",
-  define: { SUPABASE_URL: JSON.stringify(url), SUPABASE_PUBLISHABLE_KEY: JSON.stringify(key) },
+  define: { __SUPABASE_URL__: JSON.stringify(url), __SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(key) },
 };
 const out = join(root, "public");
 mkdirSync(out, { recursive: true });

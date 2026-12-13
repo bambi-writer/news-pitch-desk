@@ -84,7 +84,7 @@ export async function expireSession() {
  */
 export async function authFetch(url, init = {}, { redirectOnAuthError = true } = {}) {
   if (typeof url !== "string" || !url.startsWith("/api/") || url.startsWith("//")) throw new TypeError("authFetch: same-origin /api/ paths only");
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return synthetic(0 || 503, "offline");
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return synthetic(503, "offline");
   const token = await accessToken();
   if (!token) { if (redirectOnAuthError) await expireSession(); return synthetic(401, "sign_in_again"); }
   const headers = new Headers(init.headers ?? {});

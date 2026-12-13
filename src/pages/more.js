@@ -1,6 +1,5 @@
 import { h, replace } from "../components/dom.js";
 import { button } from "../components/states.js";
-import { openDialog } from "../components/dialog.js";
 import { isStandalone } from "../pwa/install-hint.js";
 
 const row = (href, label, caption, extra) => h("li", null, h("a", { class: "card", href, ...(extra || {}) }, h("span", { class: "card-title" }, label), caption ? h("span", { class: "muted" }, caption) : null));
@@ -9,20 +8,8 @@ export async function renderMore(ctx) {
   const stepStatus = h("span", { class: "muted" }, "Checking…");
   const stepLink = h("a", { class: "card", href: "/two-step", "aria-label": "Two-step login, Checking" }, h("span", { class: "card-title" }, "Two-step login"), stepStatus);
   const installHost = h("div", { id: "more-install" });
-  const signOutBtn = button("Sign out", () => confirmSignOut(signOutBtn), "btn btn-danger");
-
-  async function confirmSignOut(opener) {
-    openDialog({
-      title: "Sign out of News Pitch Desk?", role: "alertdialog", initialFocus: "[data-cancel]",
-      build(body, footer, { close }) {
-        body.append(h("p", null, "You'll be signed out on all your devices."), h("p", { class: "muted" }, "Drafts you haven't copied will be lost."));
-        footer.append(
-          h("button", { type: "button", class: "btn", "data-cancel": "", onclick: () => close("cancel") }, "Cancel"),
-          h("button", { type: "button", class: "btn btn-danger", onclick: async () => { close("ok"); await ctx.signOut({ everywhere: true }); } }, "Sign out"));
-      },
-    });
-    void opener;
-  }
+  const emailLine = h("p", { class: "muted" });
+  const signOutBtn = button("Sign out", () => ctx.confirmAndSignOut(signOutBtn, { unsaved: false }), "btn btn-danger");
 
   replace(ctx.container, h("div", { class: "page page-more" },
     h("h1", { class: "page-title", tabindex: "-1" }, "More"),
@@ -35,14 +22,14 @@ export async function renderMore(ctx) {
     h("section", { class: "story-section" }, h("h2", null, "Help"),
       h("ul", { class: "card-list" }, row("/how-it-works", "How it works"), row("/resources", "Resources"), h("li", null, h("a", { class: "card", href: "/guide/" }, h("span", { class: "card-title" }, "Guide")))),
       h("p", { class: "muted" }, "Digests arrive at 7:30 a.m. and 2:30 p.m. ET, and a Sunday 5 p.m. wrap-up.")),
-    h("div", { class: "row" }, signOutBtn)));
+    emailLine, h("div", { class: "row" }, signOutBtn)));
 
   try {
-    const me = await ctx.getRole();
+    const st = await ctx.getTwoStepStatus();
     if (ctx.signal.aborted) return;
-    const on = me && typeof me === "object" ? me.needsTotp !== true : true;
-    const label = on ? "On" : "Not set up";
+    const label = st === "on" ? "On" : st === "off" ? "Not set up" : "Can't check";
     stepStatus.textContent = label;
     stepLink.setAttribute("aria-label", `Two-step login, ${label}`);
   } catch { stepStatus.textContent = "Can't check"; stepLink.setAttribute("aria-label", "Two-step login, Can't check"); }
+  try { const email = await ctx.getEmail(); if (email && !ctx.signal.aborted) emailLine.textContent = `You're signed in as ${email}`; } catch { /* caption only */ }
 }

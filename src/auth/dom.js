@@ -1,4 +1,4 @@
-// Tiny DOM helpers for the auth screens (Garnet). Text only through textContent / text nodes; never innerHTML.
+// Tiny DOM helpers for the auth screens (Garnet). Text only through textContent / text nodes; never HTML strings.
 // Event handlers are attached with addEventListener (no on*= attributes; strict CSP).
 
 /** h("button", {class:"btn", type:"button", onClick: fn}, "Text", childEl) */

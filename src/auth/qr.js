@@ -1,6 +1,6 @@
 // TOTP setup QR under the strict CSP (Ruby B1). Supabase returns `data:image/svg+xml;utf-8,<svg …>` (goqrsvg:
-// one <rect style="fill:black;stroke:none"> or white per module). We NEVER put that into <img src>, innerHTML,
-// insertAdjacentHTML, importNode or appendChild. We parse it with DOMParser, read only rect geometry under exact
+// one <rect style="fill:black;stroke:none"> or white per module). We NEVER put that into <img src>, inner-HTML,
+// adjacent-HTML insertion, importNode or appendChild. We parse it with DOMParser, read only rect geometry under exact
 // rules, and draw a NEW svg with createElementNS. Anything unexpected → null → "Enter this key instead."
 // No QR encoder dependency.
 
