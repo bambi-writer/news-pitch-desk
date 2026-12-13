@@ -13,6 +13,12 @@ import type { CasStore } from "./approve-cap.mts";
 export const DAILY_BUDGET_USD = 0.35;
 export const DAILY_BUDGET_MICROS = Math.round(DAILY_BUDGET_USD * 1_000_000);
 export const PITCH_DRAFT_DAILY_CAP = 10;
+/**
+ * Share of the day's budget each purpose may fill (Onyx A11, owner default 2026-12-13): console chat, pitch drafts
+ * and angles stop at 80%, so the last 20% stays for story scoring and the Sunday Wrap-up. Unknown purpose: 80%.
+ */
+export const PURPOSE_BUDGET_SHARE: Readonly<Record<string, number>> = { chat: 0.8, pitch: 0.8, angles: 0.8, score: 1, wrapup: 1 };
+export const budgetLimitFor = (purpose: string): number => Math.floor(DAILY_BUDGET_MICROS * (PURPOSE_BUDGET_SHARE[purpose] ?? 0.8));
 /** While the $10/month spend cap is hit, allow at most one probe call per this interval (CAP-7). */
 export const AI_PAUSED_PROBE_MS = 60 * 60 * 1000;
 

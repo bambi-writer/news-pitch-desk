@@ -31,16 +31,30 @@ export type GithubConfig = { base: string; repo: string; branch: string; token: 
 
 export class GithubConfigError extends Error { constructor(code: string) { super(code); this.name = "GithubConfigError"; } }
 
+// Pinned targets (Ruby B2). Production may write ONLY to the owner's repo on main; local dev ONLY to the mock's
+// test repo. The token (Authorization header) therefore only ever goes to https://api.github.com or the local mock.
+export const PROD_REPO = "bambi-writer/news-pitch-desk";
+export const PROD_BRANCH = "main";
+export const PROD_BASE = "https://api.github.com";
+export const DEV_REPO = "test-owner/test-repo";
+
 /** Reads env; throws GithubConfigError (never logs values). */
 export function githubConfig(env: Env = process.env): GithubConfig {
-  if (env.NETLIFY_DEV === "true" && !isLocalDev(env)) throw new GithubConfigError("dev-without-mocks");
+  const local = isLocalDev(env);
+  if (env.NETLIFY_DEV === "true" && !local) throw new GithubConfigError("dev-without-mocks");
   const repo = env.GITHUB_REPO ?? "";
-  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/.test(repo) || repo.includes("..")) throw new GithubConfigError("bad-repo");
   const branch = env.GITHUB_BRANCH || "main";
-  if (!/^[A-Za-z0-9._\/-]{1,100}$/.test(branch) || branch.includes("..")) throw new GithubConfigError("bad-branch");
+  if (local) {
+    if (repo !== DEV_REPO) throw new GithubConfigError("bad-repo");
+  } else {
+    if (repo !== PROD_REPO) throw new GithubConfigError("bad-repo");
+    if (branch !== PROD_BRANCH) throw new GithubConfigError("bad-branch");
+  }
   const token = env.GITHUB_TOKEN ?? "";
   if (!token) throw new GithubConfigError("no-token");
-  return { base: upstreamBase("github", env), repo, branch, token };
+  const base = upstreamBase("github", env);
+  if (local ? !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/github$/.test(base) : base !== PROD_BASE) throw new GithubConfigError("bad-base");
+  return { base, repo, branch, token };
 }
 
 const headers = (token: string) => ({

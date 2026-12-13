@@ -135,7 +135,7 @@ export function authFailureResponse(err: unknown, requestId?: string): Response 
   if (typeof requestId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(requestId)) body.requestId = requestId;
   return new Response(JSON.stringify(body), {
     status: f.status,
-    headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
   });
 }
 
@@ -407,6 +407,7 @@ async function confirmUser(deps: AuthDeps, token: string, sub: string): Promise<
       headers: { apikey: deps.publishableKey, Authorization: `Bearer ${token}`, Accept: "application/json" },
     });
   } catch { return fail("user_check_unavailable", 503); }
+  if (res.status === 429) fail("user_check_busy", 503); // B17: never let through, never end the session
   if (res.status === 401 || res.status === 403 || res.status === 404) fail("session_revoked"); // session_not_found / user_not_found
   if (!res.ok) fail("user_check_unavailable", 503);
   const u = await res.json().catch(() => null);
@@ -422,7 +423,7 @@ async function confirmUser(deps: AuthDeps, token: string, sub: string): Promise<
  * Returns AuthResult or throws AuthFailure. Never writes lastSeen itself (see markSeen).
  */
 export async function requireAuth(req: Request, context: any, opts: RequireAuthOpts): Promise<AuthResult> {
-  const { need, highRisk = false, allowAal1 = false, store, audit } = opts ?? ({} as RequireAuthOpts);
+  const { need, highRisk = false, allowAal1 = false, store, audit, userCheckEveryMs } = opts ?? ({} as RequireAuthOpts);
   let deps: AuthDeps;
   try { deps = opts?.deps ?? defaultDeps(); } catch { return fail("misconfigured", 503); }
   if (!["session", "any", "super_admin"].includes(need)) fail("misconfigured", 503);
@@ -472,8 +473,14 @@ export async function requireAuth(req: Request, context: any, opts: RequireAuthO
     }
 
     // 7. revoked session (high-risk only)
+    // B17: chat may pass userCheckEveryMs (5 min); step-up, approve, reject, logout always check.
     let verifiedFactorCount: number | null = null;
-    if (highRisk) verifiedFactorCount = await confirmUser(deps, token, claims.sub);
+    let userChecked = false;
+    if (highRisk) {
+      const recent = Number.isFinite(userCheckEveryMs) && Number.isFinite(record.userCheckedAt)
+        && nowMs - (record.userCheckedAt as number) >= 0 && nowMs - (record.userCheckedAt as number) < (userCheckEveryMs as number);
+      if (!recent) { verifiedFactorCount = await confirmUser(deps, token, claims.sub); userChecked = true; }
+    }
 
     // 9 (deferred). lastSeen: throttled, CAS on the etag we read, so it can't overwrite an `ended` written since.
     const etag = cur!.etag;
@@ -481,8 +488,11 @@ export async function requireAuth(req: Request, context: any, opts: RequireAuthO
     const markSeen = async (): Promise<void> => {
       if (seen) return; seen = true;
       const t = now();
-      if (Number.isFinite(record.lastSeen) && t - (record.lastSeen as number) < LIMITS.lastSeenWriteEveryMs) return;
-      try { await store.setJSON(SESSION_KEY(sid), { ...record, lastSeen: t }, etag ? { onlyIfMatch: etag } : {}); } catch { /* idle may expire: safe */ }
+      // userCheckedAt is written only here, together with lastSeen, after a successful getUser (B17).
+      if (!userChecked && Number.isFinite(record.lastSeen) && t - (record.lastSeen as number) < LIMITS.lastSeenWriteEveryMs) return;
+      const next: SessionRecord = { ...record, lastSeen: t };
+      if (userChecked) next.userCheckedAt = nowMs;
+      try { await store.setJSON(SESSION_KEY(sid), next, etag ? { onlyIfMatch: etag } : {}); } catch { /* idle may expire: safe */ }
     };
     return { userId: claims.sub, sessionId: sid, role, aal: claims.aal ?? "aal1", claims, verifiedFactorCount, markSeen };
   } catch (e) {
@@ -503,7 +513,7 @@ export function withAuth(
     try {
       const store = typeof opts.store === "function" ? (opts.store as () => BlobStore)() : opts.store;
       auth = await requireAuth(req, context, { ...opts, store });
-    } catch (e) { return authFailureResponse(e); }
+    } catch (e) { return authFailureResponse(e, typeof context?.requestId === "string" ? context.requestId : undefined); }
     const res = await handler(req, context, auth);
     if (res.status < 400) await auth.markSeen();
     return res;

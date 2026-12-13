@@ -1,31 +1,42 @@
-// Ingest pipeline: GDELT -> dedupe -> sensitivity -> Haiku score -> rank -> Blobs (doc 02, doc 08 §5).
-// Everything external is injected so it runs on fixtures: `fetchImpl` (GDELT), `score` (wraps callClaude + Charlene's prompt),
-// `isSensitive` (Charlene's sensitivity.mts). Stores headlines, URLs and our own scores only: no article text.
+// Ingest pipeline: GDELT -> dedupe -> sensitivity -> Haiku score -> bylines -> rank -> Blobs (doc 02, doc 08 §5).
+// The caller (ingest-background) has already claimed the job record `ingest-<slot>` (jobs.mts), so this runs once per slot.
+// Everything external is injected so it runs on fixtures. Stores headlines, URLs, our own scores and byline NAMES only.
+// Stores (Netlify Blobs, keys without a store prefix): articles <id> | stories <id>, index/<ET date>, index/today |
+// runs gdelt-backoff | reporters seen/<slug@domain>.
 import { createHash } from "node:crypto";
 import { scan, buildGroupQueries, buildQuery, domainFilter, nextBackoffMinutes, FEED_DELAYED } from "./gdelt.mts";
-import { claimRun } from "./jobs.mts";
+import { readBylines, outletDomains } from "./bylines.mts";
+import { slug } from "./csv.mts";
 
-export const SCORE_BATCH = 25;      // headlines per Haiku call
-export const MAX_SCORE_CALLS = 2;   // per run: <= 50 new headlines scored
-export const MAX_STORIES_INDEX = 500;
+export const MAX_SCORED_PER_RUN = 12;   // headlines per Haiku batch; one batch per run caps cost (see handoff)
+export const MAX_BYLINE_FETCHES = 5;    // Onyx A1
+export const BYLINE_MIN_SCORE = 70;
+export const MAX_INDEX = 300;
 const TIER_BONUS: Record<string, number> = { priority: 6, national: 4, trade: 2, florida: 1 };
+export const WHY_NOW_LABEL: Record<string, string> = { spike: "Spiking now", breaking: "Breaking", scheduled: "Scheduled release", evergreen: "Evergreen" };
 
 export const storyId = (url: string) => createHash("sha256").update(canonicalUrl(url)).digest("hex").slice(0, 32);
 export function canonicalUrl(url: string) { const u = new URL(url); u.search = ""; u.hash = ""; return u.toString(); }
+export const etDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+/** Job id for a slot: ingest-<UTC YYYYMMDDTHHMM> floored to 30 minutes (Onyx A6). */
+export const ingestSlotId = (d: Date) => {
+  const t = new Date(Math.floor(d.getTime() / 1_800_000) * 1_800_000).toISOString();
+  return `ingest-${t.slice(0, 4)}${t.slice(5, 7)}${t.slice(8, 10)}T${t.slice(11, 13)}${t.slice(14, 16)}`;
+};
 
 export function outletOf(domain: string, outlets: any): { tier: string; name: string } {
   const d = domain.toLowerCase().replace(/^www\./, "");
   const match = (list: string[] = []) => list.some((x) => d === x || d.endsWith("." + x));
-  if ((outlets.priority ?? []).some((x: string) => d === x || d.endsWith("." + x))) return { tier: "priority", name: d };
+  if (match(outlets.priority)) return { tier: "priority", name: d };
   for (const t of ["national", "trade", "florida"]) if (match(outlets[t])) return { tier: t, name: d };
   return { tier: "other", name: d };
 }
 
-// Title keyword assignment, used when the model gives no valid beat. `beats[].terms` are GDELT phrases (quotes stripped).
+// Title keyword assignment, used when the model gives no valid beat. Per-beat excludes act as a post-filter.
 export function assignBeat(title: string, beats: { id: string; terms: string[]; exclude?: string[] }[]): string | null {
   const t = title.toLowerCase(); let best: string | null = null; let n = 0;
   for (const b of beats) {
-    if ((b.exclude ?? []).some((e) => t.includes(e.replace(/^-/, "").replace(/"/g, "").toLowerCase()))) continue; // per-beat excludes are a post-filter
+    if ((b.exclude ?? []).some((e) => t.includes(e.replace(/^-/, "").replace(/"/g, "").toLowerCase()))) continue;
     const c = b.terms.filter((x) => t.includes(x.replace(/"/g, "").toLowerCase())).length;
     if (c > n) { n = c; best = b.id; }
   }
@@ -33,109 +44,137 @@ export function assignBeat(title: string, beats: { id: string; terms: string[]; 
 }
 
 export interface IngestDeps {
-  store: any;
+  stores: { articles: any; stories: any; runs: any; reporters?: any };
   now?: () => Date;
   beats: { id: string; group: string; terms: string[]; exclude?: string[] }[];
   outlets: any;
   gdeltOrigin?: string;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: typeof fetch;          // GDELT
+  articleFetch?: typeof fetch;       // article pages (bylines)
+  devArticlesBase?: string;          // upstreamBase("articles") in local dev only
   sleep?: (ms: number) => Promise<void>;
   gapMs?: number;
   isSensitive: (s: { title: string; url?: string }) => { sensitive: boolean; reason?: string } | Promise<{ sensitive: boolean; reason?: string }>;
-  // Scores up to SCORE_BATCH headlines in ONE model call. Returns [{id, beat, score 0-100, sensitivity?, ...}]; invalid items dropped by the caller's validator.
   score: (items: { id: string; title: string; outlet: string }[]) => Promise<{ id: string; beat?: string; score: number; angle?: string; whyNow?: string; floridaHook?: string; sensitivity?: string }[]>;
-  slot?: string;
 }
 
 const get = async (store: any, key: string) => (await store.getWithMetadata(key, { type: "json", consistency: "strong" })) ?? null;
 
 export async function runIngest(d: IngestDeps) {
+  const started = Date.now();
   const now = (d.now ?? (() => new Date()))();
-  const slot = d.slot ?? now.toISOString().slice(0, 15) + (now.getUTCMinutes() < 30 ? "0" : "3"); // YYYY-MM-DDTHH:M -> 30-min slot
-  // 1. backoff gate (doc 02 §3 rule 3)
-  const bo = (await get(d.store, "runs/gdelt-backoff"))?.data;
-  if (bo?.until && Date.parse(bo.until) > now.getTime()) return { status: "skipped", reason: "backing off", until: bo.until, delayed: true, banner: FEED_DELAYED };
-  // 2. run lock (retries and duplicates do the work once)
-  if (!(await claimRun(d.store, `ingest-${slot}`))) return { status: "skipped", reason: "already ran" };
+  const { articles, stories: storeS, runs } = d.stores;
+  // 1. backoff gate (doc 02 §3 rule 3). Backoff state is a strong read in `runs`.
+  const bo = (await get(runs, "gdelt-backoff"))?.data;
+  if (bo?.until && Date.parse(bo.until) > now.getTime()) return { status: "skipped", reason: "backing off", until: bo.until, delayed: true, banner: FEED_DELAYED, durationMs: Date.now() - started };
 
-  // 3. scan: 2 group ArtLists + 1 national + 2 rotating TimelineVol = 5 requests
+  // 2. scan: 2 group ArtLists + 1 rotating step (national ArtList on even ticks, one beat's TimelineVol on odd ticks) = 3 requests
   const groupQueries = buildGroupQueries(d.beats).slice(0, 2);
   const natDomains = [...(d.outlets.priority ?? []), ...(d.outlets.national ?? [])].filter((x: string, i: number, a: string[]) => a.indexOf(x) === i);
-  const rot = Math.floor(now.getTime() / (30 * 60_000));
-  const g = groupQueries[rot % Math.max(groupQueries.length, 1)];
-  const groupBeats = d.beats.filter((b) => b.group === g?.group);
-  const nationalQuery = g && natDomains.length ? `${buildQuery(groupBeats.flatMap((b) => b.terms))} ${domainFilter(natDomains)}` : undefined;
-  const tl = [0, 1].map((k) => d.beats[(rot * 2 + k) % d.beats.length]).filter(Boolean).map((b) => ({ id: b.id, query: buildQuery(b.terms) }));
-  const sc = await scan({ origin: d.gdeltOrigin, groupQueries, nationalQuery, timelineBeats: tl, fetchImpl: d.fetchImpl, sleep: d.sleep, gapMs: d.gapMs });
+  const rot = Math.floor(now.getTime() / 1_800_000);
+  let nationalQuery: string | undefined; let timelineBeats: { id: string; query: string }[] = [];
+  if (rot % 2 === 0 && natDomains.length && groupQueries.length) {
+    const g = groupQueries[(rot / 2) % groupQueries.length];
+    nationalQuery = `${buildQuery(d.beats.filter((b) => b.group === g.group).flatMap((b) => b.terms))} ${domainFilter(natDomains)}`;
+  } else {
+    const b = d.beats[Math.floor(rot / 2) % d.beats.length];
+    if (b) timelineBeats = [{ id: b.id, query: buildQuery(b.terms) }];
+  }
+  const sc = await scan({ origin: d.gdeltOrigin, groupQueries, nationalQuery, timelineBeats, fetchImpl: d.fetchImpl, sleep: d.sleep, gapMs: d.gapMs });
 
   if (!sc.ok) {
     const failures = (bo?.failures ?? 0) + 1;
     const until = new Date(now.getTime() + nextBackoffMinutes(failures) * 60_000).toISOString();
-    await d.store.setJSON("runs/gdelt-backoff", { failures, until, reason: sc.reason }, {});
-    await d.store.setJSON(`runs/ingest-${slot}`, { status: "delayed", reason: sc.reason, requests: sc.requests, at: now.toISOString() }, {});
-    return { status: "delayed", delayed: true, banner: FEED_DELAYED, reason: sc.reason, until };
+    await runs.setJSON("gdelt-backoff", { failures, until, reason: sc.reason }, {});
+    return { status: "delayed", delayed: true, banner: FEED_DELAYED, reason: sc.reason, until, requests: sc.requests, durationMs: Date.now() - started };
   }
-  if (bo) await d.store.setJSON("runs/gdelt-backoff", { failures: 0, until: null }, {}); // reset on success
+  if (bo?.failures) await runs.setJSON("gdelt-backoff", { failures: 0, until: null }, {}); // reset on success
 
-  // 4. dedupe: within the scan, then against Blobs (never re-score a known story)
+  // 3. dedupe within the scan, then against Blobs (never re-score a known story). Article blobs are written AFTER the story
+  //    record, so a crashed attempt that is retried does not lose stories.
   const spiking = new Set(sc.timelines.filter((t) => t.spiking).map((t) => t.beat));
   const uniq = new Map<string, (typeof sc.articles)[number]>();
   for (const a of sc.articles) { const id = storyId(a.url); if (!uniq.has(id)) uniq.set(id, a); }
   const fresh: { id: string; a: (typeof sc.articles)[number] }[] = [];
-  for (const [id, a] of uniq) {
-    const { modified } = await d.store.setJSON(`articles/${id}`, { url: a.url, title: a.title, domain: a.domain, seenAt: a.seenAt, firstSeen: now.toISOString() }, { onlyIfNew: true });
-    if (modified) fresh.push({ id, a });
-  }
+  for (const [id, a] of uniq) if (!(await articles.getWithMetadata(id, { type: "json", consistency: "strong" }))) fresh.push({ id, a });
 
-  // 5. sensitivity BEFORE scoring: flagged stories are stored as flagged, never scored, never alerted, never drafted
-  const stories: any[] = []; const toScore: { id: string; title: string; outlet: string }[] = [];
+  // 4. sensitivity BEFORE scoring: flagged stories are stored as flagged, never scored, never alerted, never drafted
+  const out: any[] = []; const candidates: { id: string; title: string; outlet: string; tier: string }[] = [];
   const meta = new Map<string, { a: any; tier: string }>();
   for (const { id, a } of fresh) {
     const o = outletOf(a.domain, d.outlets); meta.set(id, { a, tier: o.tier });
     const s = await d.isSensitive({ title: a.title, url: a.url });
-    if (s.sensitive) stories.push({ id, title: a.title, url: a.url, outlet: o.name, beat: assignBeat(a.title, d.beats), score: 0, sensitive: true, sensitiveReason: s.reason ?? "Flagged", firstSeen: now.toISOString(), spiking: false, tier: o.tier });
-    else toScore.push({ id, title: a.title, outlet: o.name });
+    if (s.sensitive) out.push({ id, title: a.title, url: a.url, outlet: o.name, beat: assignBeat(a.title, d.beats), score: 0, scored: false, sensitive: true, sensitiveReason: s.reason ?? "Flagged", firstSeen: now.toISOString(), spiking: false, tier: o.tier });
+    else candidates.push({ id, title: a.title, outlet: o.name, tier: o.tier });
   }
 
-  // 6. Haiku score, <= MAX_SCORE_CALLS calls of SCORE_BATCH. A story whose call failed is stored with scored:false and score 0 (never re-scored: its article blob exists).
+  // 5. Haiku score: one batch of <= MAX_SCORED_PER_RUN, national outlets first. The rest are NOT marked seen, so the next run takes them.
+  const order = ["priority", "national", "trade", "florida", "other"];
+  candidates.sort((x, y) => order.indexOf(x.tier) - order.indexOf(y.tier));
+  const toScore = candidates.slice(0, MAX_SCORED_PER_RUN);
   let calls = 0; const scored = new Map<string, any>(); let aiPaused = false;
-  for (let i = 0; i < toScore.length && calls < MAX_SCORE_CALLS; i += SCORE_BATCH) {
-    calls++;
-    try { for (const r of await d.score(toScore.slice(i, i + SCORE_BATCH))) if (r && typeof r.id === "string" && Number.isFinite(r.score) && r.score >= 0 && r.score <= 100) scored.set(r.id, r); }
-    catch (e: any) { if (e?.name === "AiPausedError") { aiPaused = true; break; } /* other errors: carry on unscored */ }
+  if (toScore.length) {
+    calls = 1;
+    try { for (const r of await d.score(toScore.map(({ id, title, outlet }) => ({ id, title, outlet })))) if (r && typeof r.id === "string" && Number.isFinite(r.score) && r.score >= 0 && r.score <= 100) scored.set(r.id, r); }
+    catch (e: any) { if (e?.name === "AiPausedError" || e?.name === "BudgetBusyError") aiPaused = true; /* other errors: stories stay unscored */ }
   }
   const beatIds = new Set(d.beats.map((b) => b.id));
   for (const t of toScore) {
     const m = meta.get(t.id)!; const r = scored.get(t.id);
-    const avoid = r?.sensitivity === "avoid"; // model flag also fails safe
+    const avoid = r?.sensitivity === "avoid"; // the model flag also fails safe
     const beat = r?.beat && beatIds.has(r.beat) ? r.beat : assignBeat(t.title, d.beats);
-    if (!r && !beat) continue; // unscored and off-beat: drop (not stored as a story)
-    stories.push({
+    if (!r && !beat) continue;
+    out.push({
       id: t.id, title: t.title, url: m.a.url, outlet: t.outlet, beat, score: r ? Math.round(r.score) : 0, scored: !!r,
       sensitive: avoid, sensitiveReason: avoid ? "Flagged by the scoring step" : r?.sensitivity === "caution" ? "Caution: check tone" : "",
-      angle: r?.angle ?? "", whyNow: r?.whyNow ?? "", floridaHook: r?.floridaHook ?? "",
-      firstSeen: now.toISOString(), spiking: !!beat && spiking.has(beat), tier: m.tier,
+      angle: r?.angle ?? "", whyNow: r?.whyNow ?? "", whyNowLabel: WHY_NOW_LABEL[r?.whyNow ?? ""] ?? "", floridaHook: r?.floridaHook ?? "",
+      firstSeen: now.toISOString(), spiking: !!beat && spiking.has(beat), tier: m.tier, bylines: [],
     });
   }
-
-  // 7. rank and store
   const bonus = (s: any) => (s.sensitive ? -1000 : s.score + (TIER_BONUS[s.tier] ?? 0) + (s.spiking ? 5 : 0));
-  stories.sort((x, y) => bonus(y) - bonus(x));
-  stories.forEach((s, i) => { s.rank = i + 1; });
-  for (const s of stories) await d.store.setJSON(`stories/${s.id}`, s, {});
-  await updateIndex(d.store, stories.map((s) => s.id));
-  const result = { status: "done", requests: sc.requests, newArticles: fresh.length, stored: stories.length, scoreCalls: calls, aiPaused, spikingBeats: [...spiking] };
-  await d.store.setJSON(`runs/ingest-${slot}`, { ...result, at: now.toISOString() }, {});
+  out.sort((x, y) => bonus(y) - bonus(x));
+
+  // 6. bylines for the best stories only (<= 5 fetches, 5 s each; robots cached per domain per day)
+  let bylineFetches = 0;
+  if (d.articleFetch || d.devArticlesBase) {
+    const allowed = outletDomains(d.outlets);
+    for (const s of out) {
+      if (bylineFetches >= MAX_BYLINE_FETCHES) break;
+      if (s.sensitive || !s.scored || s.score < BYLINE_MIN_SCORE) continue;
+      bylineFetches++;
+      const r: any = await readBylines(s.url, { allowed, fetchImpl: d.articleFetch, devBase: d.devArticlesBase, robotsCache: { store: runs, day: etDate(now) } });
+      s.bylines = (r.names ?? []).slice(0, 4).map((n: string) => ({ name: n }));
+      if (d.stores.reporters) for (const n of r.names ?? []) {
+        const id = `${slug(n)}@${s.outlet}`; const key = `seen/${id}`;
+        const cur = await d.stores.reporters.getWithMetadata(key, { type: "json", consistency: "strong" });
+        const rec = cur?.data ?? { id, name: n, outlet: s.outlet, beats: {}, firstSeen: now.toISOString() };
+        rec.beats[s.beat ?? "other"] = (rec.beats[s.beat ?? "other"] ?? 0) + 1; rec.lastSeen = now.toISOString();
+        await d.stores.reporters.setJSON(key, rec, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
+      }
+    }
+  }
+
+  // 7. store: story records first, then article markers, then the day index (single writer: this job holds the slot claim)
+  const entries: { id: string; rankScore: number }[] = [];
+  for (const s of out) {
+    await storeS.setJSON(s.id, s, {});
+    await articles.setJSON(s.id, { url: s.url, firstSeen: now.toISOString() }, {});
+    entries.push({ id: s.id, rankScore: bonus(s) });
+  }
+  // sensitive-but-unscored candidates that were beyond the cap are untouched; non-candidates dropped (off-beat) get a marker so they are not re-checked
+  for (const { id, a } of fresh) if (!out.some((s) => s.id === id) && toScore.some((t) => t.id === id)) await articles.setJSON(id, { url: a.url, dropped: true }, {});
+  await writeIndexes(storeS, etDate(now), entries);
+  const result = { status: "done", requests: sc.requests, newArticles: fresh.length, stored: out.length, scoreCalls: calls, aiPaused, bylineFetches, spikingBeats: [...spiking], durationMs: Date.now() - started };
   return result;
 }
 
-async function updateIndex(store: any, newIds: string[]) {
-  if (!newIds.length) return;
-  for (let i = 0; i < 8; i++) {
-    const cur = await store.getWithMetadata("stories/_index", { type: "json", consistency: "strong" });
-    const ids = [...newIds, ...(cur?.data?.ids ?? []).filter((x: string) => !newIds.includes(x))].slice(0, MAX_STORIES_INDEX);
-    const w = await store.setJSON("stories/_index", { ids }, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
-    if (w.modified) return;
-  }
-  throw new Error("index contention");
+async function writeIndexes(store: any, day: string, newEntries: { id: string; rankScore: number }[]) {
+  const cur = await get(store, `index/${day}`);
+  const merged = new Map<string, number>();
+  for (const e of cur?.data?.entries ?? []) merged.set(e.id, e.rankScore);
+  for (const e of newEntries) merged.set(e.id, e.rankScore);
+  const entries = [...merged].map(([id, rankScore]) => ({ id, rankScore })).sort((a, b) => b.rankScore - a.rankScore).slice(0, MAX_INDEX);
+  const body = { day, entries, updatedAt: new Date().toISOString() };
+  await store.setJSON(`index/${day}`, body, {});
+  await store.setJSON("index/today", body, {});
 }

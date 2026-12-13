@@ -140,3 +140,14 @@ test("trimHistory: last 20, starts on a plain user turn, never an orphan tool_re
   assert.deepEqual(trimHistory(withTool), [{ role: "user", content: "q" }]);
   assert.equal(trimHistory([{ role: "user", content: "x".repeat(200_000) }]).length, 0);
 });
+
+test("A11 wiring: at 80% spent, chat is refused (daily-budget) but scoring still runs", async () => {
+  const store = fakeStore();
+  await reserveBudget(store, 279_000, { now: T });
+  const chat = deps([ok()]);
+  await assert.rejects(callClaude(base(store), chat.d), (e) => e.name === "AiPausedError" && e.reason === "daily-budget");
+  assert.equal(chat.calls.length, 0);
+  const score = deps([ok()]);
+  await callClaude(base(store, { purpose: "score", model: "haiku", maxTokens: 300 }), score.d);
+  assert.equal(score.calls.length, 1);
+});

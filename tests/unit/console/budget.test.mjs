@@ -58,3 +58,12 @@ test("CAP-7: while paused, no calls except one probe per hour; a success clears 
   await B.clearAiPaused(s);
   assert.deepEqual(await B.aiPausedGate(s, T + B.AI_PAUSED_PROBE_MS + 2), { allowed: true, probe: false });
 });
+
+test("A11: chat, pitch drafts and angles stop at 80% of the day budget; scoring and the Wrap-up may use the rest", () => {
+  assert.equal(B.budgetLimitFor("chat"), 280_000);
+  assert.equal(B.budgetLimitFor("pitch"), 280_000);
+  assert.equal(B.budgetLimitFor("angles"), 280_000);
+  assert.equal(B.budgetLimitFor("score"), 350_000);
+  assert.equal(B.budgetLimitFor("wrapup"), 350_000);
+  assert.equal(B.budgetLimitFor("anything-else"), 280_000);
+});

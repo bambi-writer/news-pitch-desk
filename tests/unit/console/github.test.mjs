@@ -142,11 +142,27 @@ test("C6-6/C6-7: no commit and file at baseSha -> pending; changed -> stale; del
   assert.equal((await reconcileProposal(cfg, stuck, { now: T0 + 91_000, fetchImpl })).action, "retry-later");
 });
 
-test("config: repo/branch/token from env; dev without mocks refuses; dev with mocks uses the mock base", () => {
-  const env = { GITHUB_REPO: "test-owner/test-repo", GITHUB_TOKEN: "x" };
-  assert.deepEqual(githubConfig(env), { base: "https://api.github.com", repo: "test-owner/test-repo", branch: "main", token: "x" });
-  assert.throws(() => githubConfig({ ...env, NETLIFY_DEV: "true" }), /dev-without-mocks/);
-  assert.equal(githubConfig({ ...env, NETLIFY_DEV: "true", NPD_LOCAL_MOCKS: "1", MOCK_UPSTREAM_BASE: "http://127.0.0.1:9999" }).base, "http://127.0.0.1:9999/github");
-  for (const bad of [{ ...env, GITHUB_REPO: "../x" }, { ...env, GITHUB_REPO: "a/b/c" }, { GITHUB_REPO: "a/b" }, { ...env, GITHUB_BRANCH: "../main" }])
-    assert.throws(() => githubConfig(bad));
+test("B2 config: production pinned to bambi-writer/news-pitch-desk on main at api.github.com; dev only test-owner/test-repo on the local mock", () => {
+  const prod = { GITHUB_REPO: "bambi-writer/news-pitch-desk", GITHUB_TOKEN: "x" };
+  assert.deepEqual(githubConfig(prod), { base: "https://api.github.com", repo: "bambi-writer/news-pitch-desk", branch: "main", token: "x" });
+  const dev = { GITHUB_REPO: "test-owner/test-repo", GITHUB_TOKEN: "x", NETLIFY_DEV: "true", NPD_LOCAL_MOCKS: "1", MOCK_UPSTREAM_BASE: "http://127.0.0.1:9999" };
+  assert.equal(githubConfig(dev).base, "http://127.0.0.1:9999/github");
+  const refused = [
+    [{ ...prod, GITHUB_REPO: "test-owner/test-repo" }, /bad-repo/],          // test repo in production
+    [{ ...prod, GITHUB_REPO: "someone/else" }, /bad-repo/],
+    [{ ...prod, GITHUB_BRANCH: "staging" }, /bad-branch/],
+    [{ ...prod, GITHUB_TOKEN: "" }, /no-token/],
+    [{ ...dev, GITHUB_REPO: "bambi-writer/news-pitch-desk" }, /bad-repo/],   // the real repo from a laptop
+    [{ ...prod, NETLIFY_DEV: "true" }, /dev-without-mocks/],                 // dev with mocks off
+    [{ ...dev, MOCK_UPSTREAM_BASE: "http://localhost.evil.com:9999" }, /dev-without-mocks/],
+    [{ ...dev, CONTEXT: "production" }, /dev-without-mocks/],                // B16: deployed context is never local
+  ];
+  for (const [env, err] of refused) assert.throws(() => githubConfig(env), err, JSON.stringify(env));
+});
+test("B2: the Authorization header only ever goes to api.github.com or the localhost mock", async () => {
+  const seen = [];
+  const fetchImpl = async (url, init) => { seen.push([new URL(url).origin, init.headers.Authorization]); return json({}, 404); };
+  for (const env of [{ GITHUB_REPO: "bambi-writer/news-pitch-desk", GITHUB_TOKEN: "x" }, { GITHUB_REPO: "test-owner/test-repo", GITHUB_TOKEN: "x", NETLIFY_DEV: "true", NPD_LOCAL_MOCKS: "1", MOCK_UPSTREAM_BASE: "http://localhost:9999" }])
+    await readFileForProposal(githubConfig(env), "docs/x.md", fetchImpl);
+  assert.deepEqual(seen.map((x) => x[0]), ["https://api.github.com", "http://localhost:9999"]);
 });

@@ -14,7 +14,7 @@ import { isLocalDev, upstreamBase } from "./site.mts";
 import { isAllowedModelId, MODEL_IDS } from "./models.mts";
 import type { CasStore } from "./approve-cap.mts";
 import {
-  AI_PAUSED_MESSAGE, BUDGET_MESSAGE, aiPausedGate, clearAiPaused, costMicros, estimateTokens, markAiPaused,
+  AI_PAUSED_MESSAGE, BUDGET_MESSAGE, aiPausedGate, budgetLimitFor, clearAiPaused, costMicros, estimateTokens, markAiPaused,
   maxCostMicros, reserveBudget, settleBudget,
 } from "./budget.mts";
 import { createStreamAccumulator, readClaudeStream, type Block, type StreamResult } from "./sse.mts";
@@ -151,7 +151,7 @@ export async function callClaude(o: CallOptions, deps: Deps = {}): Promise<CallR
   if (o.stream) body.stream = true;
   const payload = JSON.stringify(body);
 
-  const reserved = await reserveBudget(o.store, maxCostMicros(model, estimateTokens(payload), maxTokens), { now: now() });
+  const reserved = await reserveBudget(o.store, maxCostMicros(model, estimateTokens(payload), maxTokens), { now: now(), limit: budgetLimitFor(o.purpose) });
   if (!reserved.ok) throw reserved.reason === "daily-budget" ? new AiPausedError("daily-budget") : new BudgetBusyError();
   const reservation = reserved.reservation;
   let settled = false;
