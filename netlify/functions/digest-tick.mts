@@ -33,7 +33,7 @@ export function makeDigestTick(deps: DigestTickDeps) {
     const id = `digest-${date}-${code}`;
     await createJob(deps.stores.jobs, { id, type: "digest", input: { slot, date } });
     const ok = await (deps.trigger ?? ((fn, jid) => triggerBackground(fn, jid)))("digest-background", id);
-    if (!ok) { await failJob(deps.stores.jobs, id, "could not start"); return { started: false, reason: "trigger failed", id }; }
+    if (!ok) { await failJob(deps.stores.jobs, id, "could not start", "failed", { onlyIfQueued: true }); return { started: false, reason: "trigger failed", id }; }
     return { started: true, id, slot };
   };
 }

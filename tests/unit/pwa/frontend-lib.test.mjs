@@ -126,5 +126,13 @@ test("coming up groups by date; chat and approve errors map to the exact copy", 
   assert.equal(classifyChatError({ status: 429 }).text, "Too many messages. Wait a minute, then try again.");
   assert.equal(approveMessage({ name: "StepUpError", code: "no_factor", message: "Approve needs two-step login. Set up an authenticator app first." }).kind, "noauth");
   assert.equal(approveMessage({ status: 409, code: "being-approved", message: "x" }).text, "This change is already being approved.");
-  assert.match(approveMessage({ status: 409, code: "monthly-cap", message: "x" }).text, /^Monthly limit reached \(10 changes\)/);
+  assert.equal(approveMessage({ status: 409, code: "already_in_progress" }).done, "committing", "underscore codes map the same as hyphen codes");
+  assert.match(approveMessage({ status: 429, code: "monthly-limit", message: "x" }).text, /^Monthly limit reached \(10 changes\)/);
+  assert.match(approveMessage({ status: 429, code: "monthly_limit" }).text, /^Monthly limit reached/);
+  const unk = approveMessage({ status: 502, code: "unknown", message: "GitHub didn't answer" });
+  assert.equal(unk.done, "committing"); assert.doesNotMatch(unk.text, /Nothing was changed/);
+  for (const c of ["github-forbidden", "github-token", "github-not-configured", "changed", "path-not-allowed", "refused", "stale", "expired", "console_off", "console-off", "step-up", "busy", "github-busy", "not-pending"]) assert.ok(approveMessage({ code: c }).text, c);
+  assert.match(approveMessage({ code: "github-forbidden" }).text, /permission or branch protection/);
+  assert.equal(approveMessage({ code: "path_not_allowed" }).done, "refused");
+  assert.equal(approveMessage({ name: "StepUpError", code: "needs_fresh_login", message: "m" }).kind, "fresh");
 });

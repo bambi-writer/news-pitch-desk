@@ -17,11 +17,12 @@ export const envGet = (name: string): string | undefined => {
 
 export const siteConfig = { beats: beats as any[], outlets: outlets as any, calendar: calendar as any[] };
 
-const names = ["articles", "stories", "experts", "reporters", "pitches", "runs", "jobs", "sessions", "audit", "digests"] as const;
+const names = ["articles", "stories", "experts", "reporters", "pitches", "runs", "jobs", "sessions", "audit"] as const;
 export type Stores = Record<(typeof names)[number], any>;
 let cached: Stores | null = null;
 /** Real Blobs stores, site-wide (never deploy-scoped). Opened lazily on first use. */
-export function liveStores(): Stores {
+export function liveStores(getStoreImpl: any = getStore): Stores {
+  if (getStoreImpl !== getStore) return Object.fromEntries(names.map((n) => [n, openStore(getStoreImpl, n)])) as Stores; // tests inject a fake getStore
   if (!cached) cached = Object.fromEntries(names.map((n) => [n, openStore(getStore as any, n)])) as Stores;
   return cached;
 }

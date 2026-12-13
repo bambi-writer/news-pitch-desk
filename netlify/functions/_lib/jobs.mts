@@ -6,12 +6,13 @@ import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 export const MAX_ATTEMPTS = 3;
 const STRONG = { type: "json", consistency: "strong" };
 
+export const MIN_SECRET_LENGTH = 32; // 32 random bytes in practice (README); a short secret is refused, never used
 export function jobAuth(secret: string, id: string): string {
-  if (!secret) throw new Error("SESSION_SECRET is not set");
+  if (!secret || secret.length < MIN_SECRET_LENGTH) throw new Error("SESSION_SECRET is missing or too short");
   return createHmac("sha256", secret).update("job:" + id).digest("hex");
 }
 export function verifyJobAuth(secret: string, id: string, header: string | null | undefined): boolean {
-  if (!secret || !header || typeof header !== "string") return false;
+  if (!secret || secret.length < MIN_SECRET_LENGTH || !header || typeof header !== "string") return false;
   const want = Buffer.from(jobAuth(secret, id));
   const got = Buffer.from(header);
   return want.length === got.length && timingSafeEqual(want, got);
@@ -55,11 +56,12 @@ export async function claimJob(store: any, id: string, { secret, header }: { sec
   return { ok: true, job: next, etag: w.etag };
 }
 
-async function update(store: any, id: string, patch: Record<string, unknown>) {
+async function update(store: any, id: string, patch: Record<string, unknown>, onlyIf?: (job: any) => boolean) {
   for (let i = 0; i < 5; i++) {
     const cur = await store.getWithMetadata(jobKey(id), STRONG);
     if (!cur) return false;
     if (cur.data.status === "cancelled") return false;
+    if (onlyIf && !onlyIf(cur.data)) return false;
     const w = await store.setJSON(jobKey(id), { ...cur.data, ...patch, updatedAt: new Date().toISOString() }, { onlyIfMatch: cur.etag });
     if (w.modified) return true;
   }
@@ -68,14 +70,18 @@ async function update(store: any, id: string, patch: Record<string, unknown>) {
 export const setProgress = (store: any, id: string, progress: unknown) => update(store, id, { progress });
 export const finishJob = (store: any, id: string, result: unknown) => update(store, id, { status: "succeeded", result, error: null });
 // error text is stored for the owner: pass a short sanitised message, never a stack, key or header.
-export const failJob = (store: any, id: string, error: string) => update(store, id, { status: "failed", error: String(error).slice(0, 200) });
+// `code` is a short machine word the UI maps (e.g. not_for_pitching, no_expert, draft_cap, ai_paused, bad_shape, failed).
+// onlyIfQueued: a scheduler whose trigger failed must not mark a job failed if the background function already claimed it (O4).
+export const failJob = (store: any, id: string, error: string, code = "failed", { onlyIfQueued = false }: { onlyIfQueued?: boolean } = {}) =>
+  update(store, id, { status: "failed", error: String(error).slice(0, 200), code }, onlyIfQueued ? (j) => j.status === "queued" : undefined);
 export async function requestCancel(store: any, id: string) { return update(store, id, { cancelRequested: true }); }
 
 // Public view for GET /api/jobs/:id (no inputRef internals beyond what the UI needs).
 export function publicJob(job: any) {
   if (!job) return null;
-  const { id, type, status, progress, result, error, attempt, createdAt, updatedAt } = job;
-  return { id, type, status, progress, result, error, attempt, createdAt, updatedAt };
+  const { id, type, status, progress, result, error, code, attempt, createdAt, updatedAt } = job;
+  // status is one of: queued, running, succeeded, failed, cancelled. `message` is the plain-language failure text (null otherwise).
+  return { id, type, status, progress, result, error, message: status === "failed" ? error : null, code: status === "failed" ? code ?? "failed" : null, attempt, createdAt, updatedAt };
 }
 
 // Run lock in the "runs" store (e.g. "digest/2026-12-13-am"): true only for the first caller.

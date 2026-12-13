@@ -18,13 +18,15 @@ import { BUSY_MESSAGE, LIMIT_MESSAGE, capFull, capKey, releaseSlot, reserveSlot,
 import { unifiedDiff } from "./diff.mts";
 import { validate as validateSchema } from "./json-schema-lite.mts";
 import { ROSTER, MAX_FILE_BYTES, gitBlobSha, type CommitOutcome, type FileRead, type ReconcileAction } from "./github.mts";
+// Ruby B12 / Topaz T3-4: one audit writer for the whole app (Garnet's audit.mts: field allow-list, redaction, sessionRef).
+import { writeAudit, recentAudit, AUDIT_RECENT_MAX, type AuditInput } from "./audit.mts";
+export { writeAudit, recentAudit, AUDIT_RECENT_MAX };
 
 export const PROPOSAL_TTL_MS = 24 * 60 * 60 * 1000;
 export const MAX_CONTENT_BYTES = MAX_FILE_BYTES; // 200 KB
 export const SUMMARY_INPUT_MAX = 300;   // raw model summary we store (the commit subject is sanitised to 72 later)
 export const RATIONALE_MAX = 2000;
 export const INDEX_MAX = 200;
-export const AUDIT_RECENT_MAX = 200;
 export const KILL_SWITCH_KEY = "console-enabled";
 
 export type Status = "pending" | "committing" | "committed" | "rejected" | "stale" | "refused";
@@ -58,28 +60,29 @@ export const PROPOSE_CHANGE_TOOL = {
 } as const;
 
 // ---- Plain messages (Diamond may refine wording in docs/screens-v1.md; codes are the contract). ----
+// Codes use underscores (Wave 4, same vocabulary as Garnet's http.mts / auth codes). Audit `reason`s stay hyphenated.
 export const MESSAGES: Readonly<Record<string, string>> = {
-  "console-off": "Agent Console is turned off.",
-  "bad-request": "That request wasn't valid. Nothing was changed.",
-  "id-mismatch": "That request wasn't valid. Nothing was changed.",
-  "step-up": "Your code expired or was already used. Enter a new code from your authenticator app.",
-  "not-found": "That proposal no longer exists.",
-  "already-in-progress": "This change is already being approved.",
-  "not-pending": "This proposal was already handled.",
-  "expired": "This proposal is more than 24 hours old. Ask the agent for a new one.",
-  "changed": "This proposal changed after you reviewed it. Nothing was changed.",
-  "path-not-allowed": "Agents can't change that file. Nothing was changed.",
-  "monthly-limit": LIMIT_MESSAGE,
-  "busy": BUSY_MESSAGE,
-  "refused": "This change failed a safety check. Nothing was changed.",
-  "stale": "This file changed since the proposal. Ask the agent for a new proposal.",
-  "github-token": "GitHub token needs renewing. Nothing was changed.",
-  "github-forbidden": "GitHub refused the change (permission or branch protection). Nothing was changed.",
-  "github-busy": "GitHub is busy. Try Approve again in a minute. Nothing was changed.",
-  "unknown": "GitHub didn't answer in time. We'll check whether it went through; it will never be sent twice.",
-  "committed": "Committed. The site is deploying now.",
-  "rejected": "Rejected. Nothing was changed.",
-  "being-approved": "This change is being approved and can't be rejected now.",
+  console_off: "Agent Console is turned off.",
+  bad_request: "That request wasn't valid. Nothing was changed.",
+  id_mismatch: "That request wasn't valid. Nothing was changed.",
+  step_up: "Your code expired or was already used. Enter a new code from your authenticator app.",
+  not_found: "That proposal no longer exists.",
+  already_in_progress: "This change is already being approved.",
+  not_pending: "This proposal was already handled.",
+  expired: "This proposal is more than 24 hours old. Ask the agent for a new one.",
+  changed: "This proposal changed after you reviewed it. Nothing was changed.",
+  path_not_allowed: "Agents can't change that file. Nothing was changed.",
+  monthly_limit: LIMIT_MESSAGE,
+  busy: BUSY_MESSAGE,
+  refused: "This change failed a safety check. Nothing was changed.",
+  stale: "This file changed since the proposal. Ask the agent for a new proposal.",
+  github_token: "GitHub token needs renewing. Nothing was changed.",
+  github_forbidden: "GitHub refused the change (permission or branch protection). Nothing was changed.",
+  github_busy: "GitHub is busy. Try Approve again in a minute. Nothing was changed.",
+  unknown: "GitHub didn't answer in time. We'll check whether it went through; it will never be sent twice.",
+  committed: "Committed. The site is deploying now.",
+  rejected: "Rejected. Nothing was changed.",
+  being_approved: "This change is being approved and can't be rejected now.",
 };
 const res = (status: number, code: string, extra: Record<string, unknown> = {}): Result =>
   ({ status, body: { ok: status < 300, code, message: MESSAGES[code] ?? MESSAGES.refused, ...extra } });
@@ -96,7 +99,10 @@ export async function consoleEnabled(env: Env, counters: CasStore): Promise<bool
   if (env.CONSOLE_ENABLED !== "true") return false;
   try {
     const cur = await counters.getWithMetadata(KILL_SWITCH_KEY, { type: "json", consistency: "strong" });
-    return cur?.data?.enabled !== false;
+    // No flag = on (default). A flag that exists counts as on ONLY if it says {enabled: true}; anything else
+    // (false, "false", null, a malformed record) is off (T3-7: fail closed on doubt).
+    if (cur === null || cur === undefined) return true;
+    return cur.data?.enabled === true;
   } catch { return false; }
 }
 
@@ -161,45 +167,8 @@ export function validateProposalInput(input: unknown):
   return { ok: true, path, content: i.content, summary: i.summary, rationale: (i.rationale as string | undefined) ?? "" };
 }
 
-// ---- Audit (C11): append-only; actor = user UUID + role; never email, tokens, bodies or raw session ids ----
-export type AuditEntry = {
-  event: string; outcome: string; actor?: Actor; sessionId?: string; ipHash?: string; agent?: string;
-  proposalId?: string; path?: string; contentHash?: string; commitSha?: string; reason?: string;
-};
-
-export async function writeAudit(store: CasStore, e: AuditEntry, now = Date.now()): Promise<boolean> {
-  // B12: allow-listed fields only (no token/authorization/code/email/body/secret keys exist here), control chars
-  // (incl. CR/LF and U+2028/2029) replaced, every string capped.
-  const str = (v: unknown, max = 200) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").slice(0, max) : undefined);
-  const entry = {
-    ts: new Date(now).toISOString(),
-    event: str(e.event, 40), outcome: str(e.outcome, 40),
-    actor: e.actor ? { userId: str(e.actor.userId, 64), role: str(e.actor.role, 20) } : undefined,
-    // Raw session ids are not stored (test plan S-8); a short one-way reference still links entries of one session.
-    sessionRef: e.sessionId ? sha256(`session:${e.sessionId}`).slice(0, 16) : undefined,
-    ipHash: str(e.ipHash, 64), agent: str(e.agent, 64), proposalId: str(e.proposalId, 64), path: str(e.path, 200),
-    contentHash: str(e.contentHash, 64), commitSha: str(e.commitSha, 64), reason: str(e.reason, 60),
-  };
-  const day = entry.ts.slice(0, 10);
-  try {
-    await store.setJSON(`audit/${day}/${now}-${randomBytes(6).toString("hex")}`, entry, { onlyIfNew: true });
-    for (let i = 0; i < 5; i++) { // best-effort "recent" list for the History page
-      const cur = await store.getWithMetadata("recent", { type: "json", consistency: "strong" });
-      const list = [entry, ...((cur?.data?.entries as unknown[]) ?? [])].slice(0, AUDIT_RECENT_MAX);
-      const r = cur ? await store.setJSON("recent", { entries: list }, { onlyIfMatch: cur.etag }) : await store.setJSON("recent", { entries: list }, { onlyIfNew: true });
-      if (r.modified) break;
-    }
-    return true;
-  } catch {
-    console.warn(JSON.stringify({ at: "audit", error: "write-failed", event: entry.event }));
-    return false;
-  }
-}
-
-export async function recentAudit(store: CasStore, limit = 50) {
-  const cur = await store.getWithMetadata("recent", { type: "json", consistency: "strong" });
-  return ((cur?.data?.entries as unknown[]) ?? []).slice(0, limit);
-}
+// ---- Audit: see audit.mts (re-exported above). Actor = user UUID + role; never email, tokens, bodies or raw session ids.
+export type AuditEntry = AuditInput;
 
 // ---- Load / transitions ----
 export async function loadProposal(store: CasStore, id: string): Promise<{ p: Proposal; etag: string } | null> {
@@ -278,13 +247,22 @@ export async function createProposal(agent: string, input: unknown, d: CreateDep
   };
 }
 
-/** For auth-stepup.mts (Garnet): the stored contentHash to bind into the step-up token, only for a live pending proposal. */
-export async function proposalForStepUp(store: CasStore, id: string, now = Date.now()):
-  Promise<{ ok: true; contentHash: string } | { ok: false; reason: "not-found" | "not-pending" | "expired" }> {
+/**
+ * For auth-stepup.mts (Garnet): the stored contentHash to bind into the step-up token, only for a live pending
+ * proposal. Read-only. G3-2: also refuses (so the owner does not spend a code on an Approve that would be refused)
+ * when the stored path is no longer on the allow-list ("refused") or, if `counters` (the "sessions" store) is
+ * passed, when this month's approve cap is already full ("cap-full"). Approve still re-checks both.
+ * Reasons keep ONE hyphen at most: Garnet maps them with reason.replace("-", "_").
+ */
+export type StepUpRefusal = "not-found" | "not-pending" | "expired" | "refused" | "cap-full";
+export async function proposalForStepUp(store: CasStore, id: string, now = Date.now(), { counters }: { counters?: CasStore } = {}):
+  Promise<{ ok: true; contentHash: string } | { ok: false; reason: StepUpRefusal }> {
   const cur = await loadProposal(store, id);
   if (!cur) return { ok: false, reason: "not-found" };
   if (cur.p.status !== "pending") return { ok: false, reason: "not-pending" };
   if (isExpired(cur.p, now)) return { ok: false, reason: "expired" };
+  if (allowedPathOrNull(cur.p.path) === null) return { ok: false, reason: "refused" };
+  if (counters && (await capFull(counters, capKey(now), id))) return { ok: false, reason: "cap-full" };
   return { ok: true, contentHash: cur.p.contentHash };
 }
 
@@ -313,52 +291,52 @@ export async function runApprove(id: string, rawBody: unknown, auth: Auth, d: Ap
     writeAudit(d.stores.audit, { event: "approve", outcome, actor, sessionId: auth.sessionId, ipHash: d.ipHash, proposalId: PROPOSAL_ID_RE.test(id) ? id : undefined, ...extra }, now());
 
   // 1. kill switch
-  if (!(await consoleEnabled(d.env, d.stores.counters))) return res(503, "console-off");
+  if (!(await consoleEnabled(d.env, d.stores.counters))) return res(503, "console_off");
   // 2. id + body (only three strings)
-  if (!PROPOSAL_ID_RE.test(id)) return res(400, "bad-request");
+  if (!PROPOSAL_ID_RE.test(id)) return res(400, "bad_request");
   const body = pickApproveBody(rawBody);
-  if (!body) return res(400, "bad-request");
-  if (body.proposalId !== id) { await audit("refused", { reason: "id-mismatch" }); return res(400, "id-mismatch"); }
+  if (!body) return res(400, "bad_request");
+  if (body.proposalId !== id) { await audit("refused", { reason: "id-mismatch" }); return res(400, "id_mismatch"); }
   // 3. consume the single-use step-up token (bound to user, session, proposal and the stored contentHash)
   let consumed = false;
   try { consumed = await d.consumeStepUp({ token: body.stepUpToken, userId: auth.userId, sessionId: auth.sessionId, proposalId: id, contentHash: body.contentHash }); } catch { consumed = false; }
-  if (!consumed) { await audit("refused", { reason: "step-up" }); return res(403, "step-up"); }
+  if (!consumed) { await audit("refused", { reason: "step-up" }); return res(403, "step_up"); }
   // 4. strong load, status, age, hash, path
   const cur = await loadProposal(d.stores.proposals, id);
-  if (!cur) { await audit("refused", { reason: "not-found" }); return res(404, "not-found"); }
+  if (!cur) { await audit("refused", { reason: "not-found" }); return res(404, "not_found"); }
   const p = cur.p;
   const ctx = { agent: p.agent, path: p.path, contentHash: p.contentHash };
-  if (p.status === "committing") { await audit("refused", { ...ctx, reason: "already-in-progress" }); return res(409, "already-in-progress"); }
-  if (p.status !== "pending") { await audit("refused", { ...ctx, reason: `not-pending:${p.status}` }); return res(409, "not-pending", { status: p.status }); }
+  if (p.status === "committing") { await audit("refused", { ...ctx, reason: "already-in-progress" }); return res(409, "already_in_progress"); }
+  if (p.status !== "pending") { await audit("refused", { ...ctx, reason: `not-pending:${p.status}` }); return res(409, "not_pending", { status: p.status }); }
   if (isExpired(p, now())) { await audit("refused", { ...ctx, reason: "expired" }); return res(410, "expired"); }
   if (p.contentHash !== body.contentHash) { await audit("refused", { ...ctx, reason: "hash-mismatch" }); return res(409, "changed"); }
   if (allowedPathOrNull(p.path) === null) {
     // A stored path that is not allowed can never become valid: end it (terminal refused, C9-11/C9-20). No lock, no slot, no PUT.
     await transition(d.stores.proposals, id, "pending", { status: "refused", reason: "path-not-allowed", endedAt: now() });
     await audit("refused", { ...ctx, reason: "path-not-allowed" });
-    return res(422, "path-not-allowed");
+    return res(422, "path_not_allowed");
   }
   // 5. read-only cap pre-check
   const ck = capKey(now());
-  if (await capFull(d.stores.counters, ck, id)) { await audit("refused", { ...ctx, reason: "monthly-limit" }); return res(429, "monthly-limit"); }
+  if (await capFull(d.stores.counters, ck, id)) { await audit("refused", { ...ctx, reason: "monthly-limit" }); return res(429, "monthly_limit"); }
 
   // 6. LOCK pending -> committing on the etag we just read. A concurrent approve or reject loses here.
   const lockedAt = now();
   const lock = await d.stores.proposals.setJSON(key(id), { ...p, status: "committing", committingAt: lockedAt, capKey: ck, approvedBy: actor }, { onlyIfMatch: cur.etag });
-  if (!lock.modified) { await audit("refused", { ...ctx, reason: "lock-lost" }); return res(409, "already-in-progress"); }
+  if (!lock.modified) { await audit("refused", { ...ctx, reason: "lock-lost" }); return res(409, "already_in_progress"); }
   const slot = await reserveSlot(d.stores.counters, ck, id);
   if (!slot.ok) {
     // Nothing went live: back to pending (not refused), the owner can try again (with a new step-up).
     await transition(d.stores.proposals, id, "committing", { status: "pending", committingAt: undefined, capKey: undefined, approvedBy: undefined });
     await audit("refused", { ...ctx, reason: slot.reason });
-    return slot.reason === "monthly-limit" ? res(429, "monthly-limit") : res(503, "busy");
+    return slot.reason === "monthly-limit" ? res(429, "monthly_limit") : res(503, "busy");
   }
 
   const endRefused = async (reason: string): Promise<Result> => {
     await transition(d.stores.proposals, id, "committing", { status: "refused", reason, endedAt: now() });
     const rel = await releaseSlot(d.stores.counters, ck, id);
     await audit("refused", { ...ctx, reason: rel.ok ? reason : `${reason};slot-not-released` });
-    return res(422, reason === "path-not-allowed" ? "path-not-allowed" : "refused", { reason });
+    return res(422, reason === "path-not-allowed" ? "path_not_allowed" : "refused", { reason });
   };
 
   // 7. content checks on the STORED content
@@ -388,13 +366,13 @@ export async function runApprove(id: string, rawBody: unknown, auth: Auth, d: Ap
     await transition(d.stores.proposals, id, "committing", { status: "pending", committingAt: undefined, capKey: undefined, approvedBy: undefined });
     await releaseSlot(d.stores.counters, ck, id);
     await audit("not-committed", { ...ctx, reason: out.reason });
-    return res(503, "github-busy");
+    return res(503, "github_busy");
   }
   if (out.outcome === "refused") {
     await transition(d.stores.proposals, id, "committing", { status: "refused", reason: out.reason, endedAt: now() });
     await releaseSlot(d.stores.counters, ck, id);
     await audit("refused", { ...ctx, reason: out.reason });
-    const code = out.reason === "github-token" || out.reason === "github-forbidden" ? out.reason : out.reason === "path-not-allowed" ? "path-not-allowed" : "refused";
+    const code = out.reason === "github-token" || out.reason === "github-forbidden" || out.reason === "path-not-allowed" ? out.reason.replace(/-/g, "_") : "refused";
     return res(out.reason.startsWith("github-") ? 502 : 422, code, { reason: out.reason });
   }
   // unknown (5xx / timeout): stay committing, hold the slot, reconcile decides after 90 s. Never re-sent.
@@ -408,16 +386,16 @@ export async function runApprove(id: string, rawBody: unknown, auth: Auth, d: Ap
 export async function runReject(id: string, auth: Auth, d: { stores: Stores; env: Env; now?: () => number; ipHash?: string }): Promise<Result> {
   const now = d.now ?? Date.now;
   const actor: Actor = { userId: auth.userId, role: auth.role };
-  if (!(await consoleEnabled(d.env, d.stores.counters))) return res(503, "console-off");
-  if (!PROPOSAL_ID_RE.test(id)) return res(400, "bad-request");
+  if (!(await consoleEnabled(d.env, d.stores.counters))) return res(503, "console_off");
+  if (!PROPOSAL_ID_RE.test(id)) return res(400, "bad_request");
   const cur = await loadProposal(d.stores.proposals, id);
-  if (!cur) return res(404, "not-found");
+  if (!cur) return res(404, "not_found");
   const audit = (outcome: string, reason?: string) =>
     writeAudit(d.stores.audit, { event: "reject", outcome, actor, sessionId: auth.sessionId, ipHash: d.ipHash, agent: cur.p.agent, proposalId: id, path: cur.p.path, contentHash: cur.p.contentHash, reason }, now());
-  if (cur.p.status === "committing") { await audit("refused", "being-approved"); return res(409, "being-approved"); }
-  if (cur.p.status !== "pending") { await audit("refused", `not-pending:${cur.p.status}`); return res(409, "not-pending", { status: cur.p.status }); }
+  if (cur.p.status === "committing") { await audit("refused", "being-approved"); return res(409, "being_approved"); }
+  if (cur.p.status !== "pending") { await audit("refused", `not-pending:${cur.p.status}`); return res(409, "not_pending", { status: cur.p.status }); }
   const w = await d.stores.proposals.setJSON(key(id), { ...cur.p, status: "rejected", endedAt: now(), reason: "rejected-by-owner" }, { onlyIfMatch: cur.etag });
-  if (!w.modified) { await audit("refused", "lock-lost"); return res(409, "already-in-progress"); }
+  if (!w.modified) { await audit("refused", "lock-lost"); return res(409, "already_in_progress"); }
   await audit("rejected");
   return res(200, "rejected");
 }

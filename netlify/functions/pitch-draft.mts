@@ -47,7 +47,7 @@ export function makePitchStart(deps: PitchStartDeps) {
     if (!w?.modified) return errorResponse(409, "draft_running", { requestId: rid, message: "A draft is already running." });
     await createJob(deps.stores.jobs, { id: jobId, type: "pitch", inputRef: storyId, owner: auth.userId, input: { storyId, expertId, variant, reporter: typeof b.reporter === "string" ? b.reporter.slice(0, 80) : "", allowFlagged: b.allowFlagged === true } });
     const ok = await (deps.trigger ?? ((fn, id) => triggerBackground(fn, id)))("pitch-draft-background", jobId);
-    if (!ok) { await failJob(deps.stores.jobs, jobId, "could not start"); await deps.stores.jobs.setJSON(activeKey, { jobId: null }, {}); return errorResponse(502, "start_failed", { requestId: rid }); }
+    if (!ok) { await failJob(deps.stores.jobs, jobId, "could not start", "failed", { onlyIfQueued: true }); await deps.stores.jobs.setJSON(activeKey, { jobId: null }, {}); return errorResponse(502, "start_failed", { requestId: rid }); }
     return json(202, { jobId });
   });
 }

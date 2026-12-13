@@ -27,11 +27,11 @@ export function makePitchBackground(deps: PitchBgDeps) {
     let slot: { key: string } | null = null;
     try {
       const story = (await deps.stores.stories.getWithMetadata(String(input.storyId), { type: "json" }))?.data;
-      if (!story) { await failJob(jobs, jobId, "Story not found."); return accepted; }
-      if (story.sensitive || isSensitive({ title: story.title }).sensitive) { await failJob(jobs, jobId, "Flagged: not for pitching."); return accepted; }
+      if (!story) { await failJob(jobs, jobId, "Story not found.", "not_found"); return accepted; }
+      if (story.sensitive || isSensitive({ title: story.title }).sensitive) { await failJob(jobs, jobId, "Flagged: not for pitching.", "not_for_pitching"); return accepted; }
       const experts = await roster(deps.stores.experts);
       const pick = experts.find((e: any) => e.id === input.expertId) ?? (() => { const m = matchExperts({ title: story.title, beat: story.beat, angle: story.angle }, experts, 1)[0]; return m ? experts.find((e: any) => e.id === m.id) : null; })();
-      if (!pick) { await failJob(jobs, jobId, "Upload your faculty list first, or no expert matches this story."); return accepted; }
+      if (!pick) { await failJob(jobs, jobId, "Upload your faculty list first, or no expert matches this story.", "no_expert"); return accepted; }
       // Only name, title, rank, department, expertise, media bio and training go to the model. Never email, phone or notes.
       const expert = { id: pick.id, name: pick.name, title: pick.title, rank: pick.rank, department: pick.department, expertise: pick.expertise, mediaBio: pick.mediaBio, mediaTrained: pick.mediaTrained };
       let reqBody;
@@ -42,29 +42,30 @@ export function makePitchBackground(deps: PitchBgDeps) {
           reporter: input.reporter ? { name: String(input.reporter) } : undefined, allowFlagged: input.allowFlagged === true,
         });
       } catch (e: any) {
-        if (e instanceof PitchRefusedError) { await failJob(jobs, jobId, e.code === "sensitive_story" ? "Flagged: not for pitching." : e.message); return accepted; }
+        if (e instanceof PitchRefusedError) { await failJob(jobs, jobId, e.code === "sensitive_story" ? "Flagged: not for pitching." : e.message, e.code === "sensitive_story" ? "not_for_pitching" : "expert_not_ready"); return accepted; }
         throw e;
       }
       const runs = deps.stores.runs;
       const now = (deps.now ?? (() => new Date()))().getTime();
       const r = await reservePitchDraft(runs, jobId, { now });
-      if (!r.ok) { await failJob(jobs, jobId, r.reason === "pitch-cap" ? "Daily limit reached (10 pitch drafts). It resets at midnight Eastern time." : "Busy. Try again in a moment."); return accepted; }
+      if (!r.ok) { await failJob(jobs, jobId, r.reason === "pitch-cap" ? "Daily limit reached (10 pitch drafts). It resets at midnight Eastern time." : "Busy. Try again in a moment.", r.reason === "pitch-cap" ? "draft_cap" : "busy"); return accepted; }
       slot = r;
       await setProgress(jobs, jobId, { step: 1, of: 2, text: "Drafting" });
       let res;
       try { res = await (deps.call ?? callClaude)({ model: "sonnet", system: reqBody.system, messages: reqBody.messages, maxTokens: reqBody.maxTokens, purpose: "pitch", store: runs }, (deps.claudeDeps ?? {}) as any); }
       catch (e: any) {
         if (slot) await releasePitchDraft(runs, slot.key, jobId); // nothing was spent: give the slot back
-        await failJob(jobs, jobId, typeof e?.ownerMessage === "string" ? e.ownerMessage : "The draft could not be written. Try again.");
+        await failJob(jobs, jobId, typeof e?.ownerMessage === "string" ? e.ownerMessage : "The draft could not be written. Try again.", e?.name === "AiPausedError" ? "ai_paused" : "failed");
         return accepted;
       }
       const draft = parsePitchResponse(replyText(res.content));
-      if (!draft) { await failJob(jobs, jobId, "The draft came back in the wrong shape. Try again."); return accepted; }
+      if (!draft) { await failJob(jobs, jobId, "The draft came back in the wrong shape. Try again.", "bad_shape"); return accepted; }
       const check = checkPitch(draft, input.variant ?? "full");
       const record = { ...draft, storyId: story.id, jobId, variant: input.variant ?? "full", expertId: pick.id, warnings: [...reqBody.warnings, ...check.warnings], problems: check.problems, createdAt: new Date().toISOString() };
       await deps.stores.pitches.setJSON(`${story.id}/${jobId}`, record, { onlyIfNew: true });
       await deps.stores.pitches.setJSON(`story/${story.id}`, { lastJobId: jobId, lastAt: record.createdAt }, {}); // lets the Sunday Wrap-up tell Pitched from Missed
-      await finishJob(jobs, jobId, { subject: draft.subject, body: draft.body, followUp: draft.followUp, warnings: record.warnings, problems: check.problems, pitchKey: `${story.id}/${jobId}` });
+      const needsEdit = check.problems.length > 0; // CR-3: the UI holds back "Open in my email" until the owner has seen the problems
+      await finishJob(jobs, jobId, { ok: !needsEdit, needsEdit, subject: draft.subject, body: draft.body, followUp: draft.followUp, warnings: record.warnings, problems: check.problems, pitchKey: `${story.id}/${jobId}` });
     } catch (e: any) {
       console.warn(JSON.stringify({ at: "pitch-bg", error: String(e?.name ?? "Error").slice(0, 40) }));
       await failJob(jobs, jobId, "The draft could not be written. Try again.");

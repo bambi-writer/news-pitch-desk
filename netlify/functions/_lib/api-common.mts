@@ -1,5 +1,5 @@
 // Small helpers shared by Jade's data endpoints. Owner: Jade.
-import { withAuth } from "./supabase-auth.mts";
+import { withAuth, type RequireAuthOpts } from "./supabase-auth.mts";
 import { authAuditSink } from "./audit.mts";
 import { errorResponse, requestIdOf, withApiHeaders } from "./http.mts";
 
@@ -14,7 +14,7 @@ export function guarded<D extends BaseDeps>(route: string, deps: D, handler: (re
       console.warn(JSON.stringify({ at: route, rid, error: String(e?.name ?? "Error").slice(0, 40) })); // never the message: it could carry upstream text
       return errorResponse(500, "server_error", { requestId: rid });
     }
-  }, { need: "super_admin", store: () => deps.stores.sessions, deps: deps.authDeps, audit: authAuditSink(deps.stores.audit, { route }) } as any);
+  }, { need: "super_admin", store: () => deps.stores.sessions, deps: deps.authDeps, audit: authAuditSink(deps.stores.audit, { route }) } satisfies Omit<RequireAuthOpts, "store"> & { store: () => any });
   return async (req: Request, context: any) => withApiHeaders(await wrapped(req, context));
 }
 

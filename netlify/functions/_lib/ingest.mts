@@ -7,12 +7,20 @@ import { createHash } from "node:crypto";
 import { scan, buildGroupQueries, buildQuery, domainFilter, nextBackoffMinutes, FEED_DELAYED } from "./gdelt.mts";
 import { readBylines, outletDomains } from "./bylines.mts";
 import { slug } from "./csv.mts";
+import { combinedRank } from "./prompts/score.mts";
 
-export const MAX_SCORED_PER_RUN = 12;   // headlines per Haiku batch; one batch per run caps cost (see handoff)
+// Scoring makes ONE Haiku call PER HEADLINE (buildScoreRequest is per story), at most MAX_SCORED_PER_RUN per run, and at most
+// MAX_OTHER_TIER of those for outlets outside the owner's list. Worst case 12 x 48 runs = 576 calls/day, about $0.10 to $0.12/day
+// (about 30% of the $0.35 daily budget); typical days are well below that because most runs find fewer new headlines.
+// The score prompt is under 2,048 tokens, so prompt caching may not apply [U: verify on first live run].
+export const MAX_SCORED_PER_RUN = 12;
+export const MAX_OTHER_TIER = 3;
+export const MAX_SCORE_ATTEMPTS = 3;    // a headline whose reply could not be read is retried on later runs, then stored unscored
 export const MAX_BYLINE_FETCHES = 5;    // Onyx A1
 export const BYLINE_MIN_SCORE = 70;
 export const MAX_INDEX = 300;
-const TIER_BONUS: Record<string, number> = { priority: 6, national: 4, trade: 2, florida: 1 };
+const TIER_TIEBREAK: Record<string, number> = { priority: 0.4, national: 0.3, trade: 0.2, florida: 0.1 };
+export const CAUTION_TEXT = "Tone check: data or policy angle only.";
 export const WHY_NOW_LABEL: Record<string, string> = { spike: "Spiking now", breaking: "Breaking", scheduled: "Scheduled release", evergreen: "Evergreen" };
 
 export const storyId = (url: string) => createHash("sha256").update(canonicalUrl(url)).digest("hex").slice(0, 32);
@@ -23,6 +31,14 @@ export const ingestSlotId = (d: Date) => {
   const t = new Date(Math.floor(d.getTime() / 1_800_000) * 1_800_000).toISOString();
   return `ingest-${t.slice(0, 4)}${t.slice(5, 7)}${t.slice(8, 10)}T${t.slice(11, 13)}${t.slice(14, 16)}`;
 };
+
+/** Ranking, computed at READ time from the raw score (CR-5): combinedRank (freshness, spike, national coverage) plus a tiny tier tiebreak. Sensitive stories sort last. */
+export function rankStory(s: any, nowMs: number): number {
+  if (s.sensitive) return -1;
+  const hoursOld = Math.max(0, (nowMs - Date.parse(s.firstSeen)) / 36e5);
+  const r = combinedRank({ newsjack_score: s.score ?? 0, sensitivity: "none" }, { hoursOld: Number.isFinite(hoursOld) ? hoursOld : 0, spiking: !!s.spiking, nationalCoverage: s.tier === "priority" || s.tier === "national" });
+  return r + (TIER_TIEBREAK[s.tier] ?? 0);
+}
 
 export function outletOf(domain: string, outlets: any): { tier: string; name: string } {
   const d = domain.toLowerCase().replace(/^www\./, "");
@@ -54,7 +70,7 @@ export interface IngestDeps {
   devArticlesBase?: string;          // upstreamBase("articles") in local dev only
   sleep?: (ms: number) => Promise<void>;
   gapMs?: number;
-  isSensitive: (s: { title: string; url?: string }) => { sensitive: boolean; reason?: string } | Promise<{ sensitive: boolean; reason?: string }>;
+  isSensitive: (s: { title: string; url?: string }) => { sensitive: boolean; reason?: string; caution?: boolean } | Promise<{ sensitive: boolean; reason?: string; caution?: boolean }>;
   score: (items: { id: string; title: string; outlet: string }[]) => Promise<{ id: string; beat?: string; score: number; angle?: string; whyNow?: string; floridaHook?: string; sensitivity?: string }[]>;
 }
 
@@ -99,19 +115,20 @@ export async function runIngest(d: IngestDeps) {
   for (const [id, a] of uniq) if (!(await articles.getWithMetadata(id, { type: "json", consistency: "strong" }))) fresh.push({ id, a });
 
   // 4. sensitivity BEFORE scoring: flagged stories are stored as flagged, never scored, never alerted, never drafted
-  const out: any[] = []; const candidates: { id: string; title: string; outlet: string; tier: string }[] = [];
+  const out: any[] = []; const candidates: { id: string; title: string; outlet: string; tier: string; caution?: string }[] = [];
   const meta = new Map<string, { a: any; tier: string }>();
   for (const { id, a } of fresh) {
     const o = outletOf(a.domain, d.outlets); meta.set(id, { a, tier: o.tier });
     const s = await d.isSensitive({ title: a.title, url: a.url });
     if (s.sensitive) out.push({ id, title: a.title, url: a.url, outlet: o.name, beat: assignBeat(a.title, d.beats), score: 0, scored: false, sensitive: true, sensitiveReason: s.reason ?? "Flagged", firstSeen: now.toISOString(), spiking: false, tier: o.tier });
-    else candidates.push({ id, title: a.title, outlet: o.name, tier: o.tier });
+    else candidates.push({ id, title: a.title, outlet: o.name, tier: o.tier, caution: s.caution ? (s.reason || CAUTION_TEXT) : undefined });
   }
 
   // 5. Haiku score: one batch of <= MAX_SCORED_PER_RUN, national outlets first. The rest are NOT marked seen, so the next run takes them.
   const order = ["priority", "national", "trade", "florida", "other"];
   candidates.sort((x, y) => order.indexOf(x.tier) - order.indexOf(y.tier));
-  const toScore = candidates.slice(0, MAX_SCORED_PER_RUN);
+  let others = 0;
+  const toScore = candidates.filter((c) => c.tier !== "other" || ++others <= MAX_OTHER_TIER).slice(0, MAX_SCORED_PER_RUN);
   let calls = 0; const scored = new Map<string, any>(); let aiPaused = false;
   if (toScore.length) {
     calls = 1;
@@ -119,19 +136,28 @@ export async function runIngest(d: IngestDeps) {
     catch (e: any) { if (e?.name === "AiPausedError" || e?.name === "BudgetBusyError") aiPaused = true; /* other errors: stories stay unscored */ }
   }
   const beatIds = new Set(d.beats.map((b) => b.id));
+  const retry: string[] = []; // ids whose reply could not be read: left unseen so a later run tries again
   for (const t of toScore) {
     const m = meta.get(t.id)!; const r = scored.get(t.id);
     const avoid = r?.sensitivity === "avoid"; // the model flag also fails safe
     const beat = r?.beat && beatIds.has(r.beat) ? r.beat : assignBeat(t.title, d.beats);
-    if (!r && !beat) continue;
+    if (!r && !aiPaused) { // parse failure or model error: retry up to MAX_SCORE_ATTEMPTS, then keep it unscored (if a beat is known)
+      const k = `retry/${t.id}`; const cur = await get(articles, k); const n = (cur?.data?.n ?? 0) + 1;
+      await articles.setJSON(k, { n }, {});
+      if (n < MAX_SCORE_ATTEMPTS) { retry.push(t.id); continue; }
+    }
+    if (r && !beat) continue; // a valid score but no beat: off-beat, dropped for good (marker below)
+    if (!r && !beat) { if (aiPaused) retry.push(t.id); continue; } // unscored and no beat: nothing useful to show
+    const caution = !avoid && (r?.sensitivity === "caution" || !!t.caution);
     out.push({
       id: t.id, title: t.title, url: m.a.url, outlet: t.outlet, beat, score: r ? Math.round(r.score) : 0, scored: !!r,
-      sensitive: avoid, sensitiveReason: avoid ? "Flagged by the scoring step" : r?.sensitivity === "caution" ? "Caution: check tone" : "",
+      sensitive: avoid, sensitiveReason: avoid ? "Flagged by the scoring step" : "",
+      caution, cautionReason: caution ? (t.caution || CAUTION_TEXT) : "",
       angle: r?.angle ?? "", whyNow: r?.whyNow ?? "", whyNowLabel: WHY_NOW_LABEL[r?.whyNow ?? ""] ?? "", floridaHook: r?.floridaHook ?? "",
       firstSeen: now.toISOString(), spiking: !!beat && spiking.has(beat), tier: m.tier, bylines: [],
     });
   }
-  const bonus = (s: any) => (s.sensitive ? -1000 : s.score + (TIER_BONUS[s.tier] ?? 0) + (s.spiking ? 5 : 0));
+  const bonus = (s: any) => rankStory(s, now.getTime());
   out.sort((x, y) => bonus(y) - bonus(x));
 
   // 6. bylines for the best stories only (<= 5 fetches, 5 s each; robots cached per domain per day)
@@ -162,7 +188,7 @@ export async function runIngest(d: IngestDeps) {
     entries.push({ id: s.id, rankScore: bonus(s) });
   }
   // sensitive-but-unscored candidates that were beyond the cap are untouched; non-candidates dropped (off-beat) get a marker so they are not re-checked
-  for (const { id, a } of fresh) if (!out.some((s) => s.id === id) && toScore.some((t) => t.id === id)) await articles.setJSON(id, { url: a.url, dropped: true }, {});
+  for (const { id, a } of fresh) if (!out.some((s) => s.id === id) && toScore.some((t) => t.id === id) && !retry.includes(id)) await articles.setJSON(id, { url: a.url, dropped: true }, {});
   await writeIndexes(storeS, etDate(now), entries);
   const result = { status: "done", requests: sc.requests, newArticles: fresh.length, stored: out.length, scoreCalls: calls, aiPaused, bylineFetches, spikingBeats: [...spiking], durationMs: Date.now() - started };
   return result;

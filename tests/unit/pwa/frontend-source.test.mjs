@@ -37,7 +37,7 @@ test("index.html: one module script, no inline script/style/handlers, PWA tags p
   const h = readFileSync(join(root, "public/index.html"), "utf8");
   assert.equal((h.match(/<script\b/g) || []).length, 1); assert.match(h, /<script type="module" src="\/app\.js"><\/script>/);
   assert.doesNotMatch(h, /<style/i); assert.doesNotMatch(h, /\sstyle=/i); assert.doesNotMatch(h, /\son\w+=/i);
-  for (const re of [/rel="manifest" href="\/manifest\.webmanifest"/, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png"/, /name="theme-color" content="#0b1020"/, /viewport-fit=cover/, /name="color-scheme" content="light dark"/, /apple-mobile-web-app-capable/, /href="\/app\.css"/]) assert.match(h, re);
+  for (const re of [/rel="manifest" href="\/manifest\.webmanifest"/, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png"/, /name="theme-color" content="#f2f2f7" media="\(prefers-color-scheme: light\)"/, /name="theme-color" content="#000000" media="\(prefers-color-scheme: dark\)"/, /apple-mobile-web-app-status-bar-style" content="default"/, /viewport-fit=cover/, /name="color-scheme" content="light dark"/, /apple-mobile-web-app-capable/, /href="\/app\.css"/]) assert.match(h, re);
 });
 test("bundle.mjs injects only the two public Supabase values", () => {
   const b = readFileSync(join(root, "scripts/bundle.mjs"), "utf8");

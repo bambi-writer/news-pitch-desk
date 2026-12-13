@@ -12,7 +12,7 @@ export function openDialog({ title, role = "dialog", build, initialFocus, onClos
   const footer = h("div", { class: "sheet-footer" });
   const sheet = h("div", { class: "sheet", role, "aria-modal": "true", "aria-labelledby": titleId },
     h("div", { class: "sheet-grabber", "aria-hidden": "true" }),
-    h("div", { class: "sheet-header glass" }, h("h2", { id: titleId }, title)), body, footer);
+    h("div", { class: "sheet-header glass" }, h("h2", { id: titleId, tabindex: "-1" }, title)), body, footer);
   const scrim = h("div", { class: "sheet-scrim" });
   const wrap = h("div", { class: "sheet-layer" }, scrim, sheet);
   let closed = false;
