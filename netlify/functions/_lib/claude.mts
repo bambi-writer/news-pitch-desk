@@ -38,7 +38,7 @@ export class ClaudeError extends Error {
  * The AI must not be called right now. err.name === "AiPausedError" for BOTH reasons (Jade's ingest matches on
  * e.name and stops scoring); err.reason tells them apart:
  *  - "monthly-cap": Anthropic's $10/month spend cap (HTTP 400). Owner text "AI paused: monthly limit reached".
- *  - "daily-budget": our shared ~$0.35/ET-day budget is used up. Owner text BUDGET_MESSAGE.
+ *  - "daily-budget": our shared ~$1.50/ET-day budget is used up. Owner text BUDGET_MESSAGE.
  */
 export class AiPausedError extends ClaudeError {
   reason: "monthly-cap" | "daily-budget";

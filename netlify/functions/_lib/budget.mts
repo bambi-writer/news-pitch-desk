@@ -1,5 +1,5 @@
 // Shared daily AI budget and pitch-draft cap (owner 2026-12-13; doc 07 §7; skill cost-control).
-// - One budget of about $0.35 of Claude usage per Eastern-time day, shared by every session and every purpose
+// - One budget of about $1.50 of Claude usage per Eastern-time day, shared by every session and every purpose
 //   (console chat, scoring, pitch drafts, Wrap-up). Not per login.
 // - Pitch drafts: at most 10 per ET day.
 // - Limits are constants HERE, never in config/*.json (agents can propose config edits).
@@ -10,7 +10,7 @@
 import { CACHE_READ_MULTIPLIER, CACHE_WRITE_MULTIPLIER, PRICES_PER_MTOK } from "./models.mts";
 import type { CasStore } from "./approve-cap.mts";
 
-export const DAILY_BUDGET_USD = 0.35;
+export const DAILY_BUDGET_USD = 1.5; // owner 2026-12-13: raised from 0.35 so the live demo is not blocked
 export const DAILY_BUDGET_MICROS = Math.round(DAILY_BUDGET_USD * 1_000_000);
 export const PITCH_DRAFT_DAILY_CAP = 10;
 /**

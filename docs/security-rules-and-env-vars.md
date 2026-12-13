@@ -6,7 +6,7 @@
 
 **Updated 2026-12-13 for Supabase Auth** (owner request: sign-in with email + password or Google, a `profiles` table with roles, only `super_admin` can use the app's data and the Agent Console). Edited by Topaz (agent-console-engineer) to match docs [06](06-agent-console.md), [07 §3](07-agent-console-security.md) and [11](11-supabase-auth.md). **Reviewed by Ruby (approve with conditions); her rulings R1-R7 of 2026-12-13 are applied here.**
 
-**Owner decisions taken from this review (2026-12-13):** approvals capped at **10 per month** (was 20 per day); a shared **daily AI budget of about $0.35** plus a pitch-draft cap; **Deploy Previews off**.
+**Owner decisions taken from this review (2026-12-13):** approvals capped at **10 per month** (was 20 per day); a shared **daily AI budget (first $0.35, raised to about $1.50 on 2026-12-13)** plus a pitch-draft cap; **Deploy Previews off**.
 
 ---
 
@@ -34,7 +34,7 @@
 6. **Spending has several hard ceilings.**
    - Per IP address: Netlify limits chat to about 20 messages a minute. *(Free plan: rule 2 of 2.)*
    - Per message: a maximum reply length (about 2,000 tokens), capped history, and one chat running at a time.
-   - Per day: one shared AI budget of about **$0.35 per Eastern-time day**, plus a pitch-draft cap. The numbers live in server code that agents can't edit.
+   - Per day: one shared AI budget of about **$1.50 per Eastern-time day** (was $0.35), plus a pitch-draft cap. The numbers live in server code that agents can't edit.
    - Per month: Anthropic stops all AI at **$10**, and the app shows "AI paused: monthly limit reached". Approvals are capped at **10 a month**, and only changes that go live count.
    - Email: Resend's free plan allows 100 emails a day, and the app only ever emails the owner. Account emails (confirm address, reset password) also go **only to the owner**: they use Supabase's built-in email (2 an hour, and it only delivers to the project's own team members), with **no custom email server**. Sign-ups are turned off right after the owner's account is promoted, and the Google sign-in app stays in testing mode with only the owner allowed.
 
