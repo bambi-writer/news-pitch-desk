@@ -1,6 +1,6 @@
 # News Pitch Desk: research docs (context for the agent team)
 
-**What we're building:** a mobile-first, installable web app (PWA) on Netlify for a college of business's Director of Media Relations. It watches breaking business news on the owner's beats (supply chain, ports, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking), spots stories worth newsjacking, **matches experts from the uploaded FAU faculty list**, **suggests the reporters actually covering the story, including ones the owner has never loaded**, drafts a pitch on demand, and **emails a morning and afternoon digest** to the owner's university inbox. A password-gated **Agent Console** lets the owner chat with the project's agents and approve agent-proposed changes that commit to GitHub and redeploy.
+**What we're building:** a mobile-first, installable web app (PWA) on Netlify for a college of business's Director of Media Relations. It watches breaking business news on the owner's beats (supply chain, ports, economy, inflation, dynamic pricing, marketing tactics, tourism, hospitality, real estate, housing, commercial real estate, banking), spots stories worth newsjacking, **matches experts from the uploaded FAU faculty list**, **suggests the reporters actually covering the story, including ones the owner has never loaded**, drafts a pitch on demand, and **emails a morning and afternoon digest** to the owner's university inbox. A sign-in-gated **Agent Console** (Supabase Auth, `super_admin` only, doc 11) lets the owner chat with the project's agents and approve agent-proposed changes that commit to GitHub and redeploy.
 
 > The project began as a podcast booking app (repo `podcast-booking`), pivoted on 2026-12-10, and the repo was renamed **`bambi-writer/news-pitch-desk`**. The original research is in [`archive/`](archive/README.md).
 
@@ -16,11 +16,12 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 | 04 | [PWA installability and push](04-pwa-installability.md) | Install on iPhone/Android, optional web push, service worker policy, when Capacitor is needed |
 | 05 | [Netlify architecture](05-netlify-architecture.md) | Functions inventory, limits table, Blobs stores, env vars, Claude API usage |
 | 06 | [Agent Console design](06-agent-console.md) | Listing `.claude/agents`, chat, `propose_change`, owner approves the diff → commit to `main` → Netlify redeploy; runtime newsroom prompts |
-| 07 | [Security](07-agent-console-security.md) | One owner login with password re-entry before Approve, one-repo token, path allow-list, no browser secrets, rate limits, prompt injection from news |
+| 07 | [Security](07-agent-console-security.md) | Supabase sign-in with step-up (fresh code or sign-in) before Approve (doc 11), one-repo token, path allow-list, no browser secrets, rate limits, prompt injection from news |
 | 08 | [Long-running jobs](08-long-running-jobs.md) | Scheduled (30 s) → background (15 min) ingest; polling; idempotency |
 | 09 | [Testing and accessibility](09-testing-accessibility.md) | ADA Title II / WCAG baseline, fixtures instead of live APIs, a11y checks |
-| — | [Expert roster (agent team)](expert-roster.md) | The 12 agents that design, build, test, deploy and run the console; shared skills matrix; architecture decision check |
+| — | [Expert roster (agent team)](expert-roster.md) | The 13 agents that design, build, test, deploy and run the console; shared skills matrix; architecture decision check |
 | — | [Agent brains](agent-brains.md) | Each agent's first name, model (opus / sonnet / haiku) and why, personality, and knowledge folder |
+| 11 | [Accounts and sign-in: Supabase Auth](11-supabase-auth.md) | Sign-up, password and Google login, forgot password, `profiles` roles + RLS, every-request token check, step-up before Approve, sessions, env vars, failure modes |
 | 10 | [Sources and open questions](10-sources-and-open-questions.md) | URLs, discrepancies, unverified claims, owner decisions, open questions |
 | — | [Test plan: Approve security](test-plans/console-approve-security.md) | Tests the build must pass before the Agent Console goes live (stale commits, double clicks, allow-list, kill switch, AI spend cap) |
 | — | [Status](status.md) | What's done, in progress, blocked, and waiting on the owner |
@@ -30,7 +31,7 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 
 ## Headline findings
 
-1. **Keys needed:** Claude (Anthropic API key), Resend (free email key), FRED (free key), GitHub (fine-grained token, this repo only); optional OpenAlex key and VAPID push keys. **GDELT needs no key.** All secrets live in Netlify env vars and are used only inside Functions.
+1. **Keys needed:** Claude (Anthropic API key), Resend (free email key), FRED (free key), GitHub (fine-grained token, this repo only); optional OpenAlex key and VAPID push keys; Supabase project URL + publishable key (not secrets) for sign-in, and never the Supabase secret key (doc 11). **GDELT needs no key.** All secrets live in Netlify env vars and are used only inside Functions.
 2. **News source: GDELT DOC 2.0**, which is free and near-real-time with coverage-volume timelines for spike detection. **NewsAPI.org's free plan is unusable** (24 h delay, dev-only terms).
 3. **GDELT's rate limit (~1 request/5 s, enforced unpredictably) drives the design:** ≤ 5 requests per 30-minute run (two beat-group queries, one national-outlets query, two volume checks), backoff on 429, and a "feed delayed" UI state.
 4. **Reporters are discovered, not just loaded:** GDELT has no bylines, so the app reads bylines from the pages of high-scoring stories and builds a reporter file that grows with every story. It stores no emails or phone numbers.
@@ -42,11 +43,12 @@ Each claim is tagged **[V]** verified in primary docs, **[V2]** reputable second
 
 ## Suggested build order
 
-1. Scaffold + Netlify site + PWA shell + owner login + CI (unit + axe).
-2. Beats config + GDELT ingest job with fixtures, then live; Today list.
-3. Haiku scoring + clustering + spike detection.
-4. Faculty CSV/Excel upload + Media-ready curation; expert matching; optional OpenAlex enrichment.
-5. Byline extraction + reporter file + suggestions (*New* / *Cultivating*).
-6. Pitch drafting (Sonnet) + copy-to-clipboard.
-7. Morning + afternoon email digests + inbox; Sunday Wrap-up with push-aheads; optional instant email / push.
-8. Agent Console → proposals → owner approves → commit to `main` → production deploy. (The 12 agents and 20 skills already exist in `.claude/`; see the root `CLAUDE.md`.)
+1. Scaffold + Netlify site + PWA shell + CI (unit + axe).
+2. Supabase project + Google client + migration + auth helper (`supabase/migrations/`, `_lib/supabase-auth.mts`, sign-in screens, `/no-access`; owner promotes themself to `super_admin` by SQL; doc 11).
+3. Beats config + GDELT ingest job with fixtures, then live; Today list.
+4. Haiku scoring + clustering + spike detection.
+5. Faculty CSV/Excel upload + Media-ready curation; expert matching; optional OpenAlex enrichment.
+6. Byline extraction + reporter file + suggestions (*New* / *Cultivating*).
+7. Pitch drafting (Sonnet) + copy-to-clipboard.
+8. Morning + afternoon email digests + inbox; Sunday Wrap-up with push-aheads; optional instant email / push.
+9. Agent Console → proposals → owner approves → commit to `main` → production deploy. (The 13 agents and 22 skills already exist in `.claude/`; see the root `CLAUDE.md`.)

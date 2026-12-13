@@ -85,7 +85,9 @@ Scheduled functions are capped at **30 s** **[V]** and GDELT wants ≥ 5 s betwe
 
 ## 6. Cost and abuse guards for jobs **[R]**
 
-One active job per user per type; daily token budget (doc 07); show estimated cost internally only; log `usage` from each response for reporting.
+One active job per user per type, where **user = the `super_admin`'s Supabase user id (`sub`)** (2026-12-13, doc 11); a plain `user` cannot start jobs at all. Scheduled jobs (ingest, digests, Wrap-up) have no user and keep their per-slot run locks. Daily token budget (doc 07); show estimated cost internally only; log `usage` from each response for reporting **[R]**.
+
+**Job auth is unchanged [R]:** the sync start function checks the caller (now the Supabase bearer token + `super_admin` role, doc 11 §3e) before creating the job; the background function itself is never called with a user token. It runs only if a `queued` job record exists, it wins the claim, and `X-Job-Auth = HMAC(SESSION_SECRET, "job:"+id)` matches (M1). So a paused or down Supabase project does not stop scheduled ingest, digests or the Wrap-up (doc 11 §10).
 
 ## 7. To benchmark before committing the design
 
