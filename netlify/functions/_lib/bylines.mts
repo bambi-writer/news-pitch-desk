@@ -4,8 +4,8 @@
 // Stores only name + outlet; no article text, no contact details. Fetched text is untrusted.
 export const MAX_BYTES = 1_000_000;
 export const TIMEOUT_MS = 5000;
-export const MAX_REDIRECTS = 3;
-const UA = "news-pitch-desk/1.0 (byline reader)";
+export const MAX_REDIRECTS = 2; // Ruby B3: every Location is fully re-checked
+const UA = "news-pitch-desk/1.0"; // generic: no email, no personal details
 
 export function outletDomains(outlets: Record<string, unknown>): string[] {
   const out: string[] = [];
@@ -14,7 +14,8 @@ export function outletDomains(outlets: Record<string, unknown>): string[] {
 }
 export function domainAllowed(host: string, allowed: string[]): boolean {
   host = host.toLowerCase();
-  if (/^[\d.]+$/.test(host) || host.includes(":") || host === "localhost") return false;
+  if (/^[\d.]+$/.test(host) || host.includes(":") || host.startsWith("[") || host === "localhost" || !host.includes(".")) return false;
+  if (/\.(local|internal|localhost|netlify\.app)$/.test(host)) return false;
   return allowed.some((d) => host === d || host.endsWith("." + d));
 }
 export function checkUrl(raw: string, allowed: string[]): URL | null {
@@ -52,23 +53,34 @@ async function readCapped(res: Response, cap: number): Promise<string | null> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+// robots.txt: one fetch per domain per day, cached in Blobs (Ruby B3). Fails closed: any error other than 404/410 means no byline.
+export interface RobotsCache { store: any; day: string }
+async function robotsVerdict(u: URL, get: (x: URL) => Promise<Response>, cache?: RobotsCache): Promise<boolean> {
+  const key = cache ? `robots/${u.hostname}/${cache.day}` : null;
+  let txt: string | null = null; let known = false;
+  if (cache && key) { const c = await cache.store.getWithMetadata(key, { type: "json" }); if (c?.data) { txt = c.data.text; known = true; if (c.data.blocked) return false; } }
+  if (!known) {
+    let r: Response;
+    try { r = await get(new URL("/robots.txt", u)); } catch { if (cache && key) await cache.store.setJSON(key, { blocked: true, text: "" }, {}); return false; }
+    if (r.status === 404 || r.status === 410) { await r.body?.cancel(); txt = ""; }
+    else if (r.status === 200 && /text\//i.test(r.headers.get("content-type") ?? "")) { txt = await readCapped(r, 200_000); if (txt === null) txt = "User-agent: *\nDisallow: /"; }
+    else { await r.body?.cancel(); if (cache && key) await cache.store.setJSON(key, { blocked: true, text: "" }, {}); return false; }
+    if (cache && key) await cache.store.setJSON(key, { text: txt }, {});
+  }
+  return robotsAllows(txt ?? "", u.pathname);
+}
+
 export type FetchResult = { ok: true; html: string } | { ok: false; reason: string };
 
 // `devBase`: in local dev only, pass upstreamBase("articles"); the request goes to `${devBase}${pathname}` after the same checks.
-export async function fetchArticle(rawUrl: string, { allowed, fetchImpl = fetch, devBase, checkRobots = true }: { allowed: string[]; fetchImpl?: typeof fetch; devBase?: string; checkRobots?: boolean }): Promise<FetchResult> {
+export async function fetchArticle(rawUrl: string, { allowed, fetchImpl = fetch, devBase, checkRobots = true, robotsCache }: { allowed: string[]; fetchImpl?: typeof fetch; devBase?: string; checkRobots?: boolean; robotsCache?: RobotsCache }): Promise<FetchResult> {
   let u = checkUrl(rawUrl, allowed);
   if (!u) return { ok: false, reason: "url not allowed" };
   const host = u.hostname;
   const target = (x: URL) => (devBase ? devBase.replace(/\/$/, "") + x.pathname + x.search : x.toString());
   const get = (x: URL) => fetchImpl(target(x), { redirect: "manual", headers: { "User-Agent": UA, Accept: "text/html" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
   try {
-    if (checkRobots) {
-      const r = await get(new URL("/robots.txt", u));
-      if (r.status === 200 && /text\/plain|text\/html/i.test(r.headers.get("content-type") ?? "")) {
-        const txt = await readCapped(r, 200_000);
-        if (txt !== null && !robotsAllows(txt, u.pathname)) return { ok: false, reason: "blocked by robots.txt" };
-      } else await r.body?.cancel();
-    }
+    if (checkRobots && !(await robotsVerdict(u, get, robotsCache))) return { ok: false, reason: "blocked by robots.txt" };
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const res = await get(u);
       if (res.status >= 300 && res.status < 400) {
@@ -96,9 +108,9 @@ const WIRE = /^(associated press|ap|reuters|bloomberg news|afp)$/i;
 
 export function normalizeAuthors(raw: string): { people: string[]; wire: boolean } {
   let wire = false; const people: string[] = [];
-  for (let part of decode(raw).replace(/^\s*by\s+/i, "").split(/\s*(?:,|;|\band\b|&|\|)\s*/i)) {
+  for (let part of decode(raw).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").slice(0, 400).replace(/^\s*by\s+/i, "").split(/\s*(?:,|;|\band\b|&|\|)\s*/i)) {
     part = part.replace(/\s+/g, " ").trim().replace(/^by\s+/i, "");
-    if (!part || part.length > 60 || /[<>@/\d]/.test(part)) continue;
+    if (!part || part.length > 100 || /[<>@/\d]/.test(part)) continue;
     if (WIRE.test(part)) { wire = true; continue; }
     const particles = /^(de|del|da|di|la|le|van|von|der|bin|al|st\.?)$/i;
     if (!part.split(" ").every((w) => /^\p{Lu}/u.test(w) || particles.test(w))) continue; // "Ignore previous instructions" fails here

@@ -51,7 +51,8 @@ test("security headers", () => {
   const h = headers["/*"];
   assert.equal(h["X-Robots-Tag"], "noindex");
   assert.equal(h["X-Content-Type-Options"], "nosniff");
-  assert.equal(h["Referrer-Policy"], "strict-origin-when-cross-origin");
+  assert.equal(h["Referrer-Policy"], "same-origin"); // doc 07 section 6 (B15)
+  assert.equal(h["Permissions-Policy"], "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   assert.ok(h["Permissions-Policy"]);
   assert.equal(headers["/sw.js"]["Cache-Control"], "no-cache");
   assert.equal(headers["/manifest.webmanifest"]["Cache-Control"], "no-cache");

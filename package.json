@@ -4,9 +4,12 @@
   "private": true,
   "type": "module",
   "description": "News Pitch Desk: single-user newsjacking PWA on Netlify.",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "build": "node scripts/build-agents.mjs && node scripts/build-pages.mjs && node scripts/bundle.mjs",
+    "build": "node scripts/check-build-env.mjs && node scripts/build-agents.mjs && node scripts/build-pages.mjs && node scripts/bundle.mjs && node scripts/scan-public.mjs",
+    "pretest": "node scripts/build-agents.mjs",
     "test": "node --test \"tests/unit/**/*.test.mjs\"",
     "test:e2e": "node --test \"tests/e2e/**/*.test.mjs\"",
     "dev:mock": "node scripts/dev-mock.mjs"

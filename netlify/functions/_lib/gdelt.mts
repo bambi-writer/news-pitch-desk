@@ -1,9 +1,9 @@
 // GDELT DOC 2.0 client (doc 02). No key. Pure parsing + paced, injectable fetch.
-// Rules: <= 5 requests per scan, >= 6 s apart, content-type checked (errors can be HTTP 200 HTML),
+// Rules: <= 3 requests per scan, >= 6 s apart, content-type checked (errors can be HTTP 200 HTML),
 // stop the scan on 429 / non-JSON and report "News feed delayed". Credit: GDELT Project, https://www.gdeltproject.org/
 export const GDELT_ORIGIN = "https://api.gdeltproject.org";
 export const DOC_PATH = "/api/v2/doc/doc";
-export const MAX_REQUESTS_PER_SCAN = 5;
+export const MAX_REQUESTS_PER_SCAN = 3; // Onyx A1: 2 ArtList groups + 1 rotating (national ArtList or one TimelineVol); 3 x 6 s gaps keeps a scan near 20 s
 export const MIN_GAP_MS = 6000;
 export const BACKOFF_MINUTES = [30, 60, 120];
 export const ATTRIBUTION = { text: "News signals: GDELT Project", url: "https://www.gdeltproject.org/" };

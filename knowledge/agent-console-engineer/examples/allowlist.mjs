@@ -16,7 +16,8 @@ const DENY = [
   /^docs\/test-plans\//i,
   // Supabase Auth round (security review R7, 2026-12-13): migrations, the auth design doc, setup how-tos,
   // the security rules page and the auth screens are never agent-editable. Matched case-insensitively.
-  /^supabase\//i, /^docs\/11-[^/]*$/i, /^docs\/how-to-[^/]*$/i,
+  // Prefix forms (main-session ruling 2026-12-13, Topaz finding C9-16): also deny FOLDERS named docs/11-* and docs/how-to-*.
+  /^supabase\//i, /^docs\/11-/i, /^docs\/how-to-/i,
   /^docs\/security-rules-and-env-vars\.md$/i, /^docs\/auth-screens\.md$/i,
 ];
 

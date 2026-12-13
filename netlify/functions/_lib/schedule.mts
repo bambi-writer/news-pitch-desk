@@ -25,5 +25,5 @@ export function ingestDue(now: Date = new Date(), opts: { everyMin?: number; ove
   const overnightHourly = opts.overnightHourly ?? OVERNIGHT_HOURLY;
   const { hour, minute } = etParts(now);
   const step = overnightHourly && isOvernight(hour) ? Math.max(every, 60) : every;
-  return minute % step === 0 || (step === 60 && minute < 30 && false);
+  return minute % step === 0;
 }

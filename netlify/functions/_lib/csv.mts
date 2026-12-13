@@ -3,11 +3,19 @@
 // Faculty contact fields are returned to the caller for Blobs only; never log rows.
 
 export const MAX_BYTES = 1_000_000;
-export const MAX_ROWS = 2000;
-export const MAX_COLS = 20;
-export const MAX_CELL = 2000;
+export const MAX_ROWS = 5000;
+export const MAX_COLS = 30;
+export const MAX_CELL = 1000;
 
 export class CsvError extends Error {}
+
+/** Strict UTF-8 decode of the bytes actually read (Ruby B4): invalid sequences and NUL reject the file; BOM is stripped. */
+export function decodeUtf8(bytes: Uint8Array): string {
+  if (bytes.byteLength > MAX_BYTES) throw new CsvError("File is larger than 1 MB");
+  let t: string;
+  try { t = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes); } catch { throw new CsvError("File is not valid UTF-8 text"); }
+  return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t;
+}
 
 export function parseCsv(text: string): string[][] {
   if (typeof text !== "string") throw new CsvError("CSV must be text");
@@ -64,9 +72,10 @@ export function parseTable(text: string): { header: string[]; records: Record<st
   return { header, records };
 }
 
-// Export side: a cell starting with = + - @ (or tab/CR) can run as a formula in Excel. Strip those leading characters.
+// Export side: a cell starting with = + - @ (or tab/CR) can run as a formula in Excel. Prefix a single quote (Ruby B4); never strip.
 export function safeCell(v: unknown): string {
-  let s = String(v ?? "").replace(/^[=+\-@\t\r]+/, "");
+  let s = String(v ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   if (/[",\n\r]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
   return s;
 }
@@ -74,58 +83,68 @@ export function toCsv(header: string[], rows: Record<string, unknown>[]): string
   return [header.map(safeCell).join(","), ...rows.map((r) => header.map((h) => safeCell(r[h])).join(","))].join("\n") + "\n";
 }
 
-const EXPERT_COLS = ["name", "title", "department", "profile_url", "email", "phone", "expertise", "beats", "media_ready", "media_bio", "notes"];
-const REPORTER_COLS = ["name", "outlet", "domain", "beats", "role", "notes"];
+// Header must match docs/templates/experts-template.csv (plus rank and media_trained, owner 2026-12-12 FAU policy).
+export const EXPERT_COLS = ["name", "title", "rank", "department", "profile_url", "email", "phone", "expertise", "beats", "media_ready", "media_trained", "media_bio", "notes"];
+export const REPORTER_COLS = ["name", "outlet", "domain", "beats", "role", "notes"];
+const CONTACT_COL = /^(e-?mail|phone|mobile|cell|tel|telephone|twitter|x|linkedin|facebook|instagram|bluesky|threads|social|handle)\b/i;
 const split = (s: string) => s.split(/[;|]/).map((x) => x.trim()).filter(Boolean);
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
-export const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export interface Rejected { row: number; reason: string }
+// rejected[] carries the row number and a fixed reason CODE only; never cell contents (Ruby B4).
+export interface Rejected { row: number; code: string }
+const yn = (v: string, dflt = "no") => { const x = (v || dflt).toLowerCase(); return x === "yes" || x === "no" ? x === "yes" : null; };
 
-export function validateExperts(text: string, { beatIds }: { beatIds: string[] }) {
+function table(text: string, known: string[]) {
   const { header, records } = parseTable(text);
   if (!header.includes("name")) throw new CsvError("Missing required column: name");
-  const ok: Record<string, unknown>[] = []; const rejected: Rejected[] = []; const seen = new Set<string>();
-  records.forEach((r, idx) => {
-    const row = idx + 2;
-    if (!r.name) return void rejected.push({ row, reason: "Name is missing" });
-    const id = slug(r.name);
-    if (!id) return void rejected.push({ row, reason: "Name has no letters" });
-    if (seen.has(id)) return void rejected.push({ row, reason: "Duplicate name" });
-    const beats = split(r.beats ?? "");
-    const bad = beats.filter((b) => !beatIds.includes(b));
-    if (bad.length) return void rejected.push({ row, reason: `Unknown beat: ${bad[0]}` });
-    if (r.email && !EMAIL.test(r.email)) return void rejected.push({ row, reason: "Email looks wrong" });
-    if (r.profile_url && !/^https:\/\//i.test(r.profile_url)) return void rejected.push({ row, reason: "Profile link must start with https://" });
-    const mr = (r.media_ready || "no").toLowerCase();
-    if (!["yes", "no"].includes(mr)) return void rejected.push({ row, reason: "media_ready must be yes or no" });
-    seen.add(id);
-    ok.push({
-      id, name: r.name, title: r.title ?? "", department: r.department ?? "", profileUrl: r.profile_url ?? "",
-      email: r.email ?? "", phone: r.phone ?? "", expertise: split(r.expertise ?? ""), beats,
-      mediaReady: mr === "yes", mediaBio: r.media_bio ?? "", notes: r.notes ?? "",
-    });
-  });
-  return { records: ok, rejected, columns: EXPERT_COLS };
+  const unknownColumns = header.filter((h) => h && !known.includes(h)); // reported by name only; their data is dropped
+  return { records, unknownColumns };
 }
 
-// Reporter file: names, outlets, beats and the owner's notes only. No emails or phones are read, even if the columns exist.
+export function validateExperts(text: string, { beatIds }: { beatIds: string[] }) {
+  const { records, unknownColumns } = table(text, EXPERT_COLS);
+  const ok: Record<string, unknown>[] = []; const rejected: Rejected[] = []; const seen = new Set<string>();
+  records.forEach((r, idx) => {
+    const row = idx + 2; const no = (code: string) => void rejected.push({ row, code });
+    if (!r.name) return no("missing_name");
+    const id = slug(r.name);
+    if (!id) return no("bad_name");
+    if (seen.has(id)) return no("duplicate");
+    const beats = split(r.beats ?? "");
+    if (beats.some((b) => !beatIds.includes(b))) return no("unknown_beat");
+    if (r.email && !EMAIL.test(r.email)) return no("bad_email");
+    if (r.profile_url && !/^https:\/\//i.test(r.profile_url)) return no("bad_url");
+    const mr = yn(r.media_ready); const mt = yn(r.media_trained);
+    if (mr === null || mt === null) return no("bad_yes_no");
+    seen.add(id);
+    ok.push({
+      id, name: r.name, title: r.title ?? "", rank: r.rank ?? "", department: r.department ?? "", profileUrl: r.profile_url ?? "",
+      email: r.email ?? "", phone: r.phone ?? "", expertise: split(r.expertise ?? ""), beats,
+      mediaReady: mr, mediaTrained: mt, mediaBio: r.media_bio ?? "", notes: r.notes ?? "",
+    });
+  });
+  return { records: ok, rejected, unknownColumns };
+}
+
+// Reporter file: names, outlets, beats and the owner's notes only. Contact and social columns are dropped, never stored.
 export function validateReporters(text: string, { beatIds }: { beatIds: string[] }) {
   const { header, records } = parseTable(text);
   if (!header.includes("name")) throw new CsvError("Missing required column: name");
+  const contactColumnsDropped = header.some((h) => CONTACT_COL.test(h));
+  const unknownColumns = header.filter((h) => h && !REPORTER_COLS.includes(h) && !CONTACT_COL.test(h));
   const ok: Record<string, unknown>[] = []; const rejected: Rejected[] = []; const seen = new Set<string>();
   records.forEach((r, idx) => {
-    const row = idx + 2;
-    if (!r.name) return void rejected.push({ row, reason: "Name is missing" });
+    const row = idx + 2; const no = (code: string) => void rejected.push({ row, code });
+    if (!r.name) return no("missing_name");
     const domain = (r.domain ?? "").toLowerCase().replace(/^www\./, "");
-    if (domain && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) return void rejected.push({ row, reason: "Domain looks wrong" });
+    if (domain && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) return no("bad_domain");
     const beats = split(r.beats ?? "");
-    const bad = beats.filter((b) => !beatIds.includes(b));
-    if (bad.length) return void rejected.push({ row, reason: `Unknown beat: ${bad[0]}` });
+    if (beats.some((b) => !beatIds.includes(b))) return no("unknown_beat");
     const id = `${slug(r.name)}@${domain || slug(r.outlet ?? "") || "unknown"}`;
-    if (seen.has(id)) return void rejected.push({ row, reason: "Duplicate reporter" });
+    if (seen.has(id)) return no("duplicate");
     seen.add(id);
     ok.push({ id, name: r.name, outlet: r.outlet ?? "", domain, beats, role: r.role ?? "", notes: r.notes ?? "" });
   });
-  return { records: ok, rejected, columns: REPORTER_COLS };
+  return { records: ok, rejected, unknownColumns, contactColumnsDropped };
 }

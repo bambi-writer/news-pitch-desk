@@ -17,7 +17,8 @@ const DENY: readonly RegExp[] = [
   // QA test plans (owner decision 2026-12-13).
   /^docs\/test-plans\//i,
   // R7 (2026-12-13): migrations, auth design doc, how-tos, security rules page, auth screens.
-  /^supabase\//i, /^docs\/11-[^/]*$/i, /^docs\/how-to-[^/]*$/i,
+  // Prefix forms (main-session ruling 2026-12-13, Topaz finding C9-16): also deny FOLDERS named docs/11-* and docs/how-to-*.
+  /^supabase\//i, /^docs\/11-/i, /^docs\/how-to-/i,
   /^docs\/security-rules-and-env-vars\.md$/i, /^docs\/auth-screens\.md$/i,
 ];
 
