@@ -49,11 +49,11 @@ One shared helper runs on **every** `/api/*` request except the public health/fo
 | Step | Check | Fails with |
 |---|---|---|
 | 1. Token | `Authorization: Bearer <access token>` only. Never a cookie, query string or body field; never logged | 401 |
-| 2. Verify locally | Signature via the project's JWKS (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`, cached) or supabase-js `getClaims()`; **allow-listed algorithms only** (asymmetric; which one the project uses is **[U]**); `iss === <SUPABASE_URL>/auth/v1`, `aud === "authenticated"`, `exp` in the future (≤ 60 s skew), `sub` a UUID, `session_id` present **[V claim names]**. A JWKS fetch failure refuses the request | 401 |
+| 2. Verify locally | Signature via the project's JWKS (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`, cached) or supabase-js `getClaims()`; **allow-listed algorithms only: ES256 (recommended) or RS256; HS256 is rejected**, so the owner migrates the project to asymmetric signing keys and revokes the legacy secret; `iss === <SUPABASE_URL>/auth/v1`, `aud === "authenticated"`, `exp` in the future (≤ 60 s skew), `sub` a UUID, `session_id` present **[V claim names]**. A JWKS fetch failure refuses the request | 401 |
 | 3. Role | `GET <SUPABASE_URL>/rest/v1/profiles?select=role&id=eq.<sub>` with `apikey: SUPABASE_PUBLISHABLE_KEY` and the **user's own** Bearer token, so RLS applies. Exactly one row with `role = 'super_admin'` for **every data endpoint** (stories, faculty, reporters, pitches, digests, jobs) **and every console endpoint**. Read on every request, not cached, so a demotion takes effect at once. Never from the JWT's `user_metadata` | 403 "no access yet" |
 | 4. Revocation | **Chat, step-up, approve and reject** also call `getUser()` (`GET /auth/v1/user`), which fails once the session is signed out or revoked. Other endpoints accept a signed-out token until it expires (access-token lifetime, see §10) | 401 |
 | 5. Two-step login | Option A (preferred): a `super_admin` token must have `aal === "aal2"` **[V claim]**; an `aal1` admin is sent to finish two-step login | 403 "finish two-step login" |
-| 6. Timeouts | **30 min idle / 12 h absolute, enforced here** because Supabase's time-box and inactivity timeout are **Pro-plan only [V]**. Blobs `sessions/<session_id>` `{sub, firstSeen, lastSeen, ended}` (strong read). Idle: `now − lastSeen > 30 min` → mark `ended`. Absolute: the earlier of the first sign-in `amr` timestamp and `firstSeen`, plus 12 h → `ended` (whether the `amr` timestamp survives refreshes is **[U]**, hence the `firstSeen` backstop). An `ended` session id is never revived: the person signs in again, which creates a new `session_id`. `lastSeen` writes are throttled to about one a minute **[R]** | 401 "sign in again" |
+| 6. Timeouts | **30 min idle / 12 h absolute, enforced here** because Supabase's time-box and inactivity timeout are **Pro-plan only [V]**. Blobs `sessions/<session_id>` `{sub, firstSeen, lastSeen, ended}` (strong read). Idle: `now − lastSeen > 30 min` → mark `ended`. Absolute: the earlier of the **oldest** primary sign-in `amr` timestamp (`password`, `oauth`) and `firstSeen`, plus 12 h; no sign-in entry → refuse → `ended` (whether the `amr` timestamp survives refreshes is **[U]**, hence the `firstSeen` backstop). An `ended` session id is never revived: the person signs in again, which creates a new `session_id`. `lastSeen` writes are throttled to about one a minute **[R]** | 401 "sign in again" |
 | 7. Sign out everyone | A Blobs `auth/not-before` timestamp: any session whose `firstSeen` is earlier is refused. Setting it signs everyone out of our Functions at once, without the Supabase secret key (finding H2) **[R]** | 401 |
 
 The helper returns `{userId: sub, role, sessionId, aal}`; nothing else from the token is trusted. Supabase access tokens usually last 5 min to 1 h (default 1 h) **[V]**; we recommend about 10-15 min **[R; U: minimum the dashboard allows]**.
@@ -80,7 +80,7 @@ The token is **≥ 256 bits random, single-use, TTL ≤ 5 min**, stored in the `
 
 ### 3.5 Where the browser keeps the session (open for security review)
 
-supabase-js keeps the session (access **and refresh** token) in `localStorage` by default **[U: widely documented, not re-checked 2026-12-13]**. That conflicts with the old rule that no session secret lives in `localStorage` (condition C3): any script that runs in our origin (XSS, a compromised dependency) could read the refresh token and keep the session alive elsewhere. **Ruby to decide:**
+supabase-js keeps the session (access **and refresh** token) in `localStorage` by default (key `supabase.auth.token`; knowledge/supabase-auth-engineer/docs/supabase-js-auth-methods.md, from the auth-js source). That conflicts with the old rule that no session secret lives in `localStorage` (condition C3): any script that runs in our origin (XSS, a compromised dependency) could read the refresh token and keep the session alive elsewhere. **Ruby to decide:**
 
 | Option | For | Against |
 |---|---|---|
@@ -91,7 +91,7 @@ Whichever is chosen, idle/absolute timeouts (§3.2), `getUser()` on sensitive en
 
 ### 3.6 Sign out
 
-The browser calls `supabase.auth.signOut()` (scope `local` vs `global` **[U default]**) and forgets the token. Chat, step-up, approve and reject see the sign-out at once through `getUser()`; other endpoints accept the old access token until it expires. No cookies are set, so there is nothing to clear on the server.
+The browser calls `supabase.auth.signOut()` (default scope is `global`, every device; a "this device only" button would use `local`; choice for Diamond and Ruby) and forgets the token. Supabase cannot revoke an access token before it expires. Chat, step-up, approve and reject see the sign-out at once through `getUser()`; other endpoints accept the old access token until it expires. No cookies are set, so there is nothing to clear on the server.
 
 ### 3.7 Accountability
 
