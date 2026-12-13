@@ -8,11 +8,11 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
   - one login for the app and the Agent Console, with the password typed again before every Approve;
   - sessions end after 30 minutes idle or 12 hours;
   - agents can only propose text files (no images), and can't touch the decision docs;
-  - at most 20 approved changes a day;
+  - at most 10 approved changes a month (changed 2026-12-13 from 20 a day, because each site update uses 15 of the 300 free monthly Netlify credits); only changes that go live count;
   - an approved change is saved only if nobody changed the file since the owner looked at it, and never twice;
   - the console off-switch no longer locks the owner out of the app;
   - when the $10 monthly AI limit is reached, the app says "AI paused: monthly limit reached" instead of retrying.
-  Updated: docs 05, 06, 07, 10, the docs index, the team's knowledge notes and worked examples, and five shared skills. Example tests: 132 run, 131 pass, 0 fail, 1 skipped (the axe check, which needs `AXE_PATH`).
+  Updated: docs 05, 06, 07, 10, the docs index, the team's knowledge notes and worked examples, and five shared skills. Example tests: 138 run, 137 pass, 0 fail, 1 skipped (the axe check, which needs `AXE_PATH`).
 - **Test plan written:** [test-plans/console-approve-security.md](test-plans/console-approve-security.md), the checklist the build must pass before the console goes live.
 - Owner decisions of 2026-12-13 recorded in doc 10 §4 (news feed delayed, one login, $10 cap, console safety settings).
 
@@ -22,7 +22,7 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
 
 ## Blocked / needs checking
 
-- **Security expert's final re-review: done (2026-12-13), approve with conditions.** All six follow-ups applied by Topaz; test plan completed and passed by Quartz. Daily cap: only changes that go live count (owner 2026-12-13); Topaz added the release logic and Opal synced the skills and notes. Example tests: 131 pass, 1 skipped (axe).
+- **Security expert's final re-review: done (2026-12-13), approve with conditions.** All six follow-ups applied by Topaz; test plan completed and passed by Quartz. Approve cap (now 10 a month): only changes that go live count (owner 2026-12-13); Topaz added the release logic and Opal synced the skills and notes. Example tests: 137 pass, 1 skipped (axe).
 - **[U] Netlify rate-limit question:** whether one rate-limit rule can cover the three login paths. The Netlify documentation site could not be reached from this session. A five-minute test on a preview site settles it, and there is a fallback (one login address) that works either way.
 - **[U] GitHub detail:** the exact error GitHub returns when an agent proposes a new file that someone else created first (probably 422). Checked once against a scratch repository during build.
 

@@ -4,8 +4,8 @@
 // Session, CSRF, step-up token, status lock (pending → committing) and re-validation happen BEFORE this call.
 // Security review 2026-12-13 (item 2, commit-trailer forgery): the summary is sanitised to one short line and
 // the agent name comes from the server-side roster, so model output can never write its own trailer lines.
-// Daily cap (owner 2026-12-13): only changes that go live count. Pass this function's result, and later
-// reconcileProposal's result, to slotAction() in ./daily-cap.mjs: "keep" (committed), "release" (refused or
+// Monthly approve cap (10/month, owner 2026-12-13): only changes that go live count. Pass this function's result,
+// and later reconcileProposal's result, to slotAction() in ./approve-cap.mjs: "keep" (committed), "release" (refused or
 // stale: give the slot back with releaseSlot) or "hold" (5xx/timeout: reconcile decides).
 import { createHash } from "node:crypto";
 import { isAllowedPath } from "./allowlist.mjs";

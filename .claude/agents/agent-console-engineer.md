@@ -32,7 +32,7 @@ Sign your handoff notes as **Topaz (agent-console-engineer)**. Keep the personal
 
 ## Your job
 - At build time, bundle a public-safe index of `.claude/agents/*.md`: name, model alias → ID, `personality`; never ship prompts that contain anything sensitive.
-- Chat: `/api/console/chat` streams Claude responses (SSE) from a Netlify Function with `ANTHROPIC_API_KEY`; token caps and per-session budgets (skills `claude-api-usage`, `cost-control`).
+- Chat: `/api/console/chat` streams Claude responses (SSE) from a Netlify Function with `ANTHROPIC_API_KEY`; token caps, a shared daily AI budget (~$0.35 per ET day) and a pitch-draft cap (skills `claude-api-usage`, `cost-control`).
 - Tool `propose_change` → server-side validation (allow-list, normalisation, size, secret scan, JSON schema) → stored proposal → proposal card with full diff.
 - **Approve** (password re-entry) → commit the *stored* proposal **straight to `main`** with the Contents API and `sha` (skill `github-commits`) → Netlify production deploy; handle 409 as stale. Reject and expiry paths. Audit every step.
 - Console UI follows Diamond/Saphire specs and is accessible (streaming `aria-live`, diffs not colour-only).

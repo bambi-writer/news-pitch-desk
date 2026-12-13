@@ -13,7 +13,7 @@ Written 2026-12-13 for the owner-approved one-login design and security-expert c
 - **Definitions (state these in the build too):**
   - **Idle clock:** the 30-minute idle timer resets on **any authenticated request**, including console chat, not only on Approve.
   - **Proposal TTL:** 24 h from creation; older proposals cannot be approved.
-  - **Daily cap (20):** only **successful commits** count. A slot is **reserved at lock** (`pending → committing`) and **released on refusal or failure** (never reserved-and-leaked). The day is the **America/New_York calendar day**.
+  - **Monthly cap (10, owner 2026-12-13; was 20/day):** only **successful commits** count. A slot is **reserved at lock** (`pending → committing`) and **released on refusal or failure** (never reserved-and-leaked). The month is the **America/New_York calendar month** (counter `approvals/<YYYY-MM>`), rolling at ET midnight on the 1st.
 - Each case lists: **setup → action → expected**. "Audit" means an `audit` entry with actor `owner`, proposal id, path, content hash, outcome, and **no** password, cookie, token or body.
 
 ## Unit level (Node `node:test`, run in CI)
@@ -46,11 +46,11 @@ Existing runnable coverage **(E)**: `knowledge/agent-console-engineer/examples/g
 | C6-6 | **Crash before commit:** left `committing`, GitHub has no matching commit, file still at `baseSha` | Run reconcile | Back to `pending`; a new Approve needs a **new** step-up |
 | C6-7 | Left `committing`, no matching commit, file SHA ≠ `baseSha` | Run reconcile | `stale` |
 | C6-8 | GitHub 502 / timeout on PUT | Approve | Proposal stays `committing`; UI "try again shortly"; reconcile decides (C6-5/6/7); never an automatic second PUT |
-| C6-9 | 20 commits already approved today (ET day) | Approve #21 | Refused with a plain message; no PUT; counter not incremented |
-| C6-10 | 19 committed; two approves race for slot 20 | Both approve | Exactly one reserves the slot and commits; the other is refused; total 20 |
+| C6-9 | 10 commits already approved this month (ET month) | Approve #11 | Refused with a plain message; no PUT; counter not incremented |
+| C6-10 | 9 committed; two approves race for slot 10 | Both approve | Exactly one reserves the slot and commits; the other is refused; total 10 |
 | C6-11 | Approve reserves a slot, then is **refused after lock** (re-validation, GitHub 409/401/403) | Approve | Slot **released**; counter unchanged; a later approve still works |
-| C6-12 | 20 commits at 23:59 ET; clock moves to 00:00:01 ET (next ET day) | Approve | Allowed (counter keyed by ET date, rolls at **ET** midnight, not UTC) |
-| C6-13 | Same, on **DST boundaries** (spring-forward 2027-03-14, a 23-hour day, and fall-back 2026-11-01, a 25-hour day) | Approve around local midnight and around 02:00 | Day key is the ET calendar date; no double-count, no lost reset; a 25-hour day does not allow 40 |
+| C6-12 | 10 commits; clock at 23:59:59 ET on the last day of the month, then 00:00:01 ET on the 1st (e.g. 2026-12-31 → 2027-01-01, and 2027-06-30 → 2027-07-01 in EDT) | Approve | Refused at 23:59:59 ET even though UTC is already the next month; allowed at 00:00:01 ET (counter keyed by ET year-month, rolls at **ET** midnight on the 1st, not UTC). A slot reserved before midnight and released after it is released from the month in its `capKey` |
+| C6-13 | **DST does not move month boundaries:** spring-forward 2027-03-14 (mid-month) and fall-back 2026-11-01 (the 1st, after midnight) | Approve around 02:00 ET on both days, and around ET midnight 2026-10-31 → 11-01 | Month key is the ET calendar month; every instant of 2027-03-14 is March; 01:30 EDT and 01:30 EST on 2026-11-01 are both November; the October → November roll happens at 00:00 EDT (04:00 UTC); no double-count, no lost reset, never more than 10 in a month |
 | C6-14 | Commits that failed (409 stale, 401, 5xx left for reconcile then `pending`/`stale`) | Count | Not counted; only `committed` counts |
 | C6-15 | Proposal created 23 h 59 min ago, then 24 h 00 min 01 s | Approve | First allowed, second refused (**TTL 24 h**); boundary tested with a mock clock |
 | C6-16 | **Idle clock:** session idle 29 min, then a console **chat** request, then 29 more minutes, then approve | Approve | Session still valid (any authenticated request incl. chat reset the idle clock); control: 31 min with no request → 401 |
