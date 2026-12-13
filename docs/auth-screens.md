@@ -1,0 +1,491 @@
+# Auth screens: flows, states and microcopy
+
+Author: Diamond (ux-designer-apple-hig) · 2026-12-13 · Status: draft for Saphire (visuals), Pearl (build), Quartz (tests), Ruby (review).
+Backs the Supabase Auth plan (owner request 2026-12-13). Technical design lives in `docs/11-supabase-auth.md`; this file is screens only.
+
+Evidence tags: **[V]** verified in our knowledge folder, **[R]** recommendation, **[U]** unverified. The Google docs host (developers.google.com) did not resolve from this session, so every Google rule below is **[U]**. To verify, open Google's Sign in with Google branding guidelines and OAuth 2.0 policies pages, and update this file.
+
+## 1. Principles
+
+- One screen, one job. Fewest taps: a returning owner on a phone with a password manager or Google gets in with one or two taps.
+- **Continue with Google and email + password are equal.** Google first on Log in and Create account. Same width, same height, same 44-pt minimum.
+- Buttons are one or two words, verb first, never "OK" [V]. Sentence case. AP style in all copy (numerals for 6-digit, "a.m."/"p.m." in body text, no exclamation marks).
+- Errors sit next to the problem, don't blame, say what to do [V].
+- **Never reveal whether an account exists** (Log in, Create account, Forgot password). Same words, same screen, same timing whenever possible.
+- No alert at launch [V]. Alerts only for sign out and nothing else here. Everything else is inline text or a full screen.
+- The app never sends pitches. The only emails Supabase sends are account emails (confirm, reset) to the person who asked. This is an exception to "the app emails only the owner" and the owner must confirm it (see open questions).
+- Auth screens show no story, faculty, reporter or pitch data, ever, including from cache (see "Cached data" in section 10).
+
+## 2. Screen map
+
+```
+Log in ──► (Google) ──► Google consent ──► /auth/callback ──► role check
+  │                                              │               ├─ super_admin ─► Today
+  ├─ Forgot password? ─► Reset sent ─► (email link) ─► Set new password ─► Today / Log in
+  └─ Create account ─► Check your email ─► (email link) ─► /auth/callback ─► role check
+                                                                  └─ user ─► No access yet
+Anywhere: Session expired ─► Log in (return to where you were)
+Console: Approve ─► Step-up sheet (code) ─► or "Sign in again to approve"
+More: Sign out ─► confirm
+```
+
+Role check outcome:
+
+| Role | Lands on |
+|---|---|
+| `super_admin` | Today (or the page they were on) |
+| `user` | **No access yet** (section 7) |
+| Role lookup fails | "Can't check your access" (section 6, error row), never guess |
+
+## 3. Shared pieces
+
+### Layout (all auth screens)
+- Single column, max width about 420 pt on larger screens, centered. Respect safe areas (`env(safe-area-inset-*)`). No tab bar (not signed in).
+- App name "News Pitch Desk" as a large title or wordmark. Screen title is an `h1`.
+- Fields stacked vertically, 16-pt gaps, each at least 44 pt tall, label always visible above the field (placeholder is a hint, never the label) [V].
+- Primary button full width, 44 pt minimum (aim 50). Secondary actions are text links in a 44-pt-tall hit area.
+- Keyboard does not cover the primary button: scroll the field into view when focused; `scroll-padding-bottom`.
+- No fixed heights, rem-based type, Dynamic Type safe.
+
+### Field specs
+
+| Field | Label | Hint (placeholder) | Attributes |
+|---|---|---|---|
+| Email | Email | name@fau.edu | `type=email`, `autocomplete=username` (Log in) or `email` (Create account), `inputmode=email`, `autocapitalize=none`, `autocorrect=off`, `spellcheck=false` |
+| Password (log in) | Password | none | `type=password`, `autocomplete=current-password`, paste allowed, **Show** toggle |
+| Password (create / reset) | Password | At least 12 characters | `type=password`, `autocomplete=new-password`, paste allowed, **Show** toggle |
+| Code (step-up) | 6-digit code | 123456 | `inputmode=numeric`, `autocomplete=one-time-code`, `pattern=[0-9]*`, `maxlength=6`, paste allowed |
+
+- **Show / Hide** is a button inside the field, `aria-pressed`, VoiceOver label "Show password" / "Hide password", 44-pt target. Paste is never blocked (WCAG 2.2 3.3.8 [V]).
+- Clear (x) button on the email field on iOS style [V]; label "Clear email".
+- Validation timing: validate on submit, and on blur only for format (email shape). Never show an error while the person is still typing the first time.
+
+### Google button (branding) **[U]**
+- Label: "Continue with Google". Google's guidelines allow "Sign in with Google", "Sign up with Google", "Continue with Google" **[U]**. Use "Continue with Google" on both Log in and Create account because it works for both.
+- Use Google's own "G" logo asset and Google's approved button themes (light, dark, neutral) **[U]**. Do not recolor the logo, redraw it, or put it on a busy background. We may not substitute an SF Symbol or our own "G".
+- Keep it the same height as our primary button. Do not make it smaller or dimmer than email sign-in **[U]** (guidelines expect equal prominence).
+- Saphire: the button is a content-layer control, opaque, with a 1-pt border in light mode; it does not use glass. Check the Google asset against dark mode.
+- Accessible name is the visible text: "Continue with Google". The logo is decorative (`alt=""`, `aria-hidden`).
+
+### Divider
+- Between Google and email form: a line with the word "or" (real text). Screen readers read "or" once; mark the lines `aria-hidden`.
+
+### Banners (inline, not alerts)
+- Appear above the form, `role="status"` (info) or `role="alert"` (error), include an icon and text, not colour alone.
+- Offline banner on every auth screen: "You're offline. Connect to sign in." Buttons that need the network stay enabled but, when tapped offline, show the same banner and move focus to it. [R]
+
+## 4. Log in
+
+Route: `/` when signed out, or `/login`.
+
+```
+┌──────────────────────────────────────┐
+│ News Pitch Desk                      │
+│ Log in                               │  h1
+│                                      │
+│ [G  Continue with Google          ]  │  44+ pt
+│                                      │
+│ ───────────── or ─────────────       │
+│                                      │
+│ Email                                │
+│ [ name@fau.edu                    ]  │
+│ Password                             │
+│ [ ••••••••••••            Show ]     │
+│                                      │
+│ [ Log in                          ]  │  primary
+│                                      │
+│ Forgot password?                     │  link, 44 pt
+│ New here? Create account             │  link, 44 pt
+└──────────────────────────────────────┘
+```
+
+Order and focus: heading, Google, email, password, Log in, Forgot password?, Create account. Initial focus on the heading for screen readers; do not auto-open the keyboard (avoids a jump on phones) [R].
+
+### States
+
+| State | What the owner sees | Copy | Notes |
+|---|---|---|---|
+| Idle | Form as above | Title "Log in" | |
+| Submitting | Log in button shows spinner, disabled, fields stay editable-looking but read-only | Button: "Logging in…" | `aria-busy`; announce nothing extra |
+| Wrong email or password, or no such account | Inline error under the form (not per field) | **"Email or password didn't work. Check them and try again."** | Exactly the same text for unknown email, wrong password, and Google-only account. Focus moves to the error. Password field cleared, email kept. Don't say which is wrong |
+| Email not confirmed | Same screen | **"Email or password didn't work. Check them and try again."** plus below it: "Haven't confirmed your email? Check your inbox." | Supabase returns a distinct "email not confirmed" error **[U]**. We deliberately show the same main text. The extra line is generic and shown for every failure, so it doesn't reveal anything [R] |
+| Too many tries | Inline error, button disabled for the wait | **"Too many tries. Wait a minute, then try again."** | Supabase rate limits sign-ins **[U]**. Not an account-specific message |
+| Invalid email format | Inline, under the Email field | "Enter an email like name@fau.edu." | Format only. `aria-invalid`, `aria-describedby` |
+| Empty field | Inline, under the field | "Enter your email." / "Enter your password." | |
+| Offline | Offline banner | "You're offline. Connect to sign in." | |
+| Service down or paused | Inline error | **"Can't reach sign-in right now. Try again in a few minutes."** | Free Supabase projects pause after about 7 days idle **[U]**; login then fails until restored. Digests still send. Don't mention Supabase to the owner on this screen. Admin hint is in the how-to doc, not here |
+| Already signed in | Redirect | none | Go to Today or the saved page |
+| Returned after Session expired | Info banner | "You were signed out. Log in to continue." | See section 9 |
+| Came from a reset | Success banner | "Password updated. Log in with your new password." | See section 6 |
+
+### Accessibility
+- VoiceOver labels: Google button "Continue with Google, button". Email "Email, text field". Password "Password, secure text field". Show toggle "Show password, toggle button, off". Log in "Log in, button". Links "Forgot password?, link" and "Create account, link".
+- Error text is tied to the form with `aria-describedby` on both fields, and an error summary with `role="alert"` receives focus on failed submit (WCAG 3.3.1) [V].
+- All targets 44 × 44 pt minimum, including links and the Show toggle (WCAG 2.5.8 needs 24; we aim for 44) [V].
+- Autofill and password managers must work: correct `autocomplete` values, a real `<form>`, real `<button type=submit>`; Enter submits.
+- Contrast 4.5:1 for text, 3:1 for field borders, checked in light and dark.
+- Respect `prefers-reduced-motion`; spinner has a text equivalent.
+
+## 5. Create account
+
+Route: `/signup`.
+
+Copy rule: new accounts get **no access** until the owner promotes them. Say so up front so nobody is surprised. Wording is plain: "This app is for FAU media relations. New accounts need approval before they can see anything." **[R]**
+
+```
+Create account                      h1
+[G  Continue with Google           ]
+────────── or ──────────
+Email
+[                                  ]
+Password           (At least 12 characters)
+[ ••••••••••••••         Show ]
+  ✓ 12 or more characters           ← live checklist, text + icon
+[ Create account                   ]
+Already have an account? Log in
+Footnote: New accounts need approval before they can see anything.
+```
+
+### Password rules **[R]** (confirm against Supabase settings)
+- Minimum 12 characters. Maximum 64 or more; don't truncate. Allow spaces, paste and password managers.
+- No forced mix of symbols or capitals. Supabase's default minimum is 6 and extra requirements are configurable **[U]**; set the Supabase minimum to match this screen so the server and the screen never disagree.
+- Optional: block known-leaked passwords. Supabase offers leaked-password protection on paid plans **[U]**; not required in v1.
+- Show the rule before typing (hint and a one-line checklist), not only after failure. The checklist has a single item, "12 or more characters", with a check icon and the words "Met" or "Not yet" (not colour alone).
+- One password field plus **Show** (no "confirm password" field). A visible reveal does the same job with fewer taps [R].
+
+### States
+
+| State | What the owner sees | Copy | Notes |
+|---|---|---|---|
+| Idle | Form | Title "Create account" | |
+| Submitting | Button spinner | "Creating…" | |
+| **Success, same screen for any email** | Full-screen confirmation | Title **"Check your email"**. Body: **"If this email can be used, we sent a link to name@fau.edu. Open it on this device to finish."** Buttons: **Resend email** (disabled 60 seconds, shows "Resend in 0:42"), **Use another** (back to the form) | Identical whether the email is new, already registered, or already confirmed. Supabase hides existing users when confirmation is on **[U]**; verify in test. Body line 2: "Can't find it? Check spam." |
+| Resent | Inline status | "Sent again." | `role=status`. Respect the cooldown |
+| Weak password | Inline under Password | "Use at least 12 characters." | |
+| Invalid email | Inline under Email | "Enter an email like name@fau.edu." | |
+| Email already used | **Not shown.** Falls into the Success state | none | Never say "already registered". Optional: Supabase can email that person a "you already have an account" note **[U]**, owner to decide |
+| Too many tries / email limit | Inline error | "Too many tries. Wait a minute, then try again." | Built-in Supabase email has a very low hourly limit **[U]**. If the cap is hit, the same message appears; Flint's guide covers custom SMTP via Resend |
+| Can't send | Inline error | "We couldn't send the email. Try again in a few minutes." | Does not say whether the address exists |
+| Offline | Offline banner | "You're offline. Connect to create an account." | |
+| Link opened (confirm) | Callback screen | Section 8 | After confirmation the person is signed in and lands on **No access yet** (role `user`) |
+| Link expired or used | Full screen | Title "Link expired". Body "Links work once and expire. Log in, or ask for a new one." Buttons **Log in**, **Resend email** | Generic, no account info |
+
+### Email copy (Supabase templates, Flint sets them) **[R]**
+- Subject: "Confirm your News Pitch Desk email"
+- Body (plain text first, then simple HTML): "Tap the link to confirm your email for News Pitch Desk. If you didn't ask for this, ignore this message." Link text "Confirm email" (descriptive, not "click here"). Real text, not an image; plain-text alternative included.
+- The link must open in the same browser where the person started. On iPhone, mail apps may open it in an in-app browser; see section 11.
+
+### Accessibility
+- Focus moves to the "Check your email" heading on success. Heading announces once. The cooldown counter is not a live region (don't announce every second); announce "You can resend now" when it ends via `role=status`.
+- VoiceOver for checklist item: "12 or more characters, met" / "not yet".
+- Autocomplete `new-password` so managers offer a generated password.
+
+## 6. Forgot password and Set new password
+
+### 6a. Forgot password (route `/forgot`)
+
+```
+Forgot password                     h1
+Enter your email. We'll send a link to reset it.
+Email
+[                                  ]
+[ Send link                        ]
+Back to log in
+```
+
+| State | Copy | Notes |
+|---|---|---|
+| Idle | Title "Forgot password" | Email prefilled from Log in if typed |
+| Submitting | Button "Sending…" | |
+| **Success, always the same** | Title **"Check your email"**. Body **"If that email has an account, we sent a link to reset your password."** Buttons **Resend email** (60-second cooldown), **Back** | Shown for unknown emails too. Response time should look the same; Supabase's recover endpoint returns success either way **[U]** |
+| Invalid email | "Enter an email like name@fau.edu." | Format only |
+| Too many tries | "Too many tries. Wait a minute, then try again." | |
+| Can't send | "We couldn't send the email. Try again in a few minutes." | |
+| Offline | "You're offline. Connect to reset your password." | |
+
+Email copy **[R]**: Subject "Reset your News Pitch Desk password". Body "Tap the link to choose a new password. It works once and expires soon. If you didn't ask for this, ignore this message; your password stays the same." Link text "Reset password".
+
+Google-only accounts: the reset email still arrives and lets them set a password (adds email sign-in) **[U]**. No special copy; never say "you signed up with Google".
+
+### 6b. Set new password (route `/reset`, reached from the email link)
+
+The link signs the person into a temporary recovery session, then they must set a password **[U]** (Supabase fires `PASSWORD_RECOVERY`, then `updateUser({ password })`).
+
+```
+Set new password                    h1
+New password      (At least 12 characters)
+[ ••••••••••••••         Show ]
+  ✓ 12 or more characters
+[ Save password                    ]
+```
+
+| State | Copy | Notes |
+|---|---|---|
+| Verifying link | Full-screen spinner, "Checking your link…" | Max about 5 seconds, then error row below. Same loading screen as the callback (section 8) |
+| Idle | Title "Set new password" | |
+| Saving | Button "Saving…" | |
+| Success | Banner on Log in: "Password updated. Log in with your new password." | After saving, **sign out of the recovery session** so the person logs in fresh. Also a good moment to end other sessions **[U]**. Role `super_admin` goes to Today after logging in; `user` sees No access yet |
+| Weak password | "Use at least 12 characters." | |
+| Same as old password | "Choose a password you haven't used here." **[U]** | Supabase may reject reuse of the current password; wording is generic |
+| Link expired or already used | Title "Link expired". Body "Reset links work once and expire. Ask for a new one." Button **Send new link** | Goes to 6a |
+| Offline | "You're offline. Connect to save your password." | Keep the typed text |
+| Error saving | "We couldn't save your password. Try again." | Keep field contents |
+| Role lookup fails | See callback errors, section 8 | |
+
+Accessibility: heading focus on arrival, `autocomplete=new-password`, Show toggle, error with `aria-describedby`, success banner `role=status`. 44-pt targets.
+
+## 7. No access yet (role `user`)
+
+Shown to any signed-in person whose role is not `super_admin`. **No data, no navigation, no tab bar.** The client doesn't request any data endpoints for this role; Functions refuse them anyway.
+
+```
+┌──────────────────────────────────────┐
+│ (lock icon)                          │
+│ No access yet                        │  h1
+│ You're signed in as name@fau.edu,    │
+│ but this account hasn't been         │
+│ approved. Ask the site owner to      │
+│ turn on access.                      │
+│ [ Sign out                        ]  │  primary
+│ [ Check again                     ]  │  secondary
+└──────────────────────────────────────┘
+```
+
+| State | Copy | Notes |
+|---|---|---|
+| Default | As above | Shows the person's own email only (from their session). Never shows other users, role names, or who the owner is |
+| Checking again | Button "Checking…" | Re-reads their `profiles` row. If role is now `super_admin`, go to Today |
+| Still no access | Inline status: "Still no access. Try again later." | |
+| Access granted | Navigate to Today, no banner | |
+| Role lookup fails | Title "Can't check your access". Body "Something went wrong. Try again." Buttons **Try Again**, **Sign out** | Fail closed: do not show app content. No raw error text |
+| Offline | Banner "You're offline." | Both buttons still work; Sign out clears the local session without network (server-side revoke is attempted when online) **[R]** |
+| Session expired while here | Section 9 | |
+
+- **Sign out** has no confirmation here (nothing to lose, easily reversed). Tap, then Log in screen with no banner.
+- Don't show the app's 12 beats, counts, previews, Console badge or any teaser. Nothing about the product beyond its name.
+- Accessibility: heading receives focus. VoiceOver reads "No access yet. You're signed in as name at fau dot edu, but this account hasn't been approved..." Email shown as text, not an image. Both buttons 44 pt. The lock icon is `aria-hidden`.
+
+## 8. Google callback (`/auth/callback`)
+
+This page also handles the email confirmation link. It never shows tokens, codes or URLs. Clear the `code` and any params from the address bar once exchanged (`history.replaceState`) **[R]**.
+
+| State | What the owner sees | Copy | Notes |
+|---|---|---|---|
+| Loading | Centered spinner on a plain screen, no chrome | **"Signing you in…"** | `role=status`, `aria-busy`. Shows immediately. Normal wait about 1 to 3 seconds |
+| Slow (over 8 seconds) | Same screen plus text under the spinner | "Still working. This is taking longer than usual." and button **Cancel** | Cancel returns to Log in. Don't alert |
+| Success, `super_admin` | Navigate to saved page or Today | none | Replace history entry so Back doesn't return to the callback |
+| Success, `user` | No access yet | | |
+| Cancelled at Google (user taps Cancel or closes) | Log in screen with inline info banner | **"Sign-in was cancelled. You can try again."** | Provider returns `error=access_denied` **[U]**. Not an error tone |
+| Google or provider error | Full screen | Title **"Couldn't sign in with Google"**. Body "Something went wrong. Try again, or log in with your email." Buttons **Try Again**, **Log in** | No technical text. Log details to the console only, never to screen |
+| Blocked in an in-app browser (Google `disallowed_useragent`) | Full screen | Title **"Open in Safari to sign in"**. Body "Google doesn't allow sign-in inside some apps. Open this page in your browser." Buttons **Copy link**, **Open Browser** | See section 11 **[U]** |
+| Invalid, expired or reused code | Full screen | Title "Link expired". Body "This sign-in link has expired or was already used." Button **Log in** | Includes PKCE code verifier missing (link opened in another browser) **[U]**: add "Open the link in the same browser where you started." |
+| Role lookup fails | Full screen | Title "Can't check your access". Body "Something went wrong. Try again." Buttons **Try Again**, **Sign out** | Fail closed |
+| Service paused or unreachable | Full screen | Title "Can't reach sign-in". Body "Try again in a few minutes." Button **Try Again** | |
+| Offline | Banner | "You're offline. Connect to sign in." | Keep the code in memory only if still valid |
+| Already signed in | Skip to Today | | |
+| Hash/query params with no code | Treated as expired | "Link expired" | |
+
+- Account linking: if the Google email matches an existing email account, Supabase links them when the email is verified **[U]**. Nothing to show; do not tell the person "this email already exists".
+- Accessibility: focus on the status text; announce "Signing you in" once (polite). When it finishes, focus lands on the next screen's heading. Buttons 44 pt. Spinner replaced by static text under `prefers-reduced-motion`.
+- Google's consent screen is Google's UI; we don't style it.
+
+## 9. Session expired
+
+Triggers (all enforced in Functions, so the screen must be ready for a 401 on any request) **[R]**:
+- 30 minutes with no activity (idle), or 12 hours since sign-in (absolute).
+- Access token invalid or revoked, or a Function returns 401.
+
+Behavior:
+- On the first 401, stop all requests, keep the page the person was on (route and scroll) in memory, and show the screen below. Do not loop or retry.
+- Don't wipe unsent text the person is typing (for example a pitch draft being edited, or chat input) until they have logged in again; keep it in memory only, never in storage that outlives the tab **[R]**. Faculty and reporter data are dropped from memory on sign-out.
+
+Two presentations:
+
+| Case | Presentation | Copy |
+|---|---|---|
+| Person is looking at the screen (active use, 401 returned) | Full-screen takeover on the Log in form, or a full-screen modal | Title **"You were signed out"**. Body "For your security, sessions end after 30 minutes of no activity." Buttons **Log in** (primary), **Sign out** is not shown |
+| App opened after being away | Log in screen with info banner | **"You were signed out. Log in to continue."** |
+| Absolute 12-hour limit | Same as the first row | Body "For your security, sessions end after 12 hours." |
+
+- After Log in (or Continue with Google), return to the page they were on. Google flow keeps the return path in `sessionStorage` or in the OAuth `redirectTo` state, not in a query string readable by other sites **[R]**.
+- If the person's role is no longer `super_admin` at that time, show No access yet.
+- The idle limit doesn't count background tabs sleeping if the person is truly active elsewhere; the lastSeen update comes from requests only **[R]**.
+- In-flight Approve: if the session ends while the Approve sheet is open, close the sheet and show this screen. Nothing was approved. After login, reopen the proposal (the agent proposal still exists) and show a status line "Nothing was approved." **[R]**.
+- Offline: if offline when the session ends, show the Offline banner and wait. Don't call it expired just because there is no network.
+
+Accessibility: `role="alertdialog"` is not needed; use a full page with heading focus. VoiceOver announces "You were signed out". Buttons 44 pt. Time limits (WCAG 2.2.1): the idle limit is a security exception, but add a warning: 2 minutes before idle sign-out, show a non-modal banner "Signing out in 2 minutes for inactivity." with **Stay Signed In**, `role=status`. [R] A tap or key press also counts as activity.
+
+## 10. Approve step-up
+
+Replaces the old "Enter your password to approve" field in `knowledge/ux-designer-apple-hig/examples/approve-sheet-microcopy.md`. Everything else in that example stays: diff first, agent's words labelled, the line that it goes live immediately, Cancel leading, Approve trailing.
+
+Two paths, per the plan: **A (preferred)**: the owner has an authenticator app (TOTP) and enters a 6-digit code. **B (fallback)**: a fresh sign-in within the last 5 minutes.
+
+### 10a. Path A: code
+
+The Approve sheet shows the diff, then the footnote, then the code field **at the bottom of the sheet**, then buttons. The code field is shown only after the person reads the diff area; it is always present on the sheet (no hidden step) so the whole review is on one screen.
+
+```
+Review change                         (title)
+ [ diff, full, scrollable ]
+ Agent says (not checked): "..."
+ Approving puts this change on the live site right away.
+ You can undo it with a Netlify rollback.
+ 6-digit code
+ [ 123456 ]
+ Enter the 6-digit code from your authenticator app.
+ [Cancel]                      [Approve]
+```
+
+| State | Copy | Notes |
+|---|---|---|
+| Idle | Label "6-digit code". Helper **"Enter the 6-digit code from your authenticator app."** | Approve disabled until 6 digits |
+| Code complete | Approve enabled | Don't auto-submit; Approve is deliberate |
+| Checking | Button "Approving…", field read-only | Prevent a second tap (the server also guards) |
+| Wrong or expired code | Inline under field: **"That code didn't work. Wait for a new code and try again."** | Same wording for every failure. Clear the field, keep focus there. Codes rotate every 30 seconds **[U]** |
+| Too many tries | "Too many tries. Wait a minute, then try again." | Step-up endpoint is rate limited (about 10 per minute per IP) |
+| Lockout or hard failure | Session ends, Log in screen with banner "You were signed out. Log in to continue." | After repeated failures, consistent with the earlier "5 wrong tries" behavior [V] |
+| Success | Sheet closes; inline success banner "Approved. The site will update in about a minute." with **View commit** [V] | Unchanged from the example |
+| No authenticator set up yet | Replace the code field with a text line: "Set up an authenticator app to approve changes." and a button **Set Up** that starts TOTP enrollment (QR code and manual key, then confirm with a code) | One-time. Until then use path B **[R]**. Enrollment screens are outside this task; flag for Garnet. The manual key is selectable text, the QR has an alt text "QR code for your authenticator app" and the key is shown as the equivalent |
+| Offline | Banner in sheet "You're offline. Connect to approve." | Approve disabled |
+| Session expired | Section 9 | |
+
+### 10b. Path B: fallback "Sign in again to approve"
+
+Offered **under the code field** as a link (**Use another way**) and shown instead of the code field when no authenticator is enrolled, or when the owner is stuck. The sheet is replaced by a short step:
+
+```
+Sign in again to approve             (title)
+For your security, confirm it's you before this change goes live.
+[G  Continue with Google ]
+Email / Password / [Log in]
+[Cancel]
+```
+
+- Primary button label "Sign in", not "Log in" (to match the title). Google first or equal, same as Log in.
+- Success returns to the Approve sheet with the same proposal and an inline line "Signed in. Review the change, then approve." The diff and the proposal are unchanged; the content hash binds the approval **[V per plan]**. The owner still taps Approve once; **signing in does not approve by itself**.
+- Google re-auth passes through the callback screen (section 8) and returns to the same sheet. If the callback is cancelled, return to the sheet with "Sign-in was cancelled."
+- If Google needs a visible re-prompt, request one (`prompt=login`) **[U]** so a quick approval doesn't reuse an old Google session.
+- Failure copy is the same as Log in (section 4): "Email or password didn't work. Check them and try again."
+- Within five minutes of a normal sign-in, step-up path B is already satisfied; the sheet then shows the Approve button without extra step **[U]** (design allows it; confirm with Topaz and Ruby whether we still ask the code). I'd keep one explicit prompt for every Approve [R], like the password rule before.
+- Labels: Cancel (leading) and Approve (trailing), no "Done" or "Back" on the sheet [V].
+
+### Accessibility (step-up)
+- Code field label "6-digit code", `inputmode=numeric`, `autocomplete=one-time-code`, helper text linked with `aria-describedby`, error linked and announced (`role=alert`).
+- VoiceOver on Approve: "Approve, button, dimmed" while disabled. Add `aria-describedby` pointing to the footnote that says it goes live right away.
+- Focus order: sheet title, diff region (labelled "Changes to review", focusable and scrollable), agent description, footnote, code field, Cancel, Approve. Trap focus in the sheet; restore focus to the Approve trigger on close [V].
+- Diff uses −/+ markers, not colour alone [V].
+- Code field never shown in a place where it can be read aloud unexpectedly: it is a numeric field, not a secure field, so the person can check it; don't log it.
+
+## 11. Sign out
+
+Where: More (or the Settings toolbar button) has a **Sign out** row at the bottom with the signed-in email as a caption above it. Not in the tab bar [V].
+
+HIG says to avoid alerts for common undoable actions [V]. Signing out is easily undone by signing in, but an accidental tap on a phone while reaching for More is common, and the owner asked for a confirmation, so use a **light confirmation as an action sheet** anchored to the button (not a full alert) **[R]**.
+
+```
+Sign out of News Pitch Desk?
+This device will be signed out. Drafts you haven't copied will be lost.
+[Sign out]  (destructive style, trailing)
+[Cancel]    (leading)
+```
+
+| State | Copy / behavior | Notes |
+|---|---|---|
+| Idle | Row "Sign out" with the email caption | |
+| Confirm | Title "Sign out?" Message "You'll need to log in again." Buttons **Cancel**, **Sign out** | Keep the message short. Add "Drafts you haven't copied will be lost." only if an unsaved draft or chat input exists **[R]** |
+| Signing out | Row shows spinner; screen goes dim | |
+| Success | Log in screen. No banner | Clear all in-memory data, caches of authenticated data, and in-flight requests. Don't leave data in the DOM or service worker cache (the SW never caches `/api/*` [V]) |
+| Server revoke fails or offline | Still sign out locally and show Log in. No error | The session also times out by itself (30 minutes idle) **[R]**. Add one line under the Log in banner only if offline: "Signed out on this device." |
+| Signed out in another tab | Log in screen with the "You were signed out" banner | Listen for `SIGNED_OUT` across tabs **[U]** |
+
+- Option "Sign out everywhere" (global scope) is not in v1 **[R]**; ask the owner if wanted (open question).
+- Accessibility: VoiceOver reads "Sign out, button". The confirmation is an `alertdialog` with focus on Cancel (the safe choice), Escape cancels, focus returns to the row on cancel. Buttons 44 pt. The destructive Sign out button has text, so colour isn't the signal.
+
+## 12. In-app browsers
+
+The owner opens digests in Gmail and Outlook. Their links open in **in-app browsers** (embedded web views) on iPhone and Android.
+
+Facts and unknowns:
+- Google blocks OAuth sign-in in embedded web views. Using a web view for Google sign-in can return the error `disallowed_useragent` **[U]** (Google OAuth policies; couldn't verify this session).
+- Our own pages, email and password sign-in, and email links work in an in-app browser, but storage and cookies in it are separate from Safari or Chrome **[U]**. A person signed in in Safari may appear signed out in the Gmail browser, and the PKCE code verifier is stored in the browser that started the flow, so **confirm-email and reset-password links must be opened in the same browser where the person started** or they'll fail **[U]**.
+- iPhone install ("Add to Home Screen") isn't available from many in-app browsers (pwa-install-and-push) [V].
+
+Design rules **[R]**:
+1. **Detect** known in-app browsers from the user agent (Gmail, Outlook, Facebook, Instagram, LinkedIn) as best effort **[U]**; detection will miss some, so also handle the `disallowed_useragent` failure and the missing code verifier.
+2. On Log in and Create account, when an in-app browser is detected:
+   - Show a banner at the top: **"Open this page in Safari to sign in with Google."** (use "your browser" on Android) with **Open Browser** and **Copy link**.
+   - Keep the Google button visible, in the same order and equal size. Tapping it in a detected in-app browser doesn't start OAuth (it would fail); it scrolls to the banner and moves focus there. Email and password still work in place.
+3. If the app can't open the system browser by a link (many in-app browsers ignore it), the fallback is **Copy link**: copies the app address and shows "Link copied. Paste it in Safari."
+4. **Digest emails:** link to the app home page (one stable address, no tokens in digest links). Put a plain line in the digest footer: "Trouble signing in? Open this link in Safari or Chrome." Charlene and the email builder keep this line short.
+5. After sign-in in the real browser, offer the usual install hint (Safari: Share, then Add to Home Screen) [V].
+6. Do not use `target=_blank` tricks, user-agent spoofing, or hide the Google button. Don't try to get around Google's block; that breaks Google's policy **[U]**.
+7. Account emails (confirm, reset): keep the instruction in the body: "Open this link in the same browser you used to sign up." One short line.
+
+| State | Copy |
+|---|---|
+| In-app browser detected | "Open this page in Safari to sign in with Google." Buttons **Open Browser**, **Copy link** |
+| Link copied | "Link copied. Paste it in Safari." (`role=status`) |
+| Google blocked despite detection miss | Callback error row "Open in Safari to sign in" (section 8) |
+| Code verifier missing (link opened in different browser) | "Link expired" with line "Open the link in the same browser where you started." |
+
+Accessibility: banner has `role=status`; Open Browser is a link or button with visible text; Copy link announces "Link copied" through the live region; no content hidden from keyboard users.
+
+## 13. Cross-cutting state table
+
+| Condition | Where it appears | Copy | Notes |
+|---|---|---|---|
+| Offline | Banner on all auth screens | "You're offline. Connect to sign in." (verb varies: create an account, reset your password, approve) | Keep typed text |
+| Loading | Spinner plus text | "Signing you in…" / "Checking your link…" / "Checking…" | Under 1 second, no spinner |
+| Permission denied (role `user`) | No access yet | Section 7 | |
+| Service paused or down | Inline or full screen | "Can't reach sign-in right now. Try again in a few minutes." | **[U]** about 7 days idle pause on Supabase Free |
+| Rate limited | Inline | "Too many tries. Wait a minute, then try again." | Generic |
+| Sensitive | n/a | Sensitive-story rules don't apply here | |
+| Cached data after sign out | none | Nothing authenticated is shown from cache | Service worker never caches `/api/*` [V]; clear in-memory stores on sign out |
+
+## 14. Accessibility checklist (all auth screens)
+
+- One `h1` per screen; focus moves to it (or the error summary) on each change. Landmarks: `main`; forms use `<form>` with `<button type=submit>`.
+- Labels always visible; errors use `aria-invalid`, `aria-describedby`, and are not colour alone (icon plus words).
+- All targets 44 × 44 pt (links get padding), visible focus ring not hidden by sticky bars, logical tab order, no keyboard traps. Sheet and dialog focus trapped and restored.
+- WCAG 2.2: 3.3.8 accessible authentication, so paste and password managers allowed, no puzzle, the 6-digit code can be pasted [V]; 2.5.8 target size; 2.4.11 focus not obscured; 2.2.1 timing, so the 2-minute inactivity warning.
+- Contrast 4.5:1 text, 3:1 UI, measured on light and dark; Google button follows Google's colours, so Saphire checks them.
+- `prefers-reduced-motion` and `prefers-reduced-transparency`: auth pages are opaque by default (no glass under forms).
+- Dynamic Type: rem-based, no fixed heights, long email addresses wrap or scroll (`overflow-wrap: anywhere`).
+- VoiceOver labels summary:
+
+| Control | Label read aloud |
+|---|---|
+| Google button | "Continue with Google, button" |
+| Email field | "Email, text field" |
+| Password field | "Password, secure text field" |
+| Show toggle | "Show password, toggle button, off" |
+| Primary | "Log in, button" / "Create account, button" / "Send link, button" / "Save password, button" |
+| Resend (cooling down) | "Resend email, button, dimmed. Available in 42 seconds." (update on focus, not every second) |
+| Code field | "6-digit code, text field. Enter the 6-digit code from your authenticator app." |
+| Approve | "Approve, button. This change goes live right away." |
+| Sign out | "Sign out, button" then "Sign out of News Pitch Desk, alert. Cancel, button. Sign out, button" |
+| Spinner screens | "Signing you in, busy" |
+| Error summary | "Alert. Email or password didn't work. Check them and try again." |
+
+## 15. Handoffs and open questions
+
+For Saphire: Google button asset and equal prominence, opaque forms, success/error banner styles, lock icon, spinner screens, dark mode.
+For Pearl: routes `/login`, `/signup`, `/forgot`, `/reset`, `/auth/callback`; in-app browser detection; return-to-page memory; no auth-screen caching.
+For Topaz and Ruby: step-up sheet replaces the password field; confirm whether a fresh sign-in inside 5 minutes still needs the code prompt; Approve closing on session expiry.
+For Garnet: TOTP enrollment screens are not designed here (needs a short follow-up); confirm Supabase messages that vary (email not confirmed, existing user on signup).
+For Quartz: test that unknown email, wrong password and Google-only account give identical text; same for Create account and Forgot password.
+
+Open questions for the owner:
+1. OK that Supabase emails account confirm and reset messages to the person who asked (exception to "app emails only the owner")?
+2. Is the owner the only person who will ever log in? If yes, we can hide Create account behind an invite and show "Create account" only when allowed. Current design keeps it open, with No access yet.
+3. Want a "Sign out everywhere" option?
+4. Will the owner use an authenticator app for Approve? (preferred) Or only fresh sign-in?
+5. Password minimum 12 characters OK?
+
+Risks:
+- All Google rules (button naming, logo assets, `disallowed_useragent`, `prompt=login`, linking) are **[U]** until verified on Google's pages.
+- Supabase error behavior for unconfirmed email and existing-user signup is **[U]**; if it differs, the "same text for every failure" rule is enforced in our own client code, not by Supabase.
+- Built-in Supabase email limits can make Create account and Forgot password silently fail for the owner on a busy day **[U]**.
+- Idle-timeout warning, in-app browser detection and Open Browser links are best effort.
+- Existing doc `knowledge/ux-designer-apple-hig/examples/approve-sheet-microcopy.md` still says "Enter your password to approve"; its wrong-password lines are superseded by section 10. Opal or Diamond should update the example later.
