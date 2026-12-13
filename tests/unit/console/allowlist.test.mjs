@@ -17,7 +17,7 @@ const DENIED = [
   "public/images/hero.webp", "public/images/logo.svg", "src/content/logo.svg", "src/content/page.html", "src/content/app.js", "src/content/notes",
   // C9-3 decision docs
   "docs/README.md", "docs/05-netlify-architecture.md", "docs/06-agent-console.md", "docs/07-agent-console-security.md",
-  "docs/10-sources-and-open-questions.md", "docs/expert-roster.md", "docs/readme.md", "docs/EXPERT-ROSTER.md",
+  "docs/10-sources-and-open-questions.md", "docs/expert-roster.md", "docs/readme.md", "docs/EXPERT-ROSTER.md", "docs/05-x/y.md",
   // C9-4 code and config
   ".github/workflows/deploy.yml", ".claude/agents/orchestrator.md", "netlify.toml", "netlify/functions/console-proposals.mts",
   "netlify/functions/_lib/allowlist.mts", "package.json", "package-lock.json", "public/sw.js", "public/manifest.webmanifest",
@@ -44,9 +44,8 @@ test("C9-2..C9-5, C9-10, C9-15..C9-19: denied paths (deny wins, case-insensitive
 test("C9-22: the app module answers exactly like the security expert's example on the whole corpus", () => {
   for (const p of [...ALLOWED, ...DENIED]) assert.equal(isAllowedPath(p), ruby.isAllowedPath(p), JSON.stringify(p));
 });
-// R3-5 (Ruby, Wave 4) changed the app's decision-doc rule to a prefix form. Builders may not edit knowledge/**, so
-// the rule owner's example is synced later by Opal; until then this identity check is a visible TODO, not a pass.
-test("C9-22: the rule arrays are textually identical to the security expert's example", { todo: "R3-5: knowledge/security-expert/examples/allowlist.mjs not yet synced (Opal)" }, () => {
+// R3-5 (Ruby, Wave 4): the decision-doc rule is a prefix form; the rule owner's example was synced by Opal (2026-12-13).
+test("C9-22: the rule arrays are textually identical to the security expert's example", () => {
   const grab = (f) => {
     const s = readFileSync(new URL(f, import.meta.url), "utf8");
     const block = (name) => s.slice(s.indexOf(`const ${name}`), s.indexOf("];", s.indexOf(`const ${name}`)))

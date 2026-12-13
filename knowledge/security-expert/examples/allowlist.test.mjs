@@ -11,7 +11,7 @@ test("v1 is text only: no images, SVG or other types under src/content or public
     assert.equal(isAllowedPath(p), false, p);
 });
 test("decision docs and the docs index are off-limits", () => {
-  for (const p of ["docs/README.md", "docs/05-netlify-architecture.md", "docs/06-agent-console.md", "docs/07-agent-console-security.md", "docs/10-sources-and-open-questions.md", "docs/expert-roster.md", "docs/EXPERT-ROSTER.md", "docs/readme.md"])
+  for (const p of ["docs/README.md", "docs/05-netlify-architecture.md", "docs/06-agent-console.md", "docs/07-agent-console-security.md", "docs/10-sources-and-open-questions.md", "docs/expert-roster.md", "docs/EXPERT-ROSTER.md", "docs/readme.md", "docs/05-x/y.md", "DOCS/10-Folder/Z.MD"])
     assert.equal(isAllowedPath(p), false, p);
 });
 test("deny list wins and code/config is never editable", () => {
