@@ -113,6 +113,8 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - **Search terms (2026-12-13):** tighten all 12 beats the way ports & shipping was tightened.
 - **Faculty (2026-12-13):** the owner will send links to faculty profiles to add; the team builds the faculty list from them.
 - **Reporters (2026-12-13):** the owner will send some reporter links, and the app must also **find reporters on its own** (bylines from matched stories). **High priority: The Wall Street Journal**; WSJ reporters on our beats are flagged as priority relationships (Cultivating) by default.
+- **Priority reporters and outlets (2026-12-13), after WSJ:** a named Miami Herald reporter (name as given by the owner: "Max Kalver"; spelling to confirm), **local TV station reporters** (stations to confirm; WPTV already a past placement), and reporters at **The New York Times, The Washington Post, CNN and CNBC**. Reporter records hold public byline information only and live in Blobs behind the login, not in the repo.
+- **Faculty demo set (2026-12-13):** seven profiles from the owner's links (Van Tassel, Cutsinger, Pennathur, Agapova, Basiratmand, Carnovale, Menachof). Only public expertise is used; contact details are not copied into the repo. Every expert still needs the owner's "media trained" confirmation (FAU media policy); Basiratmand is an instructor, so case by case.
 
 ## 5. Open questions for the owner
 
