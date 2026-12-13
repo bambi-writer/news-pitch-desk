@@ -77,8 +77,12 @@ Role check outcome:
 - Between Google and email form: a line with the word "or" (real text). Screen readers read "or" once; mark the lines `aria-hidden`.
 
 ### Banners (inline, not alerts)
-- Appear above the form, `role="status"` (info) or `role="alert"` (error), include an icon and text, not colour alone.
-- Offline banner on every auth screen: "You're offline. Connect to sign in." Buttons that need the network stay enabled but, when tapped offline, show the same banner and move focus to it. [R]
+- Appear above the form and include an icon and text, not colour alone. Info and success banners are `role="status"`.
+- **Exactly one `role="alert"` region per page** (a persistent empty container, text swapped in), so nothing is announced twice. Rules:
+  - An error that moves focus (failed submit) puts its summary in a container with `tabindex="-1"` and **no** role; focus lands on it and the screen reader reads it once. Inline field errors are plain text tied by `aria-describedby`, never `role="alert"`.
+  - An error that appears while focus stays where it is (rate limit, offline, a failed Approve code) is written into the single alert region.
+  - Never do both for the same message.
+- Offline banner on every auth screen: "You're offline. Connect to sign in." Buttons that need the network stay enabled but, when tapped offline, show the same banner (written into the alert region; focus stays on the button). [R]
 
 ## 4. Log in
 
@@ -126,7 +130,7 @@ Order and focus: heading, Google, email, password, Log in, Forgot password?, Cre
 
 ### Accessibility
 - VoiceOver labels: Google button "Continue with Google, button". Email "Email, text field". Password "Password, secure text field". Show toggle "Show password, toggle button, off". Log in "Log in, button". Links "Forgot password?, link" and "Create account, link".
-- Error text is tied to the form with `aria-describedby` on both fields, and an error summary with `role="alert"` receives focus on failed submit (WCAG 3.3.1) [V].
+- Error text is tied to the form with `aria-describedby` on both fields, and the error summary (`tabindex="-1"`, no `role="alert"`, see Banners) receives focus on failed submit and is read once (WCAG 3.3.1) [V].
 - All targets 44 × 44 pt minimum, including links and the Show toggle (WCAG 2.5.8 needs 24; we aim for 44) [V].
 - Autofill and password managers must work: correct `autocomplete` values, a real `<form>`, real `<button type=submit>`; Enter submits.
 - Contrast 4.5:1 for text, 3:1 for field borders, checked in light and dark.
@@ -135,6 +139,25 @@ Order and focus: heading, Google, email, password, Log in, Forgot password?, Cre
 ## 5. Create account
 
 Route: `/signup`.
+
+**Two modes (R6).** The form below exists only for the short setup window, before the owner is promoted. Right after promotion the owner switches Supabase sign-ups OFF. From then on the route `/signup` and the "Create account" link stay, but the screen shows the closed state and no form.
+
+### 5a. Sign-ups closed (the normal state)
+
+```
+Create account                      h1
+Sign-ups are closed.
+This app is private to one person in FAU media relations,
+so there's nothing to sign up for.
+[ Log in                           ]
+```
+
+- Body copy: **"Sign-ups are closed. This app is private to one person in FAU media relations."** Button **Log in**. No Google button and no form on this screen. No mention of approval, owners or who has access.
+- The screen is a plain page (no network call needed to show it), so it works offline and never depends on Supabase. The app learns "closed" from a build-time flag the owner flips after promotion; if the flag is stale and Supabase refuses the sign-up (`signup_disabled` **[U]**), show the same screen.
+- Google on Log in with an account that isn't allowed (sign-ups off, no existing user) ends on the callback error screen "Couldn't sign in with Google" (section 8), never on "sign-ups are closed" and never on "no such account".
+- Accessibility: one `h1`, focus on the heading on arrival, Log in is a link styled as a button, 44 pt.
+
+### 5b. Create account form (setup window only)
 
 Copy rule: new accounts get **no access** until the owner promotes them. Say so up front so nobody is surprised. Wording is plain: "This app is for FAU media relations. New accounts need approval before they can see anything." **[R]**
 
@@ -170,8 +193,8 @@ Footnote: New accounts need approval before they can see anything.
 | Weak password | Inline under Password | "Use at least 12 characters." | |
 | Invalid email | Inline under Email | "Enter an email like name@fau.edu." | |
 | Email already used | **Not shown.** Falls into the Success state | none | Never say "already registered". Optional: Supabase can email that person a "you already have an account" note **[U]**, owner to decide |
-| Too many tries / email limit | Inline error | "Too many tries. Wait a minute, then try again." | Built-in Supabase email has a very low hourly limit **[U]**. If the cap is hit, the same message appears; Flint's guide covers custom SMTP via Resend |
-| Can't send | Inline error | "We couldn't send the email. Try again in a few minutes." | Does not say whether the address exists |
+| Too many tries / email limit | Inline error (single alert region) | "Too many tries. Wait a minute, then try again." | Shown only for a real rate-limit response (HTTP 429 / over email rate limit **[U]**). Built-in Supabase email is about 2 an hour **[U]**; no custom email service (R6). The limit is project-wide, not per address, so this reveals nothing about any account |
+| Email couldn't be sent (any other send failure) | **Same "Check your email" screen as success** | Identical title, body, buttons and timing as the Success row | Built-in email reaches only Supabase team members, so a send to anyone else fails. Showing "We couldn't send the email" would reveal who is on the team, so **that message is never used for account emails**. Only a network failure ("You're offline") or an unreachable service ("Can't reach sign-in right now") may show an error, and those are the same for every address |
 | Offline | Offline banner | "You're offline. Connect to create an account." | |
 | Link opened (confirm) | Callback screen | Section 8 | After confirmation the person is signed in and lands on **No access yet** (role `user`) |
 | Link expired or used | Full screen | Title "Link expired". Body "Links work once and expire. Log in, or ask for a new one." Buttons **Log in**, **Resend email** | Generic, no account info |
@@ -205,9 +228,11 @@ Back to log in
 | Submitting | Button "Sending…" | |
 | **Success, always the same** | Title **"Check your email"**. Body **"If that email has an account, we sent a link to reset your password."** Buttons **Resend email** (60-second cooldown), **Back** | Shown for unknown emails too. Response time should look the same; Supabase's recover endpoint returns success either way **[U]** |
 | Invalid email | "Enter an email like name@fau.edu." | Format only |
-| Too many tries | "Too many tries. Wait a minute, then try again." | |
-| Can't send | "We couldn't send the email. Try again in a few minutes." | |
-| Offline | "You're offline. Connect to reset your password." | |
+| Too many tries | "Too many tries. Wait a minute, then try again." | Real rate-limit response only (project-wide, so it reveals nothing) |
+| Email couldn't be sent (any other failure) | **Same "Check your email" success screen** | **Never show "We couldn't send the email."** Built-in email delivers only to Supabase team members, so a send to anyone else fails; an error here would reveal who is on the team. Same screen, same wording, same timing for unknown addresses, non-members and failures |
+| Offline | "You're offline. Connect to reset your password." | Network failure only |
+
+Because the app is owner-only, the only person who ever gets this email is the owner. The screen still says "If that email has an account" so the wording never confirms anything.
 
 Email copy **[R]**: Subject "Reset your News Pitch Desk password". Body "Tap the link to choose a new password. It works once and expires soon. If you didn't ask for this, ignore this message; your password stays the same." Link text "Reset password".
 
@@ -254,8 +279,11 @@ Shown to any signed-in person whose role is not `super_admin`. **No data, no nav
 │ turn on access.                      │
 │ [ Sign out                        ]  │  primary
 │ [ Check again                     ]  │  secondary
+│ Set up two-step login                │  text link, 44 pt
 └──────────────────────────────────────┘
 ```
+
+**Set up two-step login** is here on purpose: the owner sets up the authenticator app **before** being promoted (R1), while the account is still role `user`. It opens section 10b and returns here. It touches only the person's own sign-in, never any data.
 
 | State | Copy | Notes |
 |---|---|---|
@@ -291,6 +319,7 @@ This page also handles the email confirmation link. It never shows tokens, codes
 | Already signed in | Skip to Today | | |
 | Hash/query params with no code | Treated as expired | "Link expired" | |
 
+- A Google account that isn't the owner's (sign-ups off) gets the "Couldn't sign in with Google" screen above, with no hint about why.
 - Account linking: if the Google email matches an existing email account, Supabase links them when the email is verified **[U]**. Nothing to show; do not tell the person "this email already exists".
 - Accessibility: focus on the status text; announce "Signing you in" once (polite). When it finishes, focus lands on the next screen's heading. Buttons 44 pt. Spinner replaced by static text under `prefers-reduced-motion`.
 - Google's consent screen is Google's UI; we don't style it.
@@ -319,7 +348,11 @@ Two presentations:
 - In-flight Approve: if the session ends while the Approve sheet is open, close the sheet and show this screen. Nothing was approved. After login, reopen the proposal (the agent proposal still exists) and show a status line "Nothing was approved." **[R]**.
 - Offline: if offline when the session ends, show the Offline banner and wait. Don't call it expired just because there is no network.
 
-Accessibility: `role="alertdialog"` is not needed; use a full page with heading focus. VoiceOver announces "You were signed out". Buttons 44 pt. Time limits (WCAG 2.2.1): the idle limit is a security exception, but add a warning: 2 minutes before idle sign-out, show a non-modal banner "Signing out in 2 minutes for inactivity." with **Stay Signed In**, `role=status`. [R] A tap or key press also counts as activity.
+Accessibility: `role="alertdialog"` is not needed; use a full page with heading focus. VoiceOver announces "You were signed out". Buttons 44 pt. Time limits (WCAG 2.2.1): the idle limit is a security exception, but add a warning: 2 minutes before idle sign-out, show a non-modal banner "Signing out in 2 minutes for inactivity." with **Stay Signed In**. [R]
+- **It never steals focus.** The banner is `role=status` (announced once, politely, not repeated) and focus stays exactly where the person was, including inside the Approve sheet or the code field. No countdown digits are read aloud.
+- **Stay Signed In is keyboard reachable.** It is a real `<button>`, placed first inside `<main>` (right after the skip link) so the first Tab from the top reaches it. When a sheet or dialog is open, a copy of the banner shows inside that dialog (focus is trapped there, so the page-level banner would be unreachable). Visible focus ring, not covered by sticky bars (2.4.11).
+- Any tap, key press or request also counts as activity and clears the warning, so typing or scrolling is enough; the button is the explicit way to say yes. After Stay Signed In, focus stays where it was.
+- The time to respond is at least 2 minutes (WCAG 2.2.1). It does not apply to the code field itself (section 10).
 
 ## 10. Approve step-up
 

@@ -28,3 +28,17 @@ test("QA test plans are off-limits in any case (owner decision 2026-12-13)", () 
   for (const p of ["docs/test-plans.md", "docs/test-plans-notes.md"]) // only the folder is denied
     assert.equal(isAllowedPath(p), true, p);
 });
+test("Supabase Auth files are off-limits in any case (security review R7, 2026-12-13)", () => {
+  for (const p of [
+    "supabase/migrations/20261213_profiles.sql", "supabase/config.toml", "Supabase/migrations/x.sql", "SUPABASE/README.md",
+    "docs/11-supabase-auth.md", "DOCS/11-Supabase-Auth.md", "docs/11-anything-else.md",
+    "docs/how-to-set-up-supabase-auth.md", "docs/how-to-set-anthropic-spend-cap.md", "docs/How-To-Set-Up-Supabase-Auth.md", "DOCS/HOW-TO-x.md",
+    "docs/security-rules-and-env-vars.md", "docs/Security-Rules-And-Env-Vars.md", "docs/SECURITY-RULES-AND-ENV-VARS.md",
+    "docs/auth-screens.md", "docs/Auth-Screens.md", "docs/AUTH-SCREENS.md",
+    "docs/how-to-x%2emd", "docs/x/../11-supabase-auth.md", "docs%2fauth-screens.md",
+  ])
+    assert.equal(isAllowedPath(p), false, p);
+  // Only those exact files/prefixes are denied; neighbours stay allowed.
+  for (const p of ["docs/supabase/notes.md", "docs/howto.md", "docs/guides/how-to-pitch.md", "docs/auth-screens-notes.md", "docs/security-rules.md", "docs/110-notes.md"])
+    assert.equal(isAllowedPath(p), true, p);
+});

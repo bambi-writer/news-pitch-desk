@@ -55,7 +55,7 @@ Netlify Functions ── _lib/supabase-auth.mts (every request)
 
 - **Supabase holds accounts and `profiles` only [R].** Stories, faculty, reporters, pitches, digests, proposals, audit and job records stay in Netlify Blobs (doc 05 §4). No faculty or reporter data ever goes to Supabase.
 - **Keys:** only the publishable key, which is safe in the browser because RLS limits what it can do **[U: confirm in Supabase's "API keys" guide]**. The secret / service-role key is **never** created as an env var: nothing in the app needs to bypass RLS.
-- **New files [R]:** `netlify/functions/_lib/supabase-auth.mts` (shared check), `netlify/functions/auth-stepup.mts` (step-up + logout, Netlify rate-limit rule 1), `supabase/migrations/<timestamp>_profiles.sql`, front-end pages `/login`, `/signup`, `/forgot`, `/reset`, `/auth/callback`, `/no-access` (screens: `docs/auth-screens.md`).
+- **New files [R]:** `netlify/functions/_lib/supabase-auth.mts` (shared check), `netlify/functions/auth-stepup.mts` (two paths: `POST /api/auth/step-up` and `POST /api/auth/logout`; Netlify rate-limit rule 1), `supabase/migrations/20261213000000_profiles.sql` (written by Garnet; includes the one-`super_admin` unique index), front-end pages `/login`, `/signup`, `/forgot`, `/reset`, `/auth/callback`, `/no-access` (screens: `docs/auth-screens.md`).
 - **Removed:** `auth-login.mts`, `APP_PASSWORD_HASH`, the `__Host-npd_session` cookie and the CSRF HMAC token (replaced 2026-12-13).
 
 ## 3. Sequences
@@ -70,15 +70,17 @@ Supabase Auth ──confirmation email (to the account holder)──▶ inbox
 User clicks link ──▶ /auth/callback?code=… ──exchangeCodeForSession(code)──▶ session in browser
 Browser ──GET /api/me (Bearer)──▶ Function: verify, role='user' ──▶ 200 {role:"user"} ──▶ "No access yet" screen
 ```
-If the trigger fails, sign-up fails with "Database error saving new user" **[V]**; the migration is tested locally first (§4).
+If the trigger fails, sign-up fails with "Database error saving new user" **[V]**; the migration is tested locally first (§4). After the owner is promoted, **sign-ups are turned off** in Supabase (§9); the sign-up screen stays and shows a friendly "Sign-ups are closed" message when Supabase refuses **[R]** (copy: `docs/auth-screens.md`). The confirmation email only reaches project team members (§1), so in practice only the owner can complete sign-up anyway.
 
 ### 3b. Password log in
 ```
 Browser ──signInWithPassword(email, password)──▶ Supabase Auth (its own rate limits; optional CAPTCHA [U])
   ◀── access token (amr=[{method:"password", timestamp}], aal1, session_id) + refresh token
-Browser ──GET /api/me (Bearer)──▶ Function: verify → create sessions/<session_id> (onlyIfNew) → role
-  super_admin with TOTP enrolled ──▶ app asks for the 6-digit code (mfa.challengeAndVerify) ──▶ aal2 token
-  super_admin without TOTP ──▶ app (Option B step-up only) and a prompt to enrol TOTP
+Browser ──GET /api/me (Bearer)──▶ Function: verify → create sessions/<session_id> {sub, firstSeen} (onlyIfNew) → role
+  super_admin at aal1 ──▶ 200 {role:"super_admin", needsTotp:true}, no data ──▶ app asks for the 6-digit code
+       (mfa.challengeAndVerify) ──▶ aal2 token ──▶ app
+  super_admin with no TOTP factor ──▶ cannot happen by design (TOTP is enrolled before promotion, §5);
+       if it does, every data/console call is 403 and the app shows "Set up two-step sign-in" [R]
   user ──▶ "No access yet"
 ```
 
@@ -88,14 +90,14 @@ Browser ──signInWithOAuth({provider:"google", options:{redirectTo:"https://<
 Google ──▶ https://<ref>.supabase.co/auth/v1/callback  (the URI registered in Google Cloud) ──▶ https://<site>/auth/callback?code=…
 Browser ──exchangeCodeForSession(code)──▶ session (amr method for OAuth [U: expected "oauth"]) ──▶ same as 3b from /api/me
 ```
-`redirectTo` must be on the allow-list or Supabase falls back to the Site URL **[V]**. Whether a Google sign-in with the same email links to an existing password account is **[U]** (check Supabase "Identity linking" docs); either way the new or linked account starts as `user` unless it is the promoted one.
+`redirectTo` must be on the allow-list or Supabase falls back to the Site URL **[V]**. The Google Auth Platform **Audience stays in Testing** with the owner as the only test user (§9), so no one else can finish Google sign-in. A Google sign-in is `aal1` like a password one; a `super_admin` still needs the TOTP code (aal2) before any data. Whether a Google sign-in with the same email links to an existing password account is **[U]** (check Supabase "Identity linking" docs); either way the new or linked account starts as `user` unless it is the promoted one.
 
 ### 3d. Forgot password
 ```
 Browser ──resetPasswordForEmail(email, {redirectTo:"https://<site>/reset"})──▶ Supabase ──email──▶ account holder
 Link ──▶ /reset?code=… ──exchangeCodeForSession──▶ updateUser({password}) ──▶ signOut({scope:"others"}) [R]
 ```
-Same generic message whether or not the email exists **[R]**. Built-in email allows only 2 per hour **[V]**.
+Same generic message whether or not the email exists **[R]**. Built-in email allows only 2 per hour and reaches only project team members (the owner) **[V]**. A password reset does not bypass TOTP: the new session is `aal1` until the code is entered.
 
 ### 3e. Every request to a Function (`_lib/supabase-auth.mts`)
 ```
