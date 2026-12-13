@@ -1,3 +1,4 @@
+// HISTORICAL (superseded 2026-12-13 by docs/11-supabase-auth.md): old single-password login design. Kept for reference only; do not copy. Current: fetch-metadata.mjs and stepup-token.mjs.
 // CSRF guard for state-changing routes: Fetch Metadata → Origin fallback → signed token in a custom header.
 import { createHmac, timingSafeEqual } from "node:crypto";
 

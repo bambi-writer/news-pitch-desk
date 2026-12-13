@@ -2,6 +2,7 @@
 
 Author: Diamond (ux-designer-apple-hig) · 2026-12-13 · Status: draft for Saphire (visuals), Pearl (build), Quartz (tests), Ruby (review).
 Backs the Supabase Auth plan (owner request 2026-12-13). Technical design lives in `docs/11-supabase-auth.md`; this file is screens only.
+Wave 3 (2026-12-13, Ruby's rulings R1, R6): Approve needs the 6-digit authenticator code, with no "sign in again" fallback and no `prompt=login`; two-step login enrolment screens added (10b to 10d); the app is owner-only, so sign-ups close after the owner is promoted; account emails never reveal who has an account; accessibility fixes from Quartz.
 
 Evidence tags: **[V]** verified in our knowledge folder, **[R]** recommendation, **[U]** unverified. The Google docs host (developers.google.com) did not resolve from this session, so every Google rule below is **[U]**. To verify, open Google's Sign in with Google branding guidelines and OAuth 2.0 policies pages, and update this file.
 
@@ -13,7 +14,8 @@ Evidence tags: **[V]** verified in our knowledge folder, **[R]** recommendation,
 - Errors sit next to the problem, don't blame, say what to do [V].
 - **Never reveal whether an account exists** (Log in, Create account, Forgot password). Same words, same screen, same timing whenever possible.
 - No alert at launch [V]. Alerts only for sign out and nothing else here. Everything else is inline text or a full screen.
-- The app never sends pitches. The only emails Supabase sends are account emails (confirm, reset) to the person who asked. This is an exception to "the app emails only the owner" and the owner must confirm it (see open questions).
+- The app never sends pitches. **Owner-only reality (R6):** one person uses this app. Supabase's built-in email (about 2 an hour **[U]**) delivers only to Supabase team members, so the only account emails that ever arrive are the owner's own (reset, and confirm during setup). No custom email service. Sign-ups are switched off right after the owner is promoted; the Create account screen stays and shows friendly "sign-ups are closed" copy (section 5).
+- **Account emails never reveal who has an account.** Whether a send worked, failed or was skipped because the address isn't a team member, the person sees the same screen (sections 5 and 6a).
 - Auth screens show no story, faculty, reporter or pitch data, ever, including from cache (see "Cached data" in section 10).
 
 ## 2. Screen map
@@ -25,7 +27,9 @@ Log in ──► (Google) ──► Google consent ──► /auth/callback ─�
   └─ Create account ─► Check your email ─► (email link) ─► /auth/callback ─► role check
                                                                   └─ user ─► No access yet
 Anywhere: Session expired ─► Log in (return to where you were)
-Console: Approve ─► Step-up sheet (code) ─► or "Sign in again to approve"
+Log in / callback ─► (two-step login set up?) ─► Enter your code ─► role check
+No access yet / More ─► Set up two-step login ─► scan or key ─► confirm code ─► success
+Console: Approve ─► code on the sheet ─► or "Approve needs two-step login" ─► Set up two-step login
 More: Sign out ─► confirm
 ```
 
@@ -33,7 +37,9 @@ Role check outcome:
 
 | Role | Lands on |
 |---|---|
-| `super_admin` | Today (or the page they were on) |
+| `super_admin`, code entered (two-step login satisfied) | Today (or the page they were on) |
+| `super_admin`, no authenticator set up | "Set up two-step login" (section 10b), required before any data loads |
+| `super_admin`, code needed this session | "Enter your code" (section 10c) first |
 | `user` | **No access yet** (section 7) |
 | Role lookup fails | "Can't check your access" (section 6, error row), never guess |
 

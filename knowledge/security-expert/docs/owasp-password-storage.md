@@ -14,7 +14,9 @@ Source (retrieved 2026-12-12): https://cheatsheetseries.owasp.org/cheatsheets/Pa
 - Pick work factors so one hash takes **under 1 second**. Store the algorithm and parameters with the hash (e.g. PHC format) so you can raise them later.
 - Accept any Unicode and long passphrases.
 
-## For News Pitch Desk
+## For News Pitch Desk (HISTORICAL)
+
+> **Historical, superseded 2026-12-13 by `docs/11-supabase-auth.md`.** The section below describes the old design (owner password hash). The OWASP summary above this section is still valid.
 - There is **one** password hash, `APP_PASSWORD_HASH`, used by `auth-login.mts` for login and for the step-up re-entry before Approve (owner decision 2026-12-13; `CONSOLE_PASSWORD_HASH` was dropped). It uses **scrypt via Node's built-in `crypto`**, so we add no dependency.
 - Check the shared failed-attempt counter **before** running scrypt, so a flood of guesses can't burn CPU (docs/07 §3, condition C2).
 - Node's default scrypt cost (N=16384) is **below** OWASP's minimum. Pass `N: 2**17, r: 8, p: 1`, and raise `maxmem`, because 128·N·r = 128 MiB is above Node's 32 MiB default.

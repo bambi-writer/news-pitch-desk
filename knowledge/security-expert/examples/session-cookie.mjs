@@ -1,3 +1,4 @@
+// HISTORICAL (superseded 2026-12-13 by docs/11-supabase-auth.md): old single-password login design. Kept for reference only; do not copy. Current: fetch-metadata.mjs and stepup-token.mjs.
 // Session ID + cookie per OWASP: CSPRNG ≥128 bits (we use 256), __Host- prefix, Secure, HttpOnly, SameSite=Strict.
 // Plus the single-use step-up token required before every Approve (docs/07 §3, conditions C1 and C3).
 import { randomBytes } from "node:crypto";

@@ -15,18 +15,18 @@ Notes in `docs/` are summaries of official documentation, each with its source l
 - [`docs/owasp-llm02-llm06.md`](docs/owasp-llm02-llm06.md): OWASP LLM02 sensitive information disclosure and LLM06 excessive agency (for Ruby)
 - [`docs/owasp-logging.md`](docs/owasp-logging.md): OWASP logging: what to log and never log (for Ruby)
 - [`docs/owasp-password-storage.md`](docs/owasp-password-storage.md): OWASP password storage (for Ruby)
+- [`docs/supabase-auth-security.md`](docs/supabase-auth-security.md): Supabase Auth rulings R1-R7 (current)
 - [`docs/owasp-session-management.md`](docs/owasp-session-management.md): OWASP Session Management (owner login)
 
 ## examples/
 
 - [`examples/allowlist.mjs`](examples/allowlist.mjs): Console path allow-list (docs/07-agent-console-security.md §5). Deny wins. Decode once, normalise, then match.
 - [`examples/allowlist.test.mjs`](examples/allowlist.test.mjs)
-- [`examples/csrf.mjs`](examples/csrf.mjs): CSRF guard for state-changing routes: Fetch Metadata → Origin fallback → signed token in a custom header.
-- [`examples/csrf.test.mjs`](examples/csrf.test.mjs)
-- [`examples/password-hash.mjs`](examples/password-hash.mjs): Owner password hashing with Node's built-in scrypt at OWASP minimums.
-- [`examples/password-hash.test.mjs`](examples/password-hash.test.mjs)
-- [`examples/session-cookie.mjs`](examples/session-cookie.mjs): Session ID + cookie per OWASP: CSPRNG ≥128 bits (we use 256), __Host- prefix, Secure, HttpOnly, SameSite=Strict; plus the single-use step-up token for Approve.
-- [`examples/session-cookie.test.mjs`](examples/session-cookie.test.mjs)
+- [`examples/fetch-metadata.mjs`](examples/fetch-metadata.mjs): current. Fetch-Metadata/Origin guard for state-changing routes (no CSRF token; bearer auth).
+- [`examples/fetch-metadata.test.mjs`](examples/fetch-metadata.test.mjs)
+- [`examples/stepup-token.mjs`](examples/stepup-token.mjs): current. Single-use step-up token bound to `{userId, session_id, proposalId, contentHash}`, 256 bits, 5 min TTL.
+- [`examples/stepup-token.test.mjs`](examples/stepup-token.test.mjs)
+- HISTORICAL (superseded 2026-12-13 by `docs/11-supabase-auth.md`; do not copy): [`examples/csrf.mjs`](examples/csrf.mjs) (HMAC token), [`examples/password-hash.mjs`](examples/password-hash.mjs), [`examples/session-cookie.mjs`](examples/session-cookie.mjs) (cookie half), with their `.test.mjs` files.
 
 ## Run the examples
 
@@ -34,7 +34,9 @@ From the repository root:
 
 ```bash
 node --test knowledge/security-expert/examples/allowlist.test.mjs
-node --test knowledge/security-expert/examples/csrf.test.mjs
+node --test knowledge/security-expert/examples/fetch-metadata.test.mjs
+node --test knowledge/security-expert/examples/stepup-token.test.mjs
+node --test knowledge/security-expert/examples/csrf.test.mjs   # historical
 node --test knowledge/security-expert/examples/session-cookie.test.mjs
 node --test knowledge/security-expert/examples/password-hash.test.mjs
 ```

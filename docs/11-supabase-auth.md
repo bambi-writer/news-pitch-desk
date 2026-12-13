@@ -12,12 +12,26 @@ Evidence legend: **[V]** verified in Supabase docs (retrieved 2026-12-13, source
 |---|---|---|
 | Access-token (JWT) lifetime | default **1 h**; Supabase says values under **5 min** should not be used **[V]** | We set **~10-15 min [R]**, so a signed-out or demoted token dies quickly. supabase-js refreshes it automatically |
 | Time-boxed sessions / inactivity timeout | **Pro plan and up only [V]** | Our 30 min idle / 12 h absolute rules are enforced **in Functions** (§6) |
-| Built-in email (confirm, reset) | **2 emails per hour**, all plans; raise only with custom SMTP **[V]** | Fine for one owner; custom SMTP via Resend is optional (§9) |
-| Sign-up / sign-in endpoints | 30 requests / 5 min / IP (configurable) **[V]** | Supabase protects the login itself; our Netlify rule 1 moves to step-up |
-| MFA challenge/verify | 15 requests / min / IP, not configurable **[V]** | Enough for step-up |
+| Built-in email (confirm, reset) | **2 emails per hour**, all plans, and it **delivers only to members of the Supabase project team** **[V]** | Fine for an owner-only app: the owner is the team member. **No custom SMTP** (Ruby R6, §9) |
+| `/token` (password sign-in, refresh, PKCE code exchange) | **150 requests / 5 min / IP** (burst 30) **[V]** | Supabase protects the login itself; our Netlify rule 1 moves to step-up |
+| `/signup`, `/recover` (and `/resend`, `/otp`, `/user`) | **30 requests / 5 min / IP** **[V]** | `/user` (our `getUser()`) shares this bucket, so `getUser()` is kept to chat, step-up, approve, reject and logout **[U: whether GET /user counts]** |
+| MFA challenge + verify | **15 requests / min / IP**, not configurable **[V]** | Enough for step-up |
 | Free project pausing | "Free projects are paused after 1 week of inactivity" **[V]** (pricing page) | Login fails until the owner restores it; scheduled digests do not need Supabase (§10) |
 | Free plan users | 50,000 MAU **[V]** | Far above need |
 | JWKS cache | Supabase edge caches the JWKS 10 min, client libraries up to 10 min more **[V]** | A revoked signing key can be accepted by us for up to ~20 min; acceptable, and `getUser()` on high-risk calls closes the gap |
+| JWKS contents | **Empty until the project has an asymmetric signing key** (legacy HS256 projects publish no public key) **[V]** | Owner prerequisite below; with an empty JWKS our verifier refuses every token and **nobody can sign in to the app** |
+
+### 1a. Owner prerequisites (before go-live, in this order)
+
+1. **Signing keys:** in the Supabase dashboard switch the project to **ES256 (P-256) asymmetric signing keys** **[V]**.
+2. **Wait at least 1 h 15 min** (the 1 h default token lifetime plus margin) so no live token is still signed with the old secret, then **revoke the legacy HS256 JWT secret** **[V]**.
+3. **Disable the legacy `anon` and `service_role` API keys**; the app uses only the publishable key **[V: legacy keys stay valid until disabled]**.
+4. Set Auth → JWT expiry to ~10-15 min **[R]** (§1 first row).
+5. Run the migration `supabase/migrations/20261213000000_profiles.sql` (§4).
+6. Sign up, **enrol TOTP**, then run the one-row promotion SQL (§5); then **turn sign-ups off** (§9).
+7. Google Auth Platform → Audience stays in **Testing** with the owner as the **only test user** (§9).
+
+If step 1 is skipped, the JWKS is empty and every `/api/*` call returns 401. Steps are written out for the owner in `docs/how-to-set-up-supabase-auth.md`.
 
 ## 2. Components
 
@@ -28,10 +42,13 @@ Browser (static PWA)
         │
         ▼
 Netlify Functions ── _lib/supabase-auth.mts (every request)
-        │   1. verify JWT locally (JWKS)          ──▶ <SUPABASE_URL>/auth/v1/.well-known/jwks.json
-        │   2. idle / absolute check              ──▶ Netlify Blobs  sessions/<session_id>
-        │   3. role = profiles.role               ──▶ Supabase Data API (PostgREST) as the user (RLS)
-        │   4. high-risk only: getUser()          ──▶ Supabase Auth
+        │   1. Fetch-Metadata / Origin, bearer present
+        │   2. verify ES256 JWT locally (node:crypto) ──▶ <SUPABASE_URL>/auth/v1/.well-known/jwks.json
+        │   3. ended / not-before / idle / absolute   ──▶ Netlify Blobs  sessions/<session_id>, auth/not-before
+        │   4. role = profiles.role               ──▶ Supabase Data API (PostgREST) as the user (RLS)
+        │   5. super_admin needs aal2 (from the verified token)
+        │   6. high-risk only: getUser()          ──▶ Supabase Auth
+        │   7. all passed → write lastSeen       ──▶ Netlify Blobs
         ▼
    Netlify Blobs (all app data, unchanged)   ·   Claude · GitHub · GDELT · FRED · Resend · (OpenAlex)
 ```

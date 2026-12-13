@@ -1,3 +1,4 @@
+// HISTORICAL (superseded 2026-12-13 by docs/11-supabase-auth.md): old single-password login design. Kept for reference only; do not copy. Current: fetch-metadata.mjs and stepup-token.mjs.
 // Owner password hashing with Node's built-in scrypt at OWASP minimums.
 // Format: scrypt$N$r$p$saltB64$hashB64. No dependencies.
 import { scryptSync, randomBytes, timingSafeEqual } from "node:crypto";
