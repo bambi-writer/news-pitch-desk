@@ -132,8 +132,9 @@ export async function runIngest(d: IngestDeps) {
   let calls = 0; const scored = new Map<string, any>(); let aiPaused = false;
   if (toScore.length) {
     calls = 1;
-    try { for (const r of await d.score(toScore.map(({ id, title, outlet }) => ({ id, title, outlet })))) if (r && typeof r.id === "string" && Number.isFinite(r.score) && r.score >= 0 && r.score <= 100) scored.set(r.id, r); }
-    catch (e: any) { if (e?.name === "AiPausedError" || e?.name === "BudgetBusyError") aiPaused = true; /* other errors: stories stay unscored */ }
+    const take = (list: any[]) => { for (const r of list ?? []) if (r && typeof r.id === "string" && Number.isFinite(r.score) && r.score >= 0 && r.score <= 100) scored.set(r.id, r); };
+    try { take(await d.score(toScore.map(({ id, title, outlet }) => ({ id, title, outlet })))); }
+    catch (e: any) { take(e?.partial); if (e?.name === "AiPausedError" || e?.name === "BudgetBusyError") aiPaused = true; /* other errors: stories stay unscored */ }
   }
   const beatIds = new Set(d.beats.map((b) => b.id));
   const retry: string[] = []; // ids whose reply could not be read: left unseen so a later run tries again

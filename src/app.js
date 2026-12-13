@@ -35,7 +35,7 @@ const AUTH_ROUTES = Object.keys(AUTH).map((path) => ({ path, title: "", kind: "a
 const NOT_FOUND = { path: "*", title: "Page not found", kind: "app", load: async () => renderNotFound };
 
 const root = document.getElementById("app");
-let shell = null, me = null, agentsOk = false, cleanups = [];
+let shell = null, me = null, agentsOk = false, consoleOff = false, cleanups = [];
 let offlineStop = null;
 
 function bare() { if (shell) { offlineStop?.(); shell = null; me = null; agentsOk = false; } root.textContent = ""; }
@@ -53,7 +53,8 @@ async function ensureSignedIn() {
 }
 
 async function probeAgents() {
-  try { await api.get("/api/console/agents"); agentsOk = true; } catch { agentsOk = false; }
+  consoleOff = false;
+  try { await api.get("/api/console/agents"); agentsOk = true; } catch (e) { agentsOk = false; consoleOff = e?.code === "console-off" || e?.code === "console_off"; }
   shell.setAgents(agentsOk, 0);
   if (agentsOk) api.get("/api/console/proposals").then((d) => { const l = Array.isArray(d) ? d : d?.proposals ?? []; shell.setAgents(true, l.filter((p) => p.status === "pending").length); }).catch(() => {});
 }
@@ -81,6 +82,10 @@ const router = createRouter({
       ...base, ...common, container: shell.page,
       alert: shell.alert, status: shell.status,
       setWaiting: (n) => shell.setAgents(agentsOk, n),
+      consoleSwitch: auth.consoleSwitch, openTwoStepSetup: auth.openTwoStepSetup,
+      consoleState: () => (agentsOk ? "on" : consoleOff ? "off" : "unknown"),
+      setAgentsVisible: (v) => { agentsOk = v; shell.setAgents(v, 0); },
+      reprobe: () => probeAgents(),
       mountInstall: (el, opts) => { cleanups.push(initInstallHint(el, window, opts)); },
       signOut: (o) => auth.signOut(o), // Garnet clears memory and routes to Log in itself
     };

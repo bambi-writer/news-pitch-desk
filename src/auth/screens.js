@@ -2,7 +2,7 @@
 // Mounted by Pearl's router through `authRoutes` (src/auth/index.js).
 import { getClient } from "./client.js";
 import { AUTH_PATHS, SIGNUPS_OPEN, PASSWORD_MIN, RESEND_COOLDOWN_S, callbackUrl } from "./config.js";
-import { h, authPage, banner, field, passwordField, codeField, busy, isOffline, EMAIL_RE } from "./dom.js";
+import { h, authPage, banner, offlineBanner, field, passwordField, codeField, busy, isOffline, EMAIL_RE } from "./dom.js";
 import { navigate, routeAfterSignIn, takeFlash, setFlash, getRole, signOut, getSignedInEmail, getTwoStepStatus } from "./session.js";
 import { takeReturnPath, rememberReturnPath, safeReturnPath } from "./paths.js";
 import { parseQrSvg, buildQrSvg, safeOtpauthUri, groupSecret, QR_ALT } from "./qr.js";
@@ -23,6 +23,10 @@ const offlineText = (verb) => `You're offline. Connect to ${verb}.`;
 const status = (e) => Number(e?.status ?? 0);
 const isRate = (e) => status(e) === 429 || /rate.?limit/i.test(String(e?.code ?? ""));
 const isDown = (e) => status(e) >= 500 || e?.name === "AuthRetryableFetchError" || status(e) === 0;
+
+// A-4: the email typed on Log in pre-fills Forgot password. Memory only (never a URL, storage or log).
+let lastEmail = "";
+const rememberEmail = (v) => { const t = String(v ?? "").trim(); lastEmail = EMAIL_RE.test(t) && t.length <= 254 ? t : ""; };
 
 function flashBanner(card) {
   const f = takeFlash();
@@ -61,7 +65,7 @@ function inAppBanner() {
 export function renderLogin(container) {
   const { card, alert } = authPage(container, "Log in");
   flashBanner(card);
-  if (isOffline()) card.append(banner("offline", offlineText("sign in")));
+  card.append(offlineBanner(offlineText("sign in")));
   const inApp = isInAppBrowser();
   if (inApp) card.append(inAppBanner());
   card.append(googleButton(card, { describedBy: inApp ? "inapp-text" : undefined }), h("p", { class: "auth-divider" }, "or"));
@@ -70,8 +74,10 @@ export function renderLogin(container) {
   const summary = h("div", { class: "error-summary", tabindex: "-1", hidden: true, id: "login-error" });
   const submit = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Log in");
   const form = h("form", { novalidate: true, "aria-describedby": "login-error" }, summary, email.wrap, pw.wrap, submit);
+  const forgot = h("a", { href: AUTH_PATHS.forgot, "data-link": "" }, "Forgot password?");
+  forgot.addEventListener("click", () => rememberEmail(email.input.value));
   card.append(form,
-    h("p", {}, h("a", { href: AUTH_PATHS.forgot, "data-link": "" }, "Forgot password?")),
+    h("p", {}, forgot),
     h("p", {}, "New here? ", h("a", { href: AUTH_PATHS.signup, "data-link": "" }, "Create account")));
   const showSummary = (lines) => { summary.replaceChildren(...lines.map((t) => h("p", {}, t))); summary.hidden = false; summary.focus(); };
   form.addEventListener("submit", async (ev) => {
@@ -100,7 +106,7 @@ export function renderLogin(container) {
 export function renderSignup(container) {
   if (!SIGNUPS_OPEN) return renderSignupClosed(container);
   const { card, alert } = authPage(container, "Create account");
-  if (isOffline()) card.append(banner("offline", offlineText("create an account")));
+  card.append(offlineBanner(offlineText("create an account")));
   card.append(googleButton(card), h("p", { class: "auth-divider" }, "or"));
   const email = field({ label: "Email", type: "email", name: "email", attrs: { autocomplete: "email", inputmode: "email", autocapitalize: "none", autocorrect: "off", spellcheck: "false", placeholder: "name@fau.edu" } });
   const pw = passwordField({ autocomplete: "new-password", hint: `At least ${PASSWORD_MIN} characters` });
@@ -137,7 +143,7 @@ function renderSignupClosed(container) {
 }
 
 function renderCheckEmail(container, { email, kind }) {
-  const { card, announce } = authPage(container, "Check your email");
+  const { card, announce, alert } = authPage(container, "Check your email");
   card.append(h("p", {}, kind === "signup"
     ? `If this email can be used, we sent a link to ${email}. Open it on this device to finish.`
     : "If that email has an account, we sent a link to reset your password."), h("p", { class: "field-hint" }, "Can't find it? Check spam."));
@@ -151,7 +157,8 @@ function renderCheckEmail(container, { email, kind }) {
   };
   tick();
   resend.addEventListener("click", async () => {
-    if (isOffline()) return;
+    if (isOffline()) return alert(offlineText("resend the email"));
+    alert("");
     try {
       if (kind === "signup") await getClient().auth.resend({ type: "signup", email, options: { emailRedirectTo: callbackUrl() } });
       else await getClient().auth.resetPasswordForEmail(email, { redirectTo: callbackUrl() });
@@ -164,8 +171,9 @@ function renderCheckEmail(container, { email, kind }) {
 // ---------------------------------------------------------------- Forgot (§6a) and Set new password (§6b)
 export function renderForgot(container) {
   const { card, alert } = authPage(container, "Forgot password", { lede: "Enter your email. We'll send a link to reset it." });
-  if (isOffline()) card.append(banner("offline", offlineText("reset your password")));
+  card.append(offlineBanner(offlineText("reset your password")));
   const email = field({ label: "Email", type: "email", name: "email", attrs: { autocomplete: "username", inputmode: "email", autocapitalize: "none", spellcheck: "false" } });
+  if (lastEmail) email.input.value = lastEmail; // A-4
   const submit = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Send link");
   const form = h("form", { novalidate: true }, email.wrap, submit);
   card.append(form, h("p", {}, h("a", { href: AUTH_PATHS.login, "data-link": "" }, "Back to log in")));
@@ -185,6 +193,9 @@ export function renderForgot(container) {
 }
 
 export async function renderReset(container) {
+  const checking = authPage(container, "Checking your link…"); // A-5: visible state while the recovery session loads
+  checking.card.setAttribute("aria-busy", "true");
+  checking.card.append(h("p", { role: "status" }, "One moment."));
   const { data } = await getClient().auth.getSession().catch(() => ({ data: null }));
   if (!data?.session) return renderLinkExpired(container, { reset: true });
   const { card, alert } = authPage(container, "Set new password");
@@ -229,7 +240,7 @@ export async function renderCallback(container) {
   const { card } = authPage(container, "Signing you in…");
   card.setAttribute("aria-busy", "true");
   const slow = setTimeout(() => {
-    card.append(h("p", {}, "Still working. This is taking longer than usual."),
+    card.append(h("p", { role: "status" }, "Still working. This is taking longer than usual."),
       h("a", { class: "btn btn-secondary", href: AUTH_PATHS.login, "data-link": "" }, "Cancel"));
   }, 8000);
   const done = () => { clearTimeout(slow); card.removeAttribute("aria-busy"); };
@@ -247,40 +258,69 @@ export async function renderCallback(container) {
     return;
   }
   if (!code || !/^[A-Za-z0-9_-]{8,200}$/.test(code)) { done(); return renderLinkExpired(container); }
-  if (isOffline()) { done(); card.append(banner("offline", offlineText("sign in"))); return; }
-  let res;
-  try { res = await getClient().auth.exchangeCodeForSession(code); } catch (e) { res = { error: e }; }
-  history.replaceState(null, "", AUTH_PATHS.callback); // B9 again after the exchange
-  done();
-  if (res?.error) {
-    if (isDown(res.error) && !isOffline()) { const p = authPage(container, "Can't reach sign-in"); p.card.append(h("p", {}, "Try again in a few minutes."), h("a", { class: "btn btn-primary", href: AUTH_PATHS.login, "data-link": "" }, "Try Again")); return; }
-    return renderLinkExpired(container, { sameBrowser: /verifier|flow_state/i.test(String(res.error.code ?? res.error.message)) });
-  }
+  let res = await exchangeOnce(container, card, code, done);
+  if (res === null) return; // retry screen shown
+  if (res?.error) return renderLinkExpired(container, { sameBrowser: /verifier|flow_state/i.test(String(res.error.code ?? res.error.message)) });
   if (res?.data?.redirectType === "recovery") return navigate(AUTH_PATHS.reset);
   await routeAfterSignIn({ takeReturn: takeReturnPath });
 }
 
+/**
+ * A-6: exchange the one-time code. Offline or sign-in unreachable → a "Try Again" screen that retries the SAME code
+ * (kept only in this closure; the address bar was already cleaned). Returns the result, or null while the retry
+ * screen is showing (the retry continues the flow itself).
+ */
+async function exchangeOnce(container, card, code, done) {
+  const retryScreen = (title, text) => {
+    const p = authPage(container, title);
+    const again = h("button", { type: "button", class: "btn btn-primary btn-block" }, "Try Again");
+    p.card.append(offlineBanner(offlineText("sign in")), h("p", {}, text), again,
+      h("a", { class: "btn btn-secondary btn-block", href: AUTH_PATHS.login, "data-link": "" }, "Log in"));
+    again.addEventListener("click", async () => {
+      if (isOffline()) return p.alert(offlineText("sign in"));
+      busy(again, true, "Trying…");
+      const r = await exchangeOnce(container, p.card, code, () => {});
+      if (r === null) return;
+      if (r?.error) return renderLinkExpired(container, { sameBrowser: /verifier|flow_state/i.test(String(r.error.code ?? r.error.message)) });
+      if (r?.data?.redirectType === "recovery") return navigate(AUTH_PATHS.reset);
+      await routeAfterSignIn({ takeReturn: takeReturnPath });
+    });
+  };
+  if (isOffline()) { done(); retryScreen("You're offline", "Connect to the internet, then try again."); return null; }
+  let res;
+  try { res = await getClient().auth.exchangeCodeForSession(code); } catch (e) { res = { error: e }; }
+  history.replaceState(null, "", AUTH_PATHS.callback); // B9 again after the exchange
+  done();
+  if (res?.error && isDown(res.error)) { retryScreen("Can't reach sign-in", isOffline() ? "Connect to the internet, then try again." : "Try again in a few minutes."); return null; }
+  return res;
+}
+
 // ---------------------------------------------------------------- No access yet (§7) and Can't check your access
 export async function renderNoAccess(container) {
-  const { card, announce } = authPage(container, "No access yet");
+  const { card } = authPage(container, "No access yet");
   const email = await getSignedInEmail();
   if (!email) { setFlash("info", "You were signed out. Log in to continue."); return navigate(AUTH_PATHS.login); }
-  if (isOffline()) card.append(banner("offline", "You're offline."));
+  card.append(offlineBanner("You're offline."));
   card.append(h("p", {}, `You're signed in as ${email}, but this account hasn't been approved. Ask the site owner to turn on access.`));
   const out = h("button", { type: "button", class: "btn btn-primary btn-block" }, "Sign out");
   const again = h("button", { type: "button", class: "btn btn-secondary btn-block" }, "Check again");
+  const result = h("p", { role: "status", class: "field-hint" }); // A-1: visible result after Check again
   out.addEventListener("click", () => signOut());
   again.addEventListener("click", async () => {
+    result.textContent = "";
+    if (isOffline()) { result.textContent = "You're offline. Connect to check again."; return; }
     busy(again, true, "Checking…");
     const r = await getRole();
     busy(again, false);
     if (r.role === "super_admin") return routeAfterSignIn({ takeReturn: takeReturnPath });
-    if (r.error && r.error !== "signed_out") return navigate(AUTH_PATHS.accessError);
-    announce("Still no access. Try again later.");
+    if (r.error === "signed_out") { setFlash("info", "You were signed out. Log in to continue."); return navigate(AUTH_PATHS.login); }
+    if (r.error) return navigate(AUTH_PATHS.accessError);
+    const at = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    result.textContent = `Still no access (checked at ${at}). Try again later.`;
   });
   const setup = h("a", { href: AUTH_PATHS.twoStep, "data-link": "" }, "Set up two-step login");
   setup.addEventListener("click", () => { twoStepReturn = AUTH_PATHS.noAccess; });
-  card.append(out, again, h("p", {}, setup));
+  card.append(out, again, result, h("p", {}, setup));
 }
 
 export function renderAccessError(container) {
@@ -358,7 +398,7 @@ export async function renderTwoStep(container) {
     cancel.addEventListener("click", leave);
     next.addEventListener("click", step2);
     card.append(h("p", {}, "Can't scan? Enter this key instead:"),
-      h("p", { class: "totp-secret", "aria-label": `Setup key, ${groupSecret(secret)}` }, groupSecret(secret)), copy, copied,
+      h("p", { class: "totp-secret" }, groupSecret(secret)), copy, copied,
       h("p", { class: "field-hint" }, "Save this key in your password manager. It lets you set up a new phone."), next, cancel);
     card.querySelector("h1").focus();
   };
@@ -402,7 +442,7 @@ export async function renderTwoStep(container) {
 
 export function renderEnterCode(container) {
   const { card, alert } = authPage(container, "Enter your code", { lede: "Open your authenticator app and enter the 6-digit code." });
-  if (isOffline()) card.append(banner("offline", offlineText("sign in")));
+  card.append(offlineBanner(offlineText("sign in")));
   const code = codeField();
   const submit = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Continue");
   const form = h("form", { novalidate: true }, code.wrap, submit);

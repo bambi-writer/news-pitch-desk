@@ -5,7 +5,7 @@ import { forEachProfile, APP_ORIGIN, post, TOTP } from "./helpers/app.mjs";
 import { runAxe, seriousOrWorse, axeAvailable } from "./helpers/index.mjs";
 import { PAGES } from "./helpers/fixtures.mjs";
 
-const EXPECT_CSP = ["default-src 'self'", "script-src 'self'", "connect-src 'self' https://localmockref000000000.supabase.co", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"];
+const EXPECT_CSP = ["default-src 'self'", "script-src 'self'", "connect-src 'self' https://qdthkteregcxyclgqikl.supabase.co", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"];
 const axeSkip = !axeAvailable() && "axe-core not installed (npm ci)";
 
 forEachProfile("a11y", ({ open, profile }) => {

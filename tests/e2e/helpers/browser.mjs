@@ -24,7 +24,12 @@ export async function newContext(browser, profile = { device: "iPhone 15", color
 }
 
 // Forward browser calls to the real-looking SUPABASE_URL (matches the CSP) onto the mock "supabase" upstream.
+// Safety net: ANY other *.supabase.co host (including the owner's real project host) is ABORTED, never contacted.
+// Playwright runs the most recently registered matching route first, so the catch-all is registered first.
+export const REAL_SUPABASE_HOST = "qdthkteregcxyclgqikl.supabase.co";
+export const abortedSupabase = [];
 export async function routeSupabase(pageOrContext, { mockBase = MOCK_BASE, supabaseUrl = SUPABASE_URL } = {}) {
+  await pageOrContext.route(/^https:\/\/[a-z0-9-]+\.supabase\.co\//i, (route) => { abortedSupabase.push(new URL(route.request().url()).host); return route.abort("blockedbyclient"); });
   await pageOrContext.route(`${supabaseUrl}/**`, async (route) => {
     const req = route.request();
     const u = new URL(req.url());

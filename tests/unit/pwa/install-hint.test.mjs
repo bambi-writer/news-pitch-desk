@@ -12,3 +12,10 @@ for (const app of ["LinkedInApp", "FBAN", "Instagram", "GSA/1"])
   test("iPhone in-app browser " + app, () => assert.equal(installHint({ userAgent: SAFARI + " " + app, standalone: false }), "open-in-safari"));
 test("desktop without prompt shows nothing", () => assert.equal(installHint({ userAgent: "Mozilla/5.0 (X11; Linux x86_64)", standalone: false }), "none"));
 test("copy has no send wording", () => { for (const v of Object.values(COPY)) assert.doesNotMatch(v, /\bsend|sent\b/i); });
+
+test("Android without a captured prompt points at the browser menu (D-10)", () => assert.equal(installHint({ userAgent: ANDROID, standalone: false, hasDeferredPrompt: false }), "android-menu"));
+test("copy matches the spec", () => {
+  assert.equal(COPY["ios-share-add-to-home"], "Put Pitch Desk on your Home Screen. Tap Share, then Add to Home Screen.");
+  assert.equal(COPY["android-menu"], "Open the browser menu and choose Install app or Add to Home screen.");
+  assert.equal(COPY["button-desktop"], "Install Pitch Desk as an app.");
+});

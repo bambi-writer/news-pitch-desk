@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PLACEHOLDER_URL = "https://localmockref000000000.supabase.co"; // same placeholder as netlify.toml / site.mts until the owner supplies the real one
-const url = process.env.SUPABASE_URL || PLACEHOLDER_URL;
+const DEFAULT_URL = "https://qdthkteregcxyclgqikl.supabase.co"; // the real project host (public by design; Ruby R3-3). Must match netlify.toml connect-src.
+const url = process.env.SUPABASE_URL || DEFAULT_URL;
 const key = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_test";
 if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) { console.error("bundle: SUPABASE_URL must look like https://<ref>.supabase.co"); process.exit(1); }
 if (/secret|service_role/i.test(key) || !/^(sb_publishable_|eyJ)/.test(key)) { console.error("bundle: SUPABASE_PUBLISHABLE_KEY must be a publishable (anon) key"); process.exit(1); }

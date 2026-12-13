@@ -15,23 +15,28 @@ export function subjectFor(slot: string, date: string, items: { beat?: string }[
   return `News Pitch Desk · ${name} · ${items.length} opportunit${items.length === 1 ? "y" : "ies"}${beats ? ` (${beats})` : ""}`;
 }
 
-export interface DigestItem { headline: string; outlet?: string; beat?: string; angle?: string; whyNow?: string; link: string; wsj?: boolean; expert?: string; reporters?: string[] }
+export interface DigestItem { headline: string; outlet?: string; beat?: string; angle?: string; whyNow?: string; link: string; wsj?: boolean; expert?: string; reporters?: string[]; tone?: string; wsjReporter?: string }
 // Items carry only headline, outlet, angle, why now and the in-app link. Expert names and reporter names are allowed by the caller; no contacts or notes.
-export function renderDigest({ title, intro, items, appUrl, sections = [] }: { title: string; intro?: string; items: DigestItem[]; appUrl: string; sections?: { heading: string; lines: string[] }[] }) {
+export function renderDigest({ title, intro, items, appUrl, sections = [], highlight }: { title: string; intro?: string; items: DigestItem[]; appUrl: string; sections?: { heading: string; lines: string[] }[]; highlight?: DigestItem }) {
   const lines: string[] = []; const html: string[] = [];
   html.push(`<h1>${esc(title)}</h1>`);
   if (intro) html.push(`<p>${esc(intro)}</p>`);
   lines.push(title, "");
   if (intro) lines.push(intro, "");
   if (!items.length && !sections.some((s) => s.lines.length)) { html.push("<p>Quiet so far. Nothing new to pitch.</p>"); lines.push("Quiet so far. Nothing new to pitch."); }
+  if (highlight) {
+    const href = safeUrl(highlight.link);
+    html.push(`<h2>WSJ reporter match</h2><p><a href="${esc(href)}">${esc(highlight.headline)}</a>${highlight.wsjReporter ? `<br>Reporter: ${esc(highlight.wsjReporter)}` : ""}${highlight.beat ? `<br>Beat: ${esc(highlight.beat)}` : ""}</p>`);
+    lines.push("WSJ reporter match", `- ${highlight.headline}${highlight.wsjReporter ? ` (reporter: ${highlight.wsjReporter})` : ""}`, `  ${href}`, "");
+  }
   const byBeat = new Map<string, DigestItem[]>();
   for (const it of items) byBeat.set(it.beat ?? "Other", [...(byBeat.get(it.beat ?? "Other") ?? []), it]);
   for (const [beat, list] of byBeat) {
     html.push(`<h2>${esc(beat)}</h2><ul>`); lines.push(`${beat}`, "");
     for (const it of list) {
       const href = safeUrl(it.link);
-      html.push(`<li>${it.wsj ? "<strong>WSJ reporter match. </strong>" : ""}<a href="${esc(href)}">${esc(it.headline)}</a>${it.outlet ? ` (${esc(it.outlet)})` : ""}${it.angle ? `<br>Angle: ${esc(it.angle)}` : ""}${it.whyNow ? `<br>Why now: ${esc(it.whyNow)}` : ""}${it.expert ? `<br>Expert: ${esc(it.expert)}` : ""}${it.reporters?.length ? `<br>Reporters: ${esc(it.reporters.slice(0, 3).join(", "))}` : ""}</li>`);
-      lines.push(`- ${it.wsj ? "[WSJ reporter match] " : ""}${it.headline}${it.outlet ? ` (${it.outlet})` : ""}`, ...(it.angle ? [`  Angle: ${it.angle}`] : []), ...(it.whyNow ? [`  Why now: ${it.whyNow}`] : []), ...(it.expert ? [`  Expert: ${it.expert}`] : []), ...(it.reporters?.length ? [`  Reporters: ${it.reporters.slice(0, 3).join(", ")}`] : []), `  ${href}`);
+      html.push(`<li>${it.wsj ? "<strong>WSJ reporter match. </strong>" : ""}<a href="${esc(href)}">${esc(it.headline)}</a>${it.outlet ? ` (${esc(it.outlet)})` : ""}${it.angle ? `<br>Angle: ${esc(it.angle)}` : ""}${it.whyNow ? `<br>Why now: ${esc(it.whyNow)}` : ""}${it.tone ? `<br><strong>Tone check:</strong> ${esc(it.tone)}` : ""}${it.expert ? `<br>Expert: ${esc(it.expert)}` : ""}${it.reporters?.length ? `<br>Reporters: ${esc(it.reporters.slice(0, 3).join(", "))}` : ""}</li>`);
+      lines.push(`- ${it.wsj ? "[WSJ reporter match] " : ""}${it.headline}${it.outlet ? ` (${it.outlet})` : ""}`, ...(it.angle ? [`  Angle: ${it.angle}`] : []), ...(it.whyNow ? [`  Why now: ${it.whyNow}`] : []), ...(it.tone ? [`  Tone check: ${it.tone}`] : []), ...(it.expert ? [`  Expert: ${it.expert}`] : []), ...(it.reporters?.length ? [`  Reporters: ${it.reporters.slice(0, 3).join(", ")}`] : []), `  ${href}`);
     }
     html.push("</ul>"); lines.push("");
   }

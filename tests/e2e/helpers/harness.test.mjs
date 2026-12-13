@@ -50,3 +50,17 @@ test("routeSupabase forwards SUPABASE_URL to the mock", { skip: false }, async (
     assert.equal(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches), true);
   } finally { await browser.close(); fake.closeAllConnections?.(); fake.close(); }
 });
+
+test("routeSupabase aborts the real Supabase host and any non-mock *.supabase.co (never contacted)", async () => {
+  const browser = await h.launchChromium();
+  try {
+    const ctx = await h.newContext(browser, { device: "Pixel 7", colorScheme: "light" });
+    await h.routeSupabase(ctx, { mockBase: "http://127.0.0.1:1" });
+    const page = await ctx.newPage();
+    await page.route("https://app.test/", (r) => r.fulfill({ contentType: "text/html", body: "<title>t</title>" }));
+    await page.goto("https://app.test/");
+    const res = await page.evaluate(async (host) => fetch(`https://${host}/auth/v1/user`).then(() => "reached", () => "blocked"), h.REAL_SUPABASE_HOST);
+    assert.equal(res, "blocked");
+    assert.ok(h.abortedSupabase.includes(h.REAL_SUPABASE_HOST));
+  } finally { await browser.close(); }
+});

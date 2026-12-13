@@ -33,7 +33,7 @@ before(async () => {
     env, stores: () => stores,
     auth: (req, ctx, opts) => requireAuth(req, ctx, { ...opts, store: stores.sessions, deps: authDeps }),
     authFailure: authFailureResponse,
-    ipHash: () => "iphash",
+    ipHash: () => "ab".repeat(32),
     consumeStepUp: (a) => consumeStepUp({ ...a, store: stores.sessions }),
     github: () => githubConfig(env),
     readFile: (cfg, p) => readFileForProposal(cfg, p),

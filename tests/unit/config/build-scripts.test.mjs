@@ -14,7 +14,7 @@ test("B7: SUPABASE_URL env must match the toml connect-src origin", () => {
   assert.equal(checkSupabaseUrl({ SUPABASE_URL: origin }, toml).ok, true);
   assert.equal(checkSupabaseUrl({ SUPABASE_URL: origin + "/" }, toml).ok, true);
   assert.equal(checkSupabaseUrl({ SUPABASE_URL: "https://other.supabase.co" }, toml).ok, false);
-  assert.equal(checkSupabaseUrl({ SUPABASE_URL: "http://localmockref000000000.supabase.co" }, toml).ok, false);
+  assert.equal(checkSupabaseUrl({ SUPABASE_URL: "http://qdthkteregcxyclgqikl.supabase.co" }, toml).ok, false);
   assert.equal(checkSupabaseUrl({ SUPABASE_URL: "nope" }, toml).ok, false);
   const unset = checkSupabaseUrl({}, toml);
   assert.ok(unset.ok && unset.warn); // local build
@@ -23,6 +23,7 @@ test("B7: SUPABASE_URL env must match the toml connect-src origin", () => {
   assert.equal(checkSupabaseUrl(good, toml).ok, true);
   assert.equal(checkSupabaseUrl({ ...good, SUPABASE_URL: undefined }, toml).ok, false);
   assert.equal(checkSupabaseUrl({ ...good, SUPABASE_PUBLISHABLE_KEY: undefined }, toml).ok, false);
+  assert.equal(checkSupabaseUrl({ ...good, SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" }, toml).ok, false);
   assert.equal(checkSupabaseUrl({ ...good, SUPABASE_PUBLISHABLE_KEY: "sb_secret_abcdefghijklmnopqrstuvwxyz" }, toml).ok, false);
   assert.equal(checkSupabaseUrl({ ...good, SUPABASE_PUBLISHABLE_KEY: "eyJhbGciOi.service.role" }, toml).ok, false);
 });

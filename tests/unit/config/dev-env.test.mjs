@@ -19,7 +19,7 @@ test("structural values are placeholders only", () => {
   assert.equal(env.GITHUB_REPO, "test-owner/test-repo");
   assert.match(env.ALERT_EMAIL_TO, /@example\.edu$/);
   assert.match(env.ALERT_EMAIL_FROM, /@example\.edu$/);
-  assert.equal(env.SUPABASE_URL, "https://localmockref000000000.supabase.co");
+  assert.equal(env.SUPABASE_URL, "https://qdthkteregcxyclgqikl.supabase.co");
   assert.match(env.MOCK_UPSTREAM_BASE, /^http:\/\/127\.0\.0\.1:\d+$/);
   assert.equal(env.NPD_LOCAL_MOCKS, "1");
   assert.equal(env.FRED_API_KEY, "test-key-not-real");

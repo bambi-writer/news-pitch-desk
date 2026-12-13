@@ -25,8 +25,9 @@ npm run test:e2e       # browser tests against http://localhost:8888 (start dev:
 ```
 
 Notes:
-- `npm run dev:mock` serves a shadow copy of the site (`.netlify/dev-site/`, symlinks plus a `netlify.toml` whose CSP names the placeholder host `localmockref000000000.supabase.co`), so the browser can reach the mock Supabase. The real `netlify.toml` is never edited. It loads only `tests/mocks/dev.env`, which holds obviously fake values. It sets `NPD_LOCAL_MOCKS=1`. Mock mode switches on only when that flag, `netlify dev` itself (`NETLIFY_DEV=true`, `CONTEXT=dev`) and a `localhost` mock address are all present. In any deployed context the app uses the real services.
+- `npm run dev:mock` loads only `tests/mocks/dev.env`, which holds obviously fake values. It sets `NPD_LOCAL_MOCKS=1`. Mock mode switches on only when that flag, `netlify dev` itself (`NETLIFY_DEV=true`, `CONTEXT=dev`) and a `localhost` mock address are all present. In any deployed context the app uses the real services.
 - `netlify dev` downloads its Edge Functions helper on first run. If your network blocks that, `netlify functions:serve` serves the same Functions.
+- Local runs use the real Supabase host name only as a label: the Functions talk to the mock server (`upstreamBase("supabase")`), and the e2e tests abort any browser request that would reach the real host. Do not point `dev.env` at a real service.
 - The build never prints environment variables. Keep it that way.
 
 ## Deploy (one time, then every push to `main`)

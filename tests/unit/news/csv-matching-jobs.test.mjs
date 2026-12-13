@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fakeStore } from "../../helpers/fake-blobs.mjs";
 import { parseCsv, decodeUtf8, validateExperts, validateReporters, safeCell, toCsv, CsvError, MAX_BYTES } from "../../../netlify/functions/_lib/csv.mts";
 import { matchExperts, eligibility } from "../../../netlify/functions/_lib/matching.mts";
-import { jobAuth, verifyJobAuth, createJob, claimJob, finishJob, getJob, setProgress, claimRun, MAX_ATTEMPTS } from "../../../netlify/functions/_lib/jobs.mts";
+import { jobAuth, verifyJobAuth, createJob, claimJob, finishJob, failJob, publicJob, getJob, setProgress, claimRun, MAX_ATTEMPTS } from "../../../netlify/functions/_lib/jobs.mts";
 
 const beatIds = ["ports", "housing", "inflation"];
 test("csv: quotes, CRLF, BOM, blank lines", () => {
@@ -52,20 +52,32 @@ test("reporters import drops contact columns and says so", () => {
 });
 
 const experts = [
-  { id: "a", title: "Professor", expertise: ["port logistics", "supply chain"], beats: ["ports"], mediaReady: true },
-  { id: "b", title: "Instructor", expertise: ["port logistics"], beats: ["ports"], mediaReady: true },
-  { id: "c", title: "Associate Professor", expertise: ["port logistics"], beats: ["ports"], mediaReady: false },
-  { id: "d", title: "Professor", expertise: ["poetry"], beats: ["other"], mediaReady: true },
+  { id: "a", title: "Professor", expertise: ["port logistics", "supply chain"], beats: ["ports"], mediaTrained: true },
+  { id: "b", title: "Instructor", expertise: ["port logistics"], beats: ["ports"], mediaTrained: true },
+  { id: "c", title: "Associate Professor", expertise: ["port logistics"], beats: ["ports"], mediaTrained: false },
+  { id: "d", title: "Professor", expertise: ["poetry"], beats: ["other"], mediaTrained: true },
+  { id: "e", title: "Lecturer", expertise: ["port logistics"], beats: ["ports"], mediaTrained: true },
+  { id: "f", title: "Adjunct Professor", expertise: ["port logistics"], beats: ["ports"], mediaTrained: true },
+  { id: "g", title: "Professor Emeritus", expertise: ["port logistics"], beats: ["ports"], mediaTrained: true },
+  { id: "h", title: "", rank: "Professor", expertise: ["port logistics"], beats: ["ports"], mediaTrained: true, mediaReady: false },
 ];
-test("matching: deterministic, coaching and instructors flagged, unrelated excluded", () => {
+test("matching: FAU policy via expertStatus (ready first, coaching, your call, never offered), media_trained not media_ready", () => {
   const story = { title: "Port logistics costs climb as shippers front-load", beat: "ports" };
-  const m = matchExperts(story, experts);
-  assert.deepEqual(m.map((x) => x.id), ["a", "b", "c"]); assert.deepEqual(m, matchExperts(story, experts));
-  assert.equal(m[1].caseByCase, true); assert.equal(m[2].needsCoaching, true); assert.match(m[2].note, /coaching first/);
+  const m = matchExperts(story, experts, 10);
+  assert.deepEqual(m.map((x) => x.id), ["a", "h", "c", "b", "e", "f", "g"]); // d is unrelated
+  const by = Object.fromEntries(m.map((x) => [x.id, x]));
+  assert.equal(by.a.status, "ready"); assert.equal(by.a.note, "");
+  assert.equal(by.h.status, "ready"); // rank column used when title is blank
+  assert.equal(by.c.status, "needs_coaching"); assert.match(by.c.note, /coaching first/); assert.equal(by.c.needsCoaching, true);
+  assert.equal(by.b.status, "instructor_your_call"); assert.equal(by.b.caseByCase, true);
+  for (const id of ["e", "f", "g"]) { assert.equal(by[id].status, "not_offered", id); assert.equal(by[id].notOffered, true); }
+  assert.deepEqual(m, matchExperts(story, experts, 10));
   assert.match(m[0].matchReason, /port logistics/);
   assert.equal(matchExperts(story, experts, 1).length, 1);
   assert.deepEqual(matchExperts({ ...story, sensitive: true }, experts), []);
-  assert.equal(eligibility("Assistant Professor").eligible, true);
+  assert.equal(eligibility({ title: "Assistant Professor", mediaTrained: "yes" }).ready, true);
+  assert.equal(eligibility({ title: "Assistant Professor" }).needsCoaching, true); // unknown training = not trained
+  assert.equal(eligibility({}).status, "rank_unknown");
 });
 
 test("jobs: HMAC auth and claim", async () => {
@@ -94,4 +106,20 @@ test("jobs: attempts capped, run lock claims once", async () => {
   const j = await getJob(store, "j2"); await store.setJSON("j2", { ...j, status: "queued" });
   assert.equal((await claimJob(store, "j2", { secret: S, header: jobAuth(S, "j2") })).reason, "too many attempts");
   assert.equal(await claimRun(store, "slot-1"), true); assert.equal(await claimRun(store, "slot-1"), false);
+});
+
+test("jobs: a short SESSION_SECRET is refused, never used", async () => {
+  assert.throws(() => jobAuth("short", "j"), /too short/);
+  assert.equal(verifyJobAuth("short", "j", "anything"), false);
+  assert.equal(verifyJobAuth("x".repeat(31), "j", "a"), false);
+  assert.match(jobAuth("x".repeat(32), "j"), /^[0-9a-f]{64}$/);
+});
+test("jobs: failJob(onlyIfQueued) leaves a running job alone; public job has message and code", async () => {
+  const S = fakeStore(); const SEC = "s".repeat(64);
+  await createJob(S, { id: "j9", type: "ingest" }); await claimJob(S, "j9", { secret: SEC, header: jobAuth(SEC, "j9") });
+  assert.equal(await failJob(S, "j9", "could not start", "failed", { onlyIfQueued: true }), false);
+  assert.equal((await getJob(S, "j9")).status, "running");
+  await failJob(S, "j9", "Flagged: not for pitching.", "not_for_pitching");
+  assert.deepEqual([publicJob(await getJob(S, "j9")).message, publicJob(await getJob(S, "j9")).code, publicJob(await getJob(S, "j9")).status], ["Flagged: not for pitching.", "not_for_pitching", "failed"]);
+  assert.equal(publicJob({ id: "x", type: "pitch", status: "running" }).message, null);
 });

@@ -7,7 +7,8 @@ import { renderDigest, sendDigest, subjectFor, EmailConfigError } from "./_lib/e
 import { allowedOrigin, upstreamBase } from "./_lib/site.mts";
 import { matchExperts } from "./_lib/matching.mts";
 import { isSensitive } from "./_lib/sensitivity.mts";
-import { planWrapup, buildWrapupRequest, parseWrapupResponse } from "./_lib/prompts/wrapup.mts";
+import { planWrapup, buildWrapupRequest, parseWrapupResponse, NOT_FOR_PITCHING_HEADING, NOT_FOR_PITCHING_INTRO, NOT_FOR_PITCHING_REASON } from "./_lib/prompts/wrapup.mts";
+import { rankStory, outletOf, CAUTION_TEXT } from "./_lib/ingest.mts";
 import { callClaude, replyText } from "./_lib/claude.mts";
 import { writeAudit } from "./_lib/audit.mts";
 import { roster } from "./_lib/api-common.mts";
@@ -41,15 +42,21 @@ export function makeDigestBackground(deps: DigestBgDeps) {
 
   async function buildRegular(slot: string, date: string) {
     const experts = await roster(S.experts);
-    const stories = (await loadDay(date, 40)).filter((s) => !s.sensitive && s.scored && s.score >= 50 && !isSensitive({ title: s.title }).sensitive).slice(0, MAX_ITEMS);
+    const wsjReporters: any[] = ((await S.reporters.getWithMetadata("imported", { type: "json" }))?.data?.records ?? []).filter((r: any) => outletOf(r.domain || "", siteConfig.outlets).tier === "priority");
+    const nowMs = (deps.now ?? (() => new Date()))().getTime();
+    const stories = (await loadDay(date, 40)).filter((s) => !s.sensitive && s.scored && s.score >= 50 && !isSensitive({ title: s.title }).sensitive)
+      .sort((a, b) => rankStory(b, nowMs) - rankStory(a, nowMs)).slice(0, MAX_ITEMS);
     const label = (id: string) => beats.find((b) => b.id === id)?.label ?? id;
     const items = stories.map((s) => {
       const m = matchExperts({ title: s.title, beat: s.beat, angle: s.angle }, experts, 1)[0];
-      const wsj = (s.bylines ?? []).length > 0 && s.tier === "priority";
-      return { headline: s.title, outlet: s.outlet, beat: label(s.beat ?? "Other"), angle: s.angle, whyNow: s.whyNowLabel, link: `${appUrl()}/stories/${s.id}`, wsj, expert: m ? experts.find((e: any) => e.id === m.id)?.name : undefined, reporters: (s.bylines ?? []).map((b: any) => b.name).slice(0, 3) };
+      const ex = m ? experts.find((e: any) => e.id === m.id) : null;
+      const wsjName = (s.bylines ?? []).length > 0 && s.tier === "priority" ? s.bylines[0].name : wsjReporters.find((r) => (r.beats ?? []).includes(s.beat))?.name; // the story's own WSJ byline, else a WSJ reporter on this beat
+      const caution = !!s.caution || isSensitive({ title: s.title }).caution;
+      return { headline: s.title, outlet: s.outlet, beat: label(s.beat ?? "Other"), angle: s.angle, whyNow: s.whyNowLabel, link: `${appUrl()}/stories/${s.id}`, wsj: !!wsjName, wsjReporter: wsjName, tone: caution ? (s.cautionReason || CAUTION_TEXT) : undefined, expert: ex ? `${ex.name}${m!.note ? ` (${m!.note})` : ""}` : undefined, reporters: (s.bylines ?? []).map((b: any) => b.name).slice(0, 3) };
     });
+    const highlight = items.find((i) => i.wsj); // highest-ranked WSJ match is promoted to the top
     const name = slot === "morning" ? "Morning" : "Afternoon";
-    const { html, text } = renderDigest({ title: `${name} digest`, items, appUrl: appUrl() });
+    const { html, text } = renderDigest({ title: `${name} digest`, items, appUrl: appUrl(), highlight });
     return { subject: subjectFor(slot, date, stories.map((s) => ({ beat: label(s.beat ?? "") })), {}), html, text, count: items.length };
   }
 
@@ -75,16 +82,17 @@ export function makeDigestBackground(deps: DigestBgDeps) {
       try {
         const res = await (deps.call ?? callClaude)({ model: "sonnet", system: req.system, messages: req.messages, maxTokens: req.maxTokens, purpose: "wrapup", store: S.runs }, (deps.claudeDeps ?? {}) as any);
         result = parseWrapupResponse(replyText(res.content), plan, coming) as any;
+        if (plan.alive.length && !result.pushAheads.length) aiNote = "Push-aheads could not be read this week. The missed stories are listed above.";
       } catch (e: any) { aiNote = typeof e?.ownerMessage === "string" ? `Push-aheads were not written: ${e.ownerMessage}` : "Push-aheads were not written this week."; }
     }
     const byId = new Map(weekend.map((s) => [s.id, s]));
     const sections = [
-      { heading: "Pitched this weekend", lines: plan.pitched.map((s) => s.title) },
+      { heading: "Drafted this weekend", lines: plan.pitched.map((s) => s.title) }, // a draft exists; the app cannot see what the owner sent
       { heading: "Not a fit", lines: plan.notFit.map((s) => s.title) },
       { heading: "Missed, and still alive", lines: plan.alive.map((s) => s.title) },
       { heading: "Push-aheads", lines: result.pushAheads.flatMap((p: any) => p.options.map((o: any) => `${byId.get(p.storyId)?.title ?? "Story"}: ${o.angle}${o.pitchBy ? ` (pitch by ${o.pitchBy})` : ""}${o.tieDate ? ` [ties to ${o.tieDate}]` : ""}`)) },
       { heading: "Let it go", lines: plan.letItGo.map((s) => `${s.title}: ${s.reason}`) },
-      { heading: "Not for pitching", lines: plan.notForPitching.map((s) => `${s.title}: ${s.reason}`) }, // owner default: sensitive headlines listed here
+      { heading: NOT_FOR_PITCHING_HEADING, lines: plan.notForPitching.length ? [NOT_FOR_PITCHING_INTRO, ...plan.notForPitching.map((s) => `${s.title}: ${NOT_FOR_PITCHING_REASON}`)] : [] }, // owner decision: list them, headlines only, marked not for pitching
       { heading: "Coming up this week", lines: coming.map((c) => `${c.date}: ${c.title}`) },
       { heading: "Monday checklist", lines: result.mondayChecklist },
       ...(aiNote ? [{ heading: "Note", lines: [aiNote] }] : []),
@@ -98,8 +106,9 @@ export function makeDigestBackground(deps: DigestBgDeps) {
     let jobId = "";
     try { jobId = String((await req.json())?.jobId ?? ""); } catch { return accepted; }
     const jobs = S.jobs;
+    if (!/^digest-[A-Za-z0-9:_-]{1,70}$/.test(jobId)) { console.warn(JSON.stringify({ at: "digest-bg", outcome: "wrong job type" })); return accepted; } // type prefix BEFORE the claim: a validly signed job of another type is never claimed
     const claim = await claimJob(jobs, jobId, { secret: deps.secret ?? envGet("SESSION_SECRET") ?? "", header: req.headers.get("x-job-auth") });
-    if (!claim.ok || !/^digest-/.test(jobId)) { console.warn(JSON.stringify({ at: "digest-bg", outcome: claim.ok ? "bad id" : claim.reason })); return accepted; }
+    if (!claim.ok) { console.warn(JSON.stringify({ at: "digest-bg", outcome: claim.reason })); return accepted; }
     const { slot, date } = claim.job.input ?? {};
     const code = SLOT_CODE[slot];
     if (!code || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { await failJob(jobs, jobId, "bad slot"); return accepted; }

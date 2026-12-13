@@ -8,6 +8,7 @@ import * as H from "../../../netlify/functions/_lib/console-handlers.mts";
 import { AiPausedError } from "../../../netlify/functions/_lib/claude.mts";
 import { gitBlobSha } from "../../../netlify/functions/_lib/github.mts";
 import { KILL_SWITCH_KEY, sha256 } from "../../../netlify/functions/_lib/proposals.mts";
+import { json } from "../../../netlify/functions/_lib/http.mts";
 
 const T = Date.parse("2026-12-13T15:00:00Z");
 const SA = { userId: "11111111-1111-4111-8111-111111111111", sessionId: "22222222-2222-4222-8222-222222222222", role: "super_admin", aal: "aal2" };
@@ -23,20 +24,20 @@ class FakeAuthFailure extends Error { constructor(status) { super("refused"); th
 
 function setup({ role = "super_admin", authStatus = null, claude = [], files = {}, githubOk = true, put } = {}) {
   const s = { proposals: fakeStore(), audit: fakeStore(), sessions: fakeStore(), runs: fakeStore() };
-  const rec = { authOpts: [], seen: 0, claudeCalls: [], puts: [], consumed: [] };
+  const rec = { authOpts: [], routes: [], failRids: [], seen: 0, claudeCalls: [], puts: [], consumed: [] };
   const tokens = new Set();
   let ci = 0;
   const deps = {
     env: ENV,
     stores: () => s,
-    auth: async (req, ctx, opts) => {
-      rec.authOpts.push(opts);
+    auth: async (req, ctx, opts, route) => {
+      rec.authOpts.push(opts); rec.routes.push(route);
       if (authStatus) throw new FakeAuthFailure(authStatus);
       if (role !== "super_admin") throw new FakeAuthFailure(403);
       return { ...SA, markSeen: async () => { rec.seen++; } };
     },
-    authFailure: (e) => H.json(e.status ?? 401, { error: "refused", code: e.status === 403 ? "no_access" : "sign_in_again" }),
-    ipHash: () => "iphash",
+    authFailure: (e, rid) => { rec.failRids.push(rid); return json(e.status ?? 401, { error: "refused", code: e.status === 403 ? "no_access" : "sign_in_again", requestId: rid }); },
+    ipHash: () => "ab".repeat(32),
     consumeStepUp: async (a) => { rec.consumed.push(a.token); return tokens.delete(a.token); },
     github: () => { if (!githubOk) throw new Error("bad-repo"); return CFG; },
     readFile: async (cfg, path) => (path in files ? { ok: true, exists: true, sha: gitBlobSha(files[path]), text: files[path] } : { ok: true, exists: false, sha: null, text: null }),
@@ -111,7 +112,7 @@ test("C10-1 / C10-3: kill switch -> 503 before any Claude call (env not exactly 
     await mutate(w);
     const res = await chat(w);
     assert.equal(res.status, 503);
-    assert.equal((await res.json()).message, "Agent Console is turned off.");
+    assert.equal((await res.json()).error, "Agent Console is turned off.");
     assert.equal(w.rec.claudeCalls.length, 0);
     assert.equal(w.rec.seen, 0);
   }
@@ -204,16 +205,16 @@ test("tool loop is bounded: at most MAX_TOOL_STEPS model calls, then a plain err
   const w = setup({ claude: [{ stop: "tool_use", content: [{ type: "tool_use", id: "r", name: "read_file", input: { path: "docs/x.md" } }] }] });
   const ev = await events(await chat(w));
   assert.equal(w.rec.claudeCalls.length, H.MAX_TOOL_STEPS);
-  assert.equal(ev.at(-1).code, "too-many-steps");
+  assert.equal(ev.at(-1).code, "too_many_steps");
 });
 
 test("CAP-1 / UI-5: the spend cap arrives as one error event with the owner's wording, no retry", async () => {
   const w = setup({ claude: [() => { throw new AiPausedError("monthly-cap"); }] });
   const ev = await events(await chat(w));
-  assert.deepEqual(ev, [{ type: "error", code: "ai-paused", message: "AI paused: monthly limit reached" }]);
+  assert.deepEqual(ev, [{ type: "error", code: "ai_paused", message: "AI paused: monthly limit reached" }]);
   assert.equal(w.rec.claudeCalls.length, 1);
   const d = setup({ claude: [() => { throw new AiPausedError("daily-budget"); }] });
-  assert.equal((await events(await chat(d)))[0].code, "daily-budget");
+  assert.equal((await events(await chat(d)))[0].code, "daily_budget");
 });
 
 test("unexpected errors never leak internals: generic message with the request id", async () => {
@@ -231,7 +232,7 @@ test("one chat in flight per session: a second concurrent chat gets 409; the loc
   const first = await chat(w);
   const second = await chat(w);
   assert.equal(second.status, 409);
-  assert.equal((await second.json()).code, "chat-in-progress");
+  assert.equal((await second.json()).code, "chat_in_progress");
   release();
   await first.text();
   assert.equal((await chat(w)).status, 200);
@@ -316,7 +317,7 @@ test("approve when GitHub isn't configured: 503 BEFORE the step-up token is cons
   w.tokens.add("tok_one_xxxxxxxxxxxxxxxxxxxxxx");
   const r = await ph(w)(req(`/api/console/proposals/${p.id}/approve`, { method: "POST", body: { proposalId: p.id, contentHash: p.contentHash, stepUpToken: "tok_one_xxxxxxxxxxxxxxxxxxxxxx" } }), ctx);
   assert.equal(r.status, 503);
-  assert.equal((await r.json()).code, "github-not-configured");
+  assert.equal((await r.json()).code, "github_not_configured");
   assert.deepEqual(w.rec.consumed, []);
 });
 

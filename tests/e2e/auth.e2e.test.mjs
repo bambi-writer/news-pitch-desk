@@ -123,7 +123,7 @@ forEachProfile("auth", ({ open }) => {
     const origins = new Set(); page.on("request", (r) => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol)) origins.add(u.origin); });
     await page.goto("/");
     await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
-    const allowed = new Set([new URL(APP_ORIGIN).origin, "https://localmockref000000000.supabase.co"]);
+    const allowed = new Set([new URL(APP_ORIGIN).origin, "https://qdthkteregcxyclgqikl.supabase.co"]);
     assert.deepEqual([...origins].filter((o) => !allowed.has(o)), []);
     const blocked = await page.evaluate(() => fetch("https://evil.example/x").then(() => false, () => true));
     assert.equal(blocked, true);
@@ -134,7 +134,7 @@ forEachProfile("auth", ({ open }) => {
   test("Supabase down shows the plain unavailable message, shell still loads (BR-14)", async () => {
     const { page, ctx } = await open({ signedIn: false });
     await post("/supabase/__test/config", { jwks: "down" });
-    await ctx.route("https://localmockref000000000.supabase.co/auth/v1/**", (r) => r.fulfill({ status: 503, json: { msg: "down" } }));
+    await ctx.route("https://qdthkteregcxyclgqikl.supabase.co/auth/v1/**", (r) => r.fulfill({ status: 503, json: { msg: "down" } }));
     await page.goto("/");
     await page.getByRole("button", { name: "Log in" }).waitFor();
     await signInWithForm(page);

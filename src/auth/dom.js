@@ -40,6 +40,22 @@ export function banner(kind, text, role = "status") {
   return h("div", { class: cls, role }, h("p", {}, text));
 }
 
+/**
+ * Offline banner that follows the connection (A-7): shown while navigator.onLine is false, hidden when back online.
+ * Listeners remove themselves once the banner has left the page.
+ */
+export function offlineBanner(text) {
+  const el = banner("offline", text);
+  const sync = () => {
+    if (!el.isConnected && el.dataset.mounted === "1") { removeEventListener("online", sync); removeEventListener("offline", sync); return; }
+    if (el.isConnected) el.dataset.mounted = "1";
+    el.hidden = !isOffline();
+  };
+  el.hidden = !isOffline();
+  if (typeof addEventListener === "function") { addEventListener("online", sync); addEventListener("offline", sync); }
+  return el;
+}
+
 let uid = 0;
 /** Labelled field with hint and error, wired with aria-describedby. */
 export function field({ label, type = "text", name, hint, attrs = {} }) {

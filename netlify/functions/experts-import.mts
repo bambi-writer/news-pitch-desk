@@ -4,7 +4,7 @@
 import { guarded, type BaseDeps } from "./_lib/api-common.mts";
 import { errorResponse, json, methodNotAllowed } from "./_lib/http.mts";
 import { liveStores, siteConfig } from "./_lib/news-runtime.mts";
-import { decodeUtf8, validateExperts, validateReporters, CsvError, MAX_BYTES } from "./_lib/csv.mts";
+import { REJECT_MESSAGES, decodeUtf8, validateExperts, validateReporters, CsvError, MAX_BYTES } from "./_lib/csv.mts";
 import { writeAudit } from "./_lib/audit.mts";
 
 export const config = { path: ["/api/experts/import", "/api/reporters/import"] };
@@ -65,7 +65,7 @@ export function makeImport(deps: ImportDeps) {
         await writeAudit(deps.stores.audit, { event: "import", outcome: "ok", slot: kind, count: r.records.length, actor: { userId: auth.userId, role: auth.role } });
       }
       return json(200, {
-        imported: dryRun ? 0 : r.records.length, valid: r.records.length, dryRun, rejected: r.rejected.slice(0, 200), rejectedCount: r.rejected.length,
+        imported: dryRun ? 0 : r.records.length, valid: r.records.length, dryRun, rejected: r.rejected.slice(0, 200).map((x: any) => ({ ...x, message: REJECT_MESSAGES[x.code] ?? "This row was skipped." })), rejectedCount: r.rejected.length,
         unknownColumns: r.unknownColumns,
         ...(kind === "reporters" && r.contactColumnsDropped ? { note: "Contact columns were not imported." } : {}),
         ...(r.records.length === 0 ? { note: "Nothing was saved because no row was valid. Your current list is unchanged." } : {}),

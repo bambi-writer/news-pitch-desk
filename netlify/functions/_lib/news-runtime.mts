@@ -44,19 +44,28 @@ export async function triggerBackground(fnName: string, jobId: string, { fetchIm
   return false;
 }
 
-/** Haiku scorer for ingest: one call per headline (buildScoreRequest is per story). AiPausedError propagates; other errors skip that item. */
+export const SCORE_CONCURRENCY = 4; // chunks of 4 in parallel: ~12 headlines in ~3 round trips instead of 12 (Onyx: keeps ingest near 15 s)
+
+/** Haiku scorer for ingest: one call per headline (buildScoreRequest is per story), SCORE_CONCURRENCY at a time, results in input order.
+ *  AiPausedError / BudgetBusyError propagate (after the running chunk settles) so ingest stops scoring; other errors skip that item. */
 export function makeScorer(runs: any, call: typeof callClaude = callClaude, deps: Record<string, unknown> = {}) {
+  const one = async (it: { id: string; title: string; outlet: string }) => {
+    const req = buildScoreRequest({ title: it.title, outlet: it.outlet });
+    let res;
+    try { res = await call({ model: "haiku", system: req.system, messages: req.messages, maxTokens: req.maxTokens, purpose: "score", store: runs, cacheSystem: true }, deps as any); }
+    catch (e: any) { if (e?.name === "AiPausedError" || e?.name === "BudgetBusyError") throw e; return null; }
+    const p = parseScoreResponse(replyText(res.content));
+    if (!p.ok || !p.score) return null;
+    const s = p.score;
+    return { id: it.id, beat: s.beat, score: s.newsjack_score, angle: s.angle, whyNow: s.why_now, floridaHook: s.florida_hook, sensitivity: s.sensitivity };
+  };
   return async (items: { id: string; title: string; outlet: string }[]) => {
     const out: any[] = [];
-    for (const it of items) {
-      const req = buildScoreRequest({ title: it.title, outlet: it.outlet });
-      let res;
-      try { res = await call({ model: "haiku", system: req.system, messages: req.messages, maxTokens: req.maxTokens, purpose: "score", store: runs, cacheSystem: true }, deps as any); }
-      catch (e: any) { if (e?.name === "AiPausedError" || e?.name === "BudgetBusyError") throw e; continue; }
-      const p = parseScoreResponse(replyText(res.content));
-      if (!p.ok || !p.score) continue;
-      const s = p.score;
-      out.push({ id: it.id, beat: s.beat, score: s.newsjack_score, angle: s.angle, whyNow: s.why_now, floridaHook: s.florida_hook, sensitivity: s.sensitivity });
+    for (let i = 0; i < items.length; i += SCORE_CONCURRENCY) {
+      const settled = await Promise.allSettled(items.slice(i, i + SCORE_CONCURRENCY).map(one));
+      const stop = settled.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+      for (const r of settled) if (r.status === "fulfilled" && r.value) out.push(r.value);
+      if (stop) { try { (stop.reason as any).partial = out; } catch { /* frozen error: ignore */ } throw stop.reason; } // pause/budget: ingest keeps `partial`
     }
     return out;
   };

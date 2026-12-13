@@ -148,3 +148,54 @@ test("token hint (UI only): primary sign-in = password or oauth, as the server",
   assert.equal(hasPrimarySignIn(mintToken({ amr: [{ method: "otp", timestamp: now }] })), false);
   assert.equal(readTokenHint("garbage").aal, "aal1");
 });
+
+// ---- Wave 4: G3-3 expired / monthly_limit codes; G3-1 consoleSwitch + getConsoleSwitch ----
+const { consoleSwitch, getConsoleSwitch, STEP_UP_MESSAGES } = await import("../../../src/auth/stepup.js");
+
+test("W4 G3-3: stepUp maps 410 → expired, 429 monthly_limit → monthly_limit, plain 429 → rate_limited, 404 → not_pending, 400 → bad_request", async () => {
+  const code = async (p) => { try { await p; } catch (e) { assert.ok(e instanceof StepUpError); return e.code; } return "ok"; };
+  const c = fakeClient({ token: "a.b.c" });
+  assert.equal(await code(stepUp(PID, "123456", { client: c, fetchImpl: reply(410, { code: "expired" }) })), "expired");
+  assert.equal(new StepUpError("expired").message, "This request expired. Ask the agent again.");
+  assert.equal(await code(stepUp(PID, "123456", { client: c, fetchImpl: reply(429, { code: "monthly_limit" }) })), "monthly_limit");
+  assert.equal(await code(stepUp(PID, "123456", { client: c, fetchImpl: reply(429, {}) })), "rate_limited");
+  assert.equal(await code(stepUp(PID, "123456", { client: c, fetchImpl: reply(404, { code: "not_found" }) })), "not_pending");
+  assert.equal(await code(stepUp(PID, "123456", { client: c, fetchImpl: reply(409, { code: "refused" }) })), "not_pending");
+  assert.equal(await code(stepUp(PID, "123456", { client: c, fetchImpl: reply(400, { code: "bad_request" }) })), "bad_request");
+  assert.equal(await code(stepUp(PID, "123456", { client: c, fetchImpl: reply(418, {}) })), "unavailable"); // unknown → fail closed
+  for (const k of Object.keys(STEP_UP_MESSAGES)) assert.equal(new StepUpError(k).code, k);
+});
+
+test("W4 G3-1: consoleSwitch(false) needs no code; consoleSwitch(true, code) verifies TOTP first and never sends the code", async () => {
+  let sent = [];
+  const fetchImpl = async (u, init) => { sent.push({ u, init }); return new Response(JSON.stringify({ enabled: JSON.parse(init.body).enabled, effective: true }), { status: 200 }); };
+  let verified = 0;
+  const client = fakeClient({ token: "a.b.c" });
+  client.auth.mfa.challengeAndVerify = async () => { verified++; return { error: null }; };
+  assert.deepEqual(await consoleSwitch(false, undefined, { client, fetchImpl }), { enabled: false, effective: true });
+  assert.equal(verified, 0);
+  assert.equal(sent[0].u, "/api/auth/console-switch");
+  assert.deepEqual(JSON.parse(sent[0].init.body), { enabled: false });
+  assert.equal(sent[0].init.headers.authorization, "Bearer a.b.c");
+  assert.equal(sent[0].init.credentials, "omit");
+  assert.equal(sent[0].init.redirect, "error");
+  assert.deepEqual(await consoleSwitch(true, "123 456", { client, fetchImpl }), { enabled: true, effective: true });
+  assert.equal(verified, 1);
+  assert.ok(!sent[1].init.body.includes("123456") && !sent[1].init.body.includes("123 456"));
+  const code = async (p) => { try { await p; } catch (e) { assert.ok(e instanceof StepUpError); return e.code; } return "ok"; };
+  assert.equal(await code(consoleSwitch(true, "12", { client, fetchImpl })), "invalid_code_format");
+  assert.equal(await code(consoleSwitch(true, "123456", { client: fakeClient({ factors: [], token: "a.b.c" }), fetchImpl })), "no_factor");
+  assert.equal(await code(consoleSwitch(true, "123456", { client: fakeClient({ token: "a.b.c", verifyError: { status: 422 } }), fetchImpl })), "wrong_code");
+  assert.equal(await code(consoleSwitch(true, "123456", { client, fetchImpl: reply(403, { code: "stale_totp" }) })), "needs_fresh_login");
+  assert.equal(await code(consoleSwitch("yes", "123456", { client, fetchImpl })), "bad_request");
+  assert.equal(await code(consoleSwitch(false, undefined, { client, fetchImpl: reply(200, { nope: 1 }) })), "unavailable");
+});
+
+test("W4 G3-1: getConsoleSwitch reads {enabled, effective, envEnabled} with GET and no body", async () => {
+  let sent;
+  const r = await getConsoleSwitch({ client: fakeClient({ token: "a.b.c" }), fetchImpl: async (u, init) => { sent = { u, init }; return new Response(JSON.stringify({ enabled: true, effective: false, envEnabled: false }), { status: 200 }); } });
+  assert.deepEqual(r, { enabled: true, effective: false, envEnabled: false });
+  assert.equal(sent.init.method, "GET");
+  assert.equal(sent.init.body, undefined);
+  assert.equal(sent.init.headers["content-type"], undefined);
+});

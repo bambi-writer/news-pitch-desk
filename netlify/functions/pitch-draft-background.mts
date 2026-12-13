@@ -19,6 +19,7 @@ export function makePitchBackground(deps: PitchBgDeps) {
     try { jobId = String((await req.json())?.jobId ?? ""); } catch { return accepted; }
     const secret = deps.secret ?? envGet("SESSION_SECRET") ?? "";
     const jobs = deps.stores.jobs;
+    if (!/^pitch-[A-Za-z0-9:_-]{1,70}$/.test(jobId)) { console.warn(JSON.stringify({ at: "pitch-bg", outcome: "wrong job type" })); return accepted; } // type prefix BEFORE the claim: a validly signed job of another type is never claimed
     const claim = await claimJob(jobs, jobId, { secret, header: req.headers.get("x-job-auth") });
     if (!claim.ok) { console.warn(JSON.stringify({ at: "pitch-bg", outcome: claim.reason })); return accepted; }
     const job = claim.job; const input = job.input ?? {};

@@ -1,10 +1,7 @@
 // Site constants and the dev-only mock upstream switch (plan 1c).
 // Each placeholder lives in exactly one constant, so swapping in the real value is a one-line change.
 
-/** Supabase project URL placeholder. Not a secret. The CSP in netlify.toml must use the same host. */
-export const SUPABASE_URL_PLACEHOLDER = "https://localmockref000000000.supabase.co";
-
-/** Real Supabase project URL (not a secret; owner, 2026-12-13). Must equal the CSP connect-src host in netlify.toml and SUPABASE_URL in Netlify. */
+/** Real Supabase project URL (not a secret; owner, 2026-12-13). ONE literal everywhere: must equal the CSP connect-src host in netlify.toml, the bundle default and SUPABASE_URL (Netlify and dev.env). Local runs stay offline because upstreamBase("supabase") uses the mock server, not this host. */
 export const SUPABASE_URL_PRODUCTION = "https://qdthkteregcxyclgqikl.supabase.co";
 
 /** Production origin [U: confirm the real Netlify site or custom domain with the owner]. */

@@ -1,6 +1,8 @@
 import { h, replace, nextId } from "../components/dom.js";
 import { skeleton, banner, button, stateBlock, loadInto } from "../components/states.js";
 import { apTime, nextScan, relativeAge, etParts } from "../lib/time.js";
+import { loadStatus, statusBanners } from "../lib/status.js";
+import { expertLabel } from "../lib/expert-status.js";
 
 export function humanBeat(b) {
   const s = String(b ?? "").replace(/[-_]+/g, " ").replace(/\band\b/g, "&").trim();
@@ -13,11 +15,16 @@ export function storyCard(s, ctx) {
   const sensitive = s.sensitive === true;
   const whyNow = s.whyNow || (s.spiking ? "Spiking now" : isToday(s.firstSeen) ? "New today" : "");
   const angle = firstText(s.angle ?? s.angles?.[0]);
-  const expert = s.topExpert?.name ?? s.topExpert ?? s.expert;
+  const eName = s.topExpert?.name ?? s.topExpert ?? s.expert;
+  const eNote = typeof s.topExpert === "object" ? expertLabel(s.topExpert) : "";
+  const expert = eName ? `${eName}${eNote ? ` (${eNote})` : ""}` : "";
+  const tone = s.caution === true && !sensitive;
   const age = relativeAge(s.firstSeen);
   return h("article", { class: "card", "aria-labelledby": id, "data-sensitive": sensitive ? "true" : "false" },
     sensitive ? h("p", null, h("span", { class: "badge badge-sensitive" }, "Flagged: not for pitching")) : null,
     sensitive && s.sensitiveReason ? h("p", { class: "card-meta" }, String(s.sensitiveReason)) : null,
+    tone ? h("p", null, h("span", { class: "badge badge-info" }, "Tone check")) : null,
+    tone ? h("p", { class: "card-meta" }, s.cautionReason ? `Tone check: ${s.cautionReason}` : "Tone check: data or policy angle only") : null,
     h("p", { class: "card-meta" }, sensitive ? h("span", null, "Sensitive") : null, h("span", null, `${humanBeat(s.beatLabel || s.beat)}${s.beat || s.beatLabel ? " · " : ""}`), h("span", { class: "score" }, `Score ${Math.round(Number(s.score) || 0)}`)),
     h("h2", { class: "card-title", id }, h("a", { href: `/stories/${encodeURIComponent(s.id)}` }, String(s.title ?? ""))),
     h("p", { class: "card-meta" }, h("span", null, String(s.outlet ?? "")), age ? h("span", null, " · ", h("time", { datetime: isoOf(s.firstSeen) }, age)) : null),
@@ -39,9 +46,10 @@ function isToday(t) {
 export async function renderToday(ctx) {
   const list = h("div", { class: "card-list", "aria-live": "off" });
   const statusLine = h("p", { class: "page-lede", role: "status" });
+  const notices = h("div", { class: "stack" });
   const refresh = button("Refresh", () => load(), "btn btn-secondary");
   replace(ctx.container, h("div", { class: "page page-today" },
-    h("h1", { class: "page-title", tabindex: "-1" }, "Today"), statusLine, h("div", { class: "row" }, refresh), list, h("div", { id: "install-slot" })));
+    h("h1", { class: "page-title", tabindex: "-1" }, "Today"), statusLine, notices, h("div", { class: "row" }, refresh), list, h("div", { id: "install-slot" })));
   ctx.mountInstall?.(ctx.container.querySelector("#install-slot"));
 
   const load = () => loadInto(ctx, list, {
@@ -52,11 +60,12 @@ export async function renderToday(ctx) {
       const stories = Array.isArray(data) ? data : data?.stories ?? [];
       const delayed = !Array.isArray(data) && data?.feedDelayed;
       const n = stories.filter((s) => !s.sensitive).length;
-      statusLine.textContent = `Updated ${apTime(new Date())} · ${n} ${n === 1 ? "angle" : "angles"}`;
-      if (delayed) list.append(banner("info", `News feed delayed. Retrying at ${apTime(nextScan())}.`));
+      statusLine.textContent = `Loaded at ${apTime(new Date())} · ${n} ${n === 1 ? "angle" : "angles"}`;
+      if (delayed && !notices.querySelector(".banner")) notices.append(banner("info", `News feed delayed. Retrying at ${apTime(nextScan())}.`));
       if (!stories.length) { list.append(stateBlock("Quiet so far", `No strong angles yet. The next scan runs at ${apTime(nextScan())}.`, button("Refresh", () => load(), "btn btn-secondary"))); return; }
       for (const s of stories) list.append(storyCard(s, ctx));
     },
   });
+  loadStatus(ctx).then((st) => { if (ctx.signal.aborted) return; replace(notices, statusBanners(st, apTime, nextScan).map((b) => banner(b.kind, b.text))); });
   await load();
 }

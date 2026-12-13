@@ -30,8 +30,8 @@ export const INDEX_MAX = 200;
 export const KILL_SWITCH_KEY = "console-enabled";
 
 export type Status = "pending" | "committing" | "committed" | "rejected" | "stale" | "refused";
-export type Actor = { userId: string; role: string };
-export type Auth = { userId: string; sessionId: string; role: string };
+export type Actor = { userId: string; role: string | null };   // role is never invented ("unknown" was dropped, T3-4)
+export type Auth = { userId: string; sessionId: string; role: string | null };
 export type Proposal = {
   id: string; agent: string; path: string; content: string; baseSha: string | null; baseText: string | null; contentHash: string;
   diff: string; stats: Record<string, number>; size: number; summary: string; rationale: string;

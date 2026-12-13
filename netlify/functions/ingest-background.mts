@@ -13,8 +13,9 @@ export function makeIngestBackground(deps: IngestBgDeps) {
     let jobId = "";
     try { jobId = String((await req.json())?.jobId ?? ""); } catch { return accepted; }
     const jobs = deps.stores.jobs;
+    if (!/^ingest-[A-Za-z0-9:_-]{1,70}$/.test(jobId)) { console.warn(JSON.stringify({ at: "ingest-bg", outcome: "wrong job type" })); return accepted; } // type prefix BEFORE the claim: a validly signed job of another type is never claimed
     const claim = await claimJob(jobs, jobId, { secret: deps.secret ?? envGet("SESSION_SECRET") ?? "", header: req.headers.get("x-job-auth") });
-    if (!claim.ok || !/^ingest-/.test(jobId)) { console.warn(JSON.stringify({ at: "ingest-bg", outcome: claim.ok ? "bad id" : claim.reason })); return accepted; }
+    if (!claim.ok) { console.warn(JSON.stringify({ at: "ingest-bg", outcome: claim.reason })); return accepted; }
     try {
       const r = await runIngest({
         stores: { articles: deps.stores.articles, stories: deps.stores.stories, runs: deps.stores.runs, reporters: deps.stores.reporters },

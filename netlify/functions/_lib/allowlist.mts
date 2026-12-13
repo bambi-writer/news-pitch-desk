@@ -13,7 +13,7 @@ const DENY: readonly RegExp[] = [
   /^package\.json$/, /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/,
   /^public\/sw\.js$/, /manifest(\.webmanifest|\.json)$/, /(^|\/)\.env/, /\.(pem|key)$/i,
   // Decision docs the agents may not edit (owner decision 2026-12-13).
-  /^docs\/readme\.md$/i, /^docs\/(05|06|07|10)-[^/]*$/, /^docs\/expert-roster\.md$/i,
+  /^docs\/readme\.md$/i, /^docs\/(05|06|07|10)-/i, /^docs\/expert-roster\.md$/i, // Ruby R3-5: prefix form (folders too)
   // QA test plans (owner decision 2026-12-13).
   /^docs\/test-plans\//i,
   // R7 (2026-12-13): migrations, auth design doc, how-tos, security rules page, auth screens.

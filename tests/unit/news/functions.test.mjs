@@ -20,7 +20,7 @@ const NOW = new Date("2026-12-14T15:00:00Z"); // Monday 10:00 ET, inside the hol
 
 export function world() {
   const a = setup();
-  const stores = { articles: fakeStore(), stories: fakeStore(), experts: fakeStore(), reporters: fakeStore(), pitches: fakeStore(), runs: fakeStore(), jobs: fakeStore(), audit: fakeStore(), sessions: a.store, digests: fakeStore() };
+  const stores = { articles: fakeStore(), stories: fakeStore(), experts: fakeStore(), reporters: fakeStore(), pitches: fakeStore(), runs: fakeStore(), jobs: fakeStore(), audit: fakeStore(), sessions: a.store };
   const base = { stores, authDeps: a.deps, now: () => NOW };
   return { a, stores, base, admin: () => a.token({ sub: ADMIN }), user: () => a.token({ sub: USER, role: "user", sessionId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }), aal1: () => a.token({ sub: ADMIN, aal: "aal1", sessionId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }) };
 }

@@ -92,6 +92,12 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 export const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // rejected[] carries the row number and a fixed reason CODE only; never cell contents (Ruby B4).
+/** Plain-language text for each skipped-row code (Pearl may show these as they are). */
+export const REJECT_MESSAGES: Record<string, string> = {
+  missing_name: "The name is blank.", bad_name: "The name has no letters.", duplicate: "This person is listed twice. The first row was kept.",
+  unknown_beat: "A beat in this row is not one of the 12 beats.", bad_email: "The email address does not look right.", bad_url: "The profile link must start with https://.",
+  bad_yes_no: "Media ready and media trained must be yes or no.", bad_domain: "The outlet web address does not look right.",
+};
 export interface Rejected { row: number; code: string }
 const yn = (v: string, dflt = "no") => { const x = (v || dflt).toLowerCase(); return x === "yes" || x === "no" ? x === "yes" : null; };
 

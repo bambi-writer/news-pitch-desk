@@ -44,7 +44,9 @@ test("C9-2..C9-5, C9-10, C9-15..C9-19: denied paths (deny wins, case-insensitive
 test("C9-22: the app module answers exactly like the security expert's example on the whole corpus", () => {
   for (const p of [...ALLOWED, ...DENIED]) assert.equal(isAllowedPath(p), ruby.isAllowedPath(p), JSON.stringify(p));
 });
-test("C9-22: the rule arrays are textually identical to the security expert's example", () => {
+// R3-5 (Ruby, Wave 4) changed the app's decision-doc rule to a prefix form. Builders may not edit knowledge/**, so
+// the rule owner's example is synced later by Opal; until then this identity check is a visible TODO, not a pass.
+test("C9-22: the rule arrays are textually identical to the security expert's example", { todo: "R3-5: knowledge/security-expert/examples/allowlist.mjs not yet synced (Opal)" }, () => {
   const grab = (f) => {
     const s = readFileSync(new URL(f, import.meta.url), "utf8");
     const block = (name) => s.slice(s.indexOf(`const ${name}`), s.indexOf("];", s.indexOf(`const ${name}`)))
@@ -68,4 +70,13 @@ test("C9-16/C9-17 folder variants are denied; near neighbours stay allowed", () 
     assert.equal(ruby.isAllowedPath(p), false, `rule owner's copy: ${p}`);
   }
   for (const p of ["docs/110-notes.md", "docs/1-notes.md", "docs/howto-notes.md", "docs/guides/how-to-pitch.md", "docs/guides/11-x.md"]) assert.equal(isAllowedPath(p), true, p);
+});
+
+// R3-5 (Ruby): decision docs 05/06/07/10 are prefix denies too, so FOLDERS named docs/05-... are refused.
+test("R3-5 decision-doc folder variants are denied; near neighbours stay allowed", () => {
+  for (const p of ["docs/05-x/y.md", "docs/06-agent-console/notes.md", "DOCS/07-X/Y.MD", "docs/10-/a.md", "docs/05-netlify-functions.md", "docs/10-sources-and-open-questions.md"]) {
+    assert.equal(isAllowedPath(p), false, p);
+    assert.equal(allowedPathOrNull(p), null, p);
+  }
+  for (const p of ["docs/050-notes.md", "docs/5-notes.md", "docs/guides/05-x.md", "docs/08-ideas.md"]) assert.equal(isAllowedPath(p), true, p);
 });

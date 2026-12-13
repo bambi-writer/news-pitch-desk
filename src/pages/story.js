@@ -2,23 +2,27 @@ import { h, replace, externalLink } from "../components/dom.js";
 import { skeleton, banner, button, stateBlock, linkButton, loadInto } from "../components/states.js";
 import { relativeAge } from "../lib/time.js";
 import { humanBeat } from "./today.js";
+import { expertLabel } from "../lib/expert-status.js";
 
 export const TIER_LABEL = { 0: "Top priority", 1: "National", 2: "Trade", 3: "Florida" };
+// The API sends tier as a label ("Top priority", "National", ...); older shapes sent 0..3.
+export const tierText = (r) => (typeof r.tier === "string" && r.tier ? r.tier : TIER_LABEL[r.tier] ?? "");
+export const isTopTier = (r) => r.tier === 0 || r.tier === "0" || r.tier === "Top priority" || r.tierKey === "priority" || /wall street journal|(^|\.)wsj\.com$|^wsj$/i.test(r.outlet ?? "");
 const angleText = (a) => (typeof a === "string" ? a : a?.text || a?.angle || a?.headline || "");
 
 // WSJ first, always. If the server list has no tier 0 row, add the WSJ row so the owner always sees it.
 export function orderReporters(list, sensitive) {
   if (sensitive) return [];
   const rows = Array.isArray(list) ? list.slice() : [];
-  const isTop = (r) => r.tier === 0 || r.tier === "0" || /wall street journal|^wsj/i.test(r.outlet ?? "");
+  const isTop = isTopTier;
   const top = rows.filter(isTop), rest = rows.filter((r) => !isTop(r));
-  if (!top.length) top.push({ name: "", outlet: "The Wall Street Journal", tier: 0, known: true, synthetic: true });
+  if (!top.length) top.push({ name: "", outlet: "The Wall Street Journal", tier: "Top priority", known: true, synthetic: true });
   return [...top, ...rest];
 }
 
 function reporterRow(r) {
-  const top = r.tier === 0 || r.tier === "0" || /wall street journal/i.test(r.outlet ?? "");
-  const label = TIER_LABEL[r.tier] ?? "";
+  const top = isTopTier(r);
+  const label = tierText(r);
   return h("li", { class: "reporter-item", "data-priority": top ? "true" : "false" },
     h("p", { class: "row" },
       top ? h("span", { class: "badge badge-wsj" }, "Top priority") : null,
@@ -33,6 +37,7 @@ function expertCard(e) {
     h("h3", null, String(e.name ?? "")),
     h("p", null, [e.title, e.department].filter(Boolean).join(", ")),
     e.expertise ? h("p", { class: "muted" }, Array.isArray(e.expertise) ? e.expertise.join("; ") : String(e.expertise)) : null,
+    expertLabel(e) ? h("p", null, h("span", { class: "badge badge-info" }, expertLabel(e))) : null,
     e.matchReason ? h("p", null, `Why: ${e.matchReason}`) : null);
 }
 
@@ -62,6 +67,7 @@ export async function renderStory(ctx) {
         replace(host, head, cols);
         return;
       }
+      if (s.caution === true) cols.append(banner("info", s.cautionReason ? `Tone check: ${s.cautionReason}` : "Tone check: data or policy angle only. Don't lead with the human distress."));
       cols.append(button("Draft pitch", () => ctx.navigate(`/stories/${encodeURIComponent(s.id ?? id)}/draft?start=1`), "btn btn-primary btn-block"));
       cols.append(h("section", { class: "story-section" }, h("h2", null, "Angle"),
         an.length ? h("ul", { class: "stack" }, an.map((a) => h("li", null, angleText(a)))) : h("p", { class: "muted" }, "No angle yet.")));

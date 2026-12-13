@@ -189,3 +189,46 @@ test("B17: chat getUser at most once per 5 min via userCheckedAt (written with l
   for (let i = 0; i < 3; i++) await (await requireAuth(request(s3.token(), { method: "POST" }), {}, { need: "super_admin", highRisk: true, store: s3.store, deps: s3.deps })).markSeen();
   assert.equal(s3.calls.filter((c) => c === "/auth/v1/user").length, 3);
 });
+
+// ---- Wave 4 (G3-1, G3-3, G3-4, G3-2 mapping) ----
+import { STEP_UP_REFUSALS } from "../../../netlify/functions/auth-stepup.mts";
+
+test("W4 G3-3/G3-4: step-up refusals use the explicit table; expired → 410 'expired'; unknown reasons fail closed as 409", async () => {
+  assert.deepEqual(STEP_UP_REFUSALS["not-found"], [404, "not_found"]);
+  assert.deepEqual(STEP_UP_REFUSALS["not-pending"], [409, "not_pending"]);
+  assert.deepEqual(STEP_UP_REFUSALS["expired"], [410, "expired"]);
+  assert.deepEqual(STEP_UP_REFUSALS["cap-full"], [429, "monthly_limit"]);
+  assert.deepEqual(STEP_UP_REFUSALS["refused"], [409, "refused"]);
+  assert.ok(Object.isFrozen(STEP_UP_REFUSALS));
+  const w = await world();
+  await w.proposals.setJSON(`proposals/${PID}`, { id: PID, status: "pending", contentHash: HASH, createdAt: w.s.clock.ms - 25 * 3600_000, path: "docs/x.md" });
+  const r = await w.step(postReq(totpAgo(w.s, 10), "/api/auth/step-up", { proposalId: PID }), ctx);
+  assert.equal(r.status, 410);
+  assert.equal((await r.json()).code, "expired");
+  const nf = await w.step(postReq(totpAgo(w.s, 10), "/api/auth/step-up", { proposalId: "p_ZZZZZZZZZZZZZZZZZZZZ" }), ctx);
+  assert.equal((await nf.json()).code, "not_found"); // every hyphen replaced (no "not_found" vs "not-found" drift)
+  // an unknown reason from proposalForStepUp (e.g. a new one Topaz adds later) never mints a token
+  const odd = stepHandler({ ...{ sessions: w.s.store, proposals: { getWithMetadata: async () => ({ data: { id: PID, status: "weird-new-state", contentHash: HASH, createdAt: w.s.clock.ms }, etag: "1" }) }, audit: w.audit, env: w.env, authDeps: w.s.deps, now: () => w.s.clock.ms } });
+  const o = await odd(postReq(totpAgo(w.s, 10), "/api/auth/step-up", { proposalId: PID }), ctx);
+  assert.ok([409, 404].includes(o.status), `status ${o.status}`);
+  assert.equal((await o.json()).stepUpToken, undefined);
+});
+
+test("W4 G3-1: GET console-switch returns {enabled, effective, envEnabled}; user refused; follows the T3-7 flag rule", async () => {
+  const w = await world();
+  const get = async (tok) => w.step(postReq(tok, "/api/auth/console-switch", undefined, { method: "GET" }), ctx);
+  const first = await get(totpAgo(w.s, 900)); // no fresh code needed to read
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), { enabled: true, effective: true, envEnabled: true });
+  await w.step(postReq(totpAgo(w.s, 900), "/api/auth/console-switch", { enabled: false }), ctx);
+  assert.deepEqual(await (await get(totpAgo(w.s, 900))).json(), { enabled: false, effective: false, envEnabled: true });
+  await w.s.store.setJSON("console-enabled", { enabled: "yes" }); // malformed flag counts as off
+  assert.equal((await (await get(totpAgo(w.s, 900))).json()).enabled, false);
+  assert.equal((await get(w.s.token({ sub: USER, sessionId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }))).status, 403);
+  assert.equal((await get(null)).status, 401);
+  const envOff = await world({ consoleOn: false });
+  const r = await envOff.step(postReq(totpAgo(envOff.s, 900), "/api/auth/console-switch", undefined, { method: "GET" }), ctx);
+  assert.deepEqual(await r.json(), { enabled: true, effective: false, envEnabled: false });
+  const del = await w.step(postReq(totpAgo(w.s, 900), "/api/auth/console-switch", {}, { method: "DELETE" }), ctx);
+  assert.equal(del.status, 405);
+});

@@ -11,6 +11,7 @@ import * as P from "../../../netlify/functions/_lib/proposals.mts";
 import { gitBlobSha } from "../../../netlify/functions/_lib/github.mts";
 import { capKey, MONTHLY_LIMIT } from "../../../netlify/functions/_lib/approve-cap.mts";
 
+const IPH = "ab".repeat(32); // a real HMAC-shaped hex hash (audit.mts drops anything else)
 const T = Date.parse("2026-12-13T15:00:00Z");
 const ACTOR = { userId: "11111111-1111-4111-8111-111111111111", role: "super_admin" };
 const AUTH = { ...ACTOR, sessionId: "22222222-2222-4222-8222-222222222222" };
@@ -47,7 +48,7 @@ function world({ files = {}, put, consume } = {}) {
   const clock = { now: () => now, set: (t) => { now = t; } };
   const create = (input, agent = "media-relations-strategist", env = ENV) =>
     P.createProposal(agent, input, { stores, readFile, actor: ACTOR, sessionId: AUTH.sessionId, env, schemas: SCHEMAS, now: clock.now() });
-  const approve = (id, body, env = ENV) => P.runApprove(id, body, AUTH, { stores, env, consumeStepUp, putFile, schemas: SCHEMAS, now: clock.now, ipHash: "iphash" });
+  const approve = (id, body, env = ENV) => P.runApprove(id, body, AUTH, { stores, env, consumeStepUp, putFile, schemas: SCHEMAS, now: clock.now, ipHash: IPH });
   const reject = (id, env = ENV) => P.runReject(id, AUTH, { stores, env, now: clock.now });
   const load = async (id) => (await stores.proposals.raw.getWithMetadata(`proposals/${id}`))?.data;
   const audit = async () => (await stores.audit.raw.getWithMetadata("recent"))?.data.entries ?? [];
@@ -141,12 +142,12 @@ test("C1-2: each pre-lock refusal stops there (no later step), proposal stays pe
   const w = world({ files: { "docs/pitch-notes.md": OLD } });
   const { proposal: p } = await w.create(input());
   const cases = [
-    ["kill switch env", () => w.approve(p.id, w.body(p), { ...ENV, CONSOLE_ENABLED: "false" }), 503, "console-off", []],
-    ["bad id", () => w.approve("nope", w.body(p)), 400, "bad-request", []],
-    ["body not an object", () => w.approve(p.id, "x"), 400, "bad-request", []],
-    ["id mismatch", () => w.approve(p.id, w.body(p, { proposalId: "p_BBBBBBBBBBBBBBBBBBBB" })), 400, "id-mismatch", []],
-    ["bad token", () => w.approve(p.id, { proposalId: p.id, contentHash: p.contentHash, stepUpToken: "tok_forgedxxxxxxxxxxxxxxxxxx" }), 403, "step-up", ["stepup.consume"]],
-    ["token for other hash", () => w.approve(p.id, { proposalId: p.id, contentHash: "0".repeat(64), stepUpToken: w.mint(p.id, p.contentHash) }), 403, "step-up", ["stepup.consume"]],
+    ["kill switch env", () => w.approve(p.id, w.body(p), { ...ENV, CONSOLE_ENABLED: "false" }), 503, "console_off", []],
+    ["bad id", () => w.approve("nope", w.body(p)), 400, "bad_request", []],
+    ["body not an object", () => w.approve(p.id, "x"), 400, "bad_request", []],
+    ["id mismatch", () => w.approve(p.id, w.body(p, { proposalId: "p_BBBBBBBBBBBBBBBBBBBB" })), 400, "id_mismatch", []],
+    ["bad token", () => w.approve(p.id, { proposalId: p.id, contentHash: p.contentHash, stepUpToken: "tok_forgedxxxxxxxxxxxxxxxxxx" }), 403, "step_up", ["stepup.consume"]],
+    ["token for other hash", () => w.approve(p.id, { proposalId: p.id, contentHash: "0".repeat(64), stepUpToken: w.mint(p.id, p.contentHash) }), 403, "step_up", ["stepup.consume"]],
   ];
   for (const [name, run, status, code, allowed] of cases) {
     w.log.length = 0;
@@ -166,7 +167,7 @@ test("C1-3 / S-1: a consumed step-up token is single use; reuse is refused", asy
   const b = w.body(p);
   assert.equal((await w.approve(p.id, b)).status, 200);
   const again = await w.approve(p.id, b);
-  assert.deepEqual([again.status, again.body.code], [403, "step-up"]);
+  assert.deepEqual([again.status, again.body.code], [403, "step_up"]);
   assert.equal(w.puts.length, 1);
 });
 
@@ -175,7 +176,7 @@ test("C1-3: token consumed, then the proposal turns out not pending -> refused, 
   const { proposal: p } = await w.create(input({ path: "docs/new.md", content: "hello\n" }));
   await w.reject(p.id);
   const r = await w.approve(p.id, w.body(p));
-  assert.deepEqual([r.status, r.body.code], [409, "not-pending"]);
+  assert.deepEqual([r.status, r.body.code], [409, "not_pending"]);
   assert.equal(w.puts.length, 0);
 });
 
@@ -209,7 +210,7 @@ test("C9-11 / C9-13 / C9-20: a denied path inserted into storage is refused at a
     const cur = await w.stores.proposals.raw.getWithMetadata(`proposals/${p.id}`);
     await w.stores.proposals.raw.setJSON(`proposals/${p.id}`, { ...cur.data, path });
     const r = await w.approve(p.id, w.body(p));
-    assert.deepEqual([r.status, r.body.code], [422, "path-not-allowed"], path);
+    assert.deepEqual([r.status, r.body.code], [422, "path_not_allowed"], path);
     assert.equal((await w.load(p.id)).status, "refused", path);
     assert.equal(w.puts.length, 0, path);
     assert.ok((await w.audit()).some((e) => e.reason === "path-not-allowed"), path);
@@ -240,7 +241,7 @@ test("C6-1: two approves at once (two valid tokens): one wins the CAS, the other
   const { proposal: p } = await w.create(input({ path: "docs/new.md", content: "hello\n" }));
   const [a, b] = await Promise.all([w.approve(p.id, w.body(p)), w.approve(p.id, w.body(p))]);
   assert.deepEqual([a.status, b.status].sort(), [200, 409]);
-  assert.equal([a, b].find((r) => r.status === 409).body.code, "already-in-progress");
+  assert.equal([a, b].find((r) => r.status === 409).body.code, "already_in_progress");
   assert.equal(w.puts.length, 1);
   assert.deepEqual((await w.stores.counters.raw.getWithMetadata(capKey(T))).data.ids, [p.id]);
 });
@@ -253,7 +254,7 @@ test("C6-2 / C6-3: approve on committing -> 409 in progress; on committed/reject
     await w.stores.proposals.raw.setJSON(`proposals/${p.id}`, { ...cur.data, status });
     const r = await w.approve(p.id, w.body(p));
     assert.equal(r.status, 409, status);
-    assert.equal(r.body.code, status === "committing" ? "already-in-progress" : "not-pending", status);
+    assert.equal(r.body.code, status === "committing" ? "already_in_progress" : "not_pending", status);
     assert.equal(w.puts.length, 0);
   }
 });
@@ -283,7 +284,7 @@ test("C10-5: revoked GitHub token (401) -> refused with 'GitHub token needs rene
   const w = world({ put: () => ({ ok: false, outcome: "refused", reason: "github-token" }) });
   const { proposal: p } = await w.create(input({ path: "docs/new.md", content: "hello\n" }));
   const r = await w.approve(p.id, w.body(p));
-  assert.equal(r.body.code, "github-token");
+  assert.equal(r.body.code, "github_token");
   assert.match(r.body.message, /GitHub token needs renewing/);
   assert.equal((await w.load(p.id)).status, "refused");
   assert.ok((await w.audit()).some((e) => e.reason === "github-token"));
@@ -292,7 +293,7 @@ test("C10-5: revoked GitHub token (401) -> refused with 'GitHub token needs rene
 test("GitHub busy (403 rate limit / 429): back to pending, slot released, nothing went live", async () => {
   const w = world({ put: () => ({ ok: false, outcome: "busy", reason: "github-busy" }) });
   const { proposal: p } = await w.create(input({ path: "docs/new.md", content: "hello\n" }));
-  assert.equal((await w.approve(p.id, w.body(p))).body.code, "github-busy");
+  assert.equal((await w.approve(p.id, w.body(p))).body.code, "github_busy");
   const s = await w.load(p.id);
   assert.equal(s.status, "pending");
   assert.equal(s.committingAt, undefined);
@@ -306,7 +307,7 @@ test("C6-8: GitHub 5xx/timeout -> stays committing, slot held, never a second PU
   assert.deepEqual([r.status, r.body.code], [502, "unknown"]);
   assert.equal((await w.load(p.id)).status, "committing");
   assert.deepEqual((await w.stores.counters.raw.getWithMetadata(capKey(T))).data.ids, [p.id]);
-  assert.equal((await w.approve(p.id, w.body(p))).body.code, "already-in-progress");
+  assert.equal((await w.approve(p.id, w.body(p))).body.code, "already_in_progress");
   assert.equal(w.puts.length, 1);
 });
 
@@ -331,7 +332,7 @@ test("C6-6: after reconcile -> pending, a new approve needs a NEW step-up token"
   const b = w.body(p);
   await w.approve(p.id, b);
   await P.reconcileOne(p.id, { stores: w.stores, now: () => T + 91_000, reconcile: async () => ({ action: "pending" }) });
-  assert.equal((await w.approve(p.id, b)).body.code, "step-up", "old token is spent");
+  assert.equal((await w.approve(p.id, b)).body.code, "step_up", "old token is spent");
   assert.equal((await w.approve(p.id, w.body(p))).status, 200);
 });
 
@@ -344,7 +345,7 @@ test("C6-9 / C6-10: monthly cap: the 11th is refused with the plain message, sta
   assert.deepEqual([a.status, b.status].sort(), [200, 429]);
   const loser = a.status === 429 ? ids[9] : ids[10];
   const lr = a.status === 429 ? a : b;
-  assert.equal(lr.body.code, "monthly-limit");
+  assert.equal(lr.body.code, "monthly_limit");
   assert.match(lr.body.message, /Monthly limit reached \(10 changes\)\. Nothing was changed\./);
   assert.equal((await w.load(loser.id)).status, "pending");
   assert.equal(w.puts.length, MONTHLY_LIMIT);
@@ -363,7 +364,7 @@ test("C6-19: approve and reject at the same time: exactly one wins, at most one 
 });
 
 test("C6-20 / C6-21: reject refuses committing (being approved) and finished proposals", async () => {
-  for (const [status, code] of [["committing", "being-approved"], ["committed", "not-pending"], ["stale", "not-pending"], ["refused", "not-pending"]]) {
+  for (const [status, code] of [["committing", "being_approved"], ["committed", "not_pending"], ["stale", "not_pending"], ["refused", "not_pending"]]) {
     const w = world();
     const { proposal: p } = await w.create(input({ path: "docs/new.md", content: "hello\n" }));
     const cur = await w.stores.proposals.raw.getWithMetadata(`proposals/${p.id}`);
@@ -411,7 +412,7 @@ test("S-8: audit entries carry UUID + role, never tokens, emails, raw session id
   assert.deepEqual(e.actor, ACTOR);
   assert.equal(e.sessionRef.length, 16);
   assert.equal(e.commitSha, "c1");
-  assert.equal(e.ipHash, "iphash");
+  assert.equal(e.ipHash, IPH);
 });
 
 test("listProposals shows expired status and newest first; publicProposal never leaks content or baseText", async () => {

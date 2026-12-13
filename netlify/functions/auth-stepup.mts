@@ -1,7 +1,8 @@
-// Garnet. Three POST routes, one function, Netlify rate-limit rule 1 (~10/min/IP; doc 11 §8, A13):
+// Garnet. Three routes (POST; console-switch also GET), one function, Netlify rate-limit rule 1 (~10/min/IP; doc 11 §8, A13):
 //   POST /api/auth/step-up         {proposalId}       → {stepUpToken, expiresAt}   (doc 11 §3f, doc 07 §3.4)
 //   POST /api/auth/logout          {everywhere?:bool}  → {ok:true}                   (doc 07 §3.6)
-//   POST /api/auth/console-switch  {enabled:bool}      → {enabled}                   (Ruby L2: off is one click; on needs a fresh TOTP)
+//   POST /api/auth/console-switch  {enabled:bool}      → {enabled, effective}        (Ruby L2: off is one click; on needs a fresh TOTP)
+//   GET  /api/auth/console-switch                      → {enabled, effective, envEnabled}   (toggle state; super_admin, aal2)
 // [U] whether one rateLimit on a multi-path function covers every path; fallback per doc 11 §8 is one path
 // with an action enum. Flint confirms on a deploy.
 //
@@ -37,6 +38,19 @@ function envOf(): Record<string, string | undefined> {
   const g = (n: string) => { const v = (globalThis as any).Netlify?.env?.get?.(n); return typeof v === "string" ? v : process.env[n]; };
   return { CONSOLE_ENABLED: g("CONSOLE_ENABLED") ?? process.env.CONSOLE_ENABLED, SESSION_SECRET: g("SESSION_SECRET") ?? process.env.SESSION_SECRET };
 }
+
+/**
+ * proposalForStepUp refusal reason → [HTTP status, public code] (explicit table, Wave 4 G3-4; Topaz G3-2 adds
+ * cap-full and refused). Browser mapping in src/auth/stepup.js: 404/409 → not_pending, 410 → expired,
+ * 429 monthly_limit → monthly_limit. Any reason not listed answers as not-pending (409).
+ */
+export const STEP_UP_REFUSALS: Readonly<Record<string, readonly [number, string]>> = Object.freeze({
+  "not-found": [404, "not_found"],
+  "not-pending": [409, "not_pending"],
+  "expired": [410, "expired"],
+  "cap-full": [429, "monthly_limit"],
+  "refused": [409, "refused"],
+});
 
 export function makeHandler(deps: Deps = {}) {
   return async (req: Request, context: any): Promise<Response> => {
@@ -102,9 +116,10 @@ export function makeHandler(deps: Deps = {}) {
       try { p = await proposalForStepUp(proposals, proposalId, now()); }
       catch { return errorResponse(503, "unavailable", { requestId }); }
       if (!p.ok) {
-        await log("refused", { proposalId, reason: p.reason });
-        const status = p.reason === "not-found" ? 404 : p.reason === "expired" ? 410 : 409;
-        return errorResponse(status, p.reason.replace("-", "_"), { requestId });
+        const reason = String(p.reason);
+        await log("refused", { proposalId, reason });
+        const [status, code] = STEP_UP_REFUSALS[reason] ?? STEP_UP_REFUSALS["not-pending"]; // unknown reason: fail closed
+        return errorResponse(status, code, { requestId });
       }
       let minted;
       try { minted = await issueStepUp({ userId: auth.userId, sessionId: auth.sessionId, proposalId, contentHash: p.contentHash, store: sessions, nowMs: now() }); }
@@ -120,7 +135,17 @@ export function makeHandler(deps: Deps = {}) {
         auth = await requireAuth(req, context, { need: "super_admin", highRisk: true, store: sessions, deps: deps.authDeps,
           audit: authAuditSink(audit, { route: "console-switch", consoleRoute: true }) });
       } catch (e) { return fail(e); }
-      if (req.method !== "POST") return methodNotAllowed(["POST"], requestId);
+      if (req.method === "GET") {
+        // Toggle state for the More/Settings row. Read-only; no fresh code needed.
+        let flag: boolean;
+        try {
+          const cur = await sessions.getWithMetadata(KILL_SWITCH_KEY, { type: "json", consistency: "strong" });
+          flag = cur ? cur.data?.enabled === true : true; // same rule as consoleEnabled (T3-7): no flag = on, malformed = off
+        } catch { return errorResponse(503, "unavailable", { requestId }); }
+        await auth.markSeen();
+        return json(200, { enabled: flag, effective: await consoleEnabled(env, sessions), envEnabled: env.CONSOLE_ENABLED === "true" });
+      }
+      if (req.method !== "POST") return methodNotAllowed(["GET", "POST"], requestId);
       const body = await readJsonBody(req, 1024);
       const enabled = body.ok && typeof body.value === "object" && body.value !== null ? (body.value as any).enabled : undefined;
       if (typeof enabled !== "boolean") return errorResponse(400, "bad_request", { requestId });

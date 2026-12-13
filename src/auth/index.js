@@ -8,6 +8,9 @@
 //   getRole() → Promise<{role:"user"|"super_admin"|null, needsTotp?, error?:"signed_out"|"unavailable"|"offline"|"error"}>
 //   signOut({everywhere}) → Promise<void>          POST /api/auth/logout then supabase signOut({scope:"global"}); → /login
 //   stepUp(proposalId, code) → Promise<string>     step-up token; throws StepUpError {code, message} (copy from auth-screens §10a)
+//   consoleSwitch(enabled, code?) → Promise<{enabled, effective}>   Agent Console on/off. Off: no code. On: needs the
+//                                                  current 6-digit code (fresh TOTP). Throws StepUpError like stepUp.
+//   getConsoleSwitch() → Promise<{enabled, effective, envEnabled}>  toggle state (effective = flag AND CONSOLE_ENABLED)
 //   getTwoStepStatus() → Promise<"on"|"off"|"unknown">   More row "Two-step login: On / Not set up" (same call as setup)
 //   openTwoStepSetup(returnPath)                   Approve sheet "Set Up" / More row → /two-step, Continue returns there
 //   confirmAndSignOut(trigger, {unsaved}) → Promise<boolean>   More → Sign out (action-sheet confirm, then signOut())
@@ -15,7 +18,7 @@
 //   isAuthPath(pathname) → boolean                 router: auth screens render without app chrome / tab bar
 //   rememberReturnPath(path)                        before sending a signed-out person to /login
 export { initAuth, authFetch, getRole, signOut, getTwoStepStatus, getSignedInEmail, onAuthEvent, navigate } from "./session.js";
-export { stepUp, StepUpError, STEP_UP_MESSAGES } from "./stepup.js";
+export { stepUp, consoleSwitch, getConsoleSwitch, StepUpError, STEP_UP_MESSAGES } from "./stepup.js";
 export { isAuthPath, rememberReturnPath, safeReturnPath } from "./paths.js";
 export { AUTH_PATHS, SIGNUPS_OPEN } from "./config.js";
 import { AUTH_PATHS } from "./config.js";

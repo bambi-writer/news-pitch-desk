@@ -1,8 +1,8 @@
 // Runner setup. We use the `playwright` library with node:test (as in knowledge/qa-engineer/examples),
 // so there is no @playwright/test dependency. Run: node --test tests/e2e/
 // Traces stay OFF; never run `playwright install` (browsers are preinstalled).
-export const SUPABASE_URL = "https://localmockref000000000.supabase.co"; // placeholder, not secret
-export const SUPABASE_REF = "localmockref000000000";
+export const SUPABASE_URL = "https://qdthkteregcxyclgqikl.supabase.co"; // real project host, not secret
+export const SUPABASE_REF = "qdthkteregcxyclgqikl";
 export const APP_ORIGIN = process.env.E2E_BASE_URL || "http://localhost:8888"; // netlify dev
 export const MOCK_BASE = process.env.MOCK_UPSTREAM_BASE || "http://127.0.0.1:9999";
 export const TRACE = "off";

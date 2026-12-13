@@ -7,7 +7,7 @@ import { apTime, nextScan, dateLabel, relativeAge } from "../../../src/lib/time.
 import { createApi, ApiError, isAiPaused } from "../../../src/lib/api-core.js";
 import { parseDiff, diffStats, statsText } from "../../../src/lib/diff-lines.js";
 import { buildMailto, classifyDraftError, pollDelay, MAILTO_MAX } from "../../../src/pages/draft.js";
-import { orderReporters } from "../../../src/pages/story.js";
+import { orderReporters, isTopTier, tierText } from "../../../src/pages/story.js";
 import { groupByDate } from "../../../src/pages/coming-up.js";
 import { classifyChatError } from "../../../src/pages/agents.js";
 import { approveMessage } from "../../../src/components/approve-sheet.js";
@@ -115,7 +115,9 @@ test("story: WSJ always first, sensitive shows nobody", () => {
   const rows = orderReporters([{ name: "A", outlet: "Reuters", tier: 1 }, { name: "B", outlet: "The Wall Street Journal", tier: 0 }], false);
   assert.equal(rows[0].outlet, "The Wall Street Journal");
   const none = orderReporters([{ name: "A", outlet: "Reuters", tier: 1 }], false);
-  assert.equal(none[0].tier, 0); assert.equal(none.length, 2);
+  assert.ok(isTopTier(none[0])); assert.equal(none.length, 2);
+  assert.ok(isTopTier({ tier: "Top priority", outlet: "wsj.com" })); assert.ok(isTopTier({ outlet: "wsj.com" })); assert.ok(!isTopTier({ tier: "National", outlet: "reuters.com" }));
+  assert.equal(tierText({ tier: "Trade" }), "Trade"); assert.equal(tierText({ tier: 2 }), "Trade");
   assert.deepEqual(orderReporters([{ name: "A" }], true), []);
 });
 test("coming up groups by date; chat and approve errors map to the exact copy", () => {
@@ -135,4 +137,23 @@ test("coming up groups by date; chat and approve errors map to the exact copy", 
   assert.match(approveMessage({ code: "github-forbidden" }).text, /permission or branch protection/);
   assert.equal(approveMessage({ code: "path_not_allowed" }).done, "refused");
   assert.equal(approveMessage({ name: "StepUpError", code: "needs_fresh_login", message: "m" }).kind, "fresh");
+});
+
+import { sanitizeInto } from "../../../src/lib/sanitize.js";
+// Minimal fake DOM so the allow-list can be tested without a browser.
+const T = (v) => ({ nodeType: 3, nodeValue: v });
+const E = (name, attrs = {}, ...kids) => ({ nodeType: 1, nodeName: name.toUpperCase(), childNodes: kids, getAttribute: (k) => attrs[k] ?? null });
+const fakeDoc = { createTextNode: (v) => T(v), createElement: (n) => { const el = { nodeType: 1, nodeName: n.toUpperCase(), childNodes: [], attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k] ?? null; }, append(c) { this.childNodes.push(c); } }; return el; } };
+const ser = (n) => (n.nodeType === 3 ? n.nodeValue : `<${n.nodeName.toLowerCase()}${Object.entries(n.attrs || {}).map(([k, v]) => ` ${k}="${v}"`).join("")}>${n.childNodes.map(ser).join("")}</${n.nodeName.toLowerCase()}>`);
+
+test("sanitize: doctored static page keeps only the allow-list (R3-6)", () => {
+  const src = E("article", {}, E("h2", { onclick: "x()", style: "color:red" }, T("Title")),
+    E("script", {}, T("alert(1)")), E("iframe", { src: "https://evil.test" }), E("img", { src: "x", onerror: "x()" }),
+    E("p", { class: "x", onmouseover: "x()" }, T("hi "), E("strong", {}, T("b")), E("a", { href: "javascript:alert(1)" }, T("bad")), E("a", { href: "https://ok.test/", target: "_blank", onclick: "x()" }, T("ok")), E("a", { href: "//evil.test" }, T("proto"))),
+    E("style", {}, T("body{display:none}")), E("div", {}, E("ul", {}, E("li", {}, T("one")))), E("form", { action: "https://evil.test" }, E("input", {})));
+  const out = fakeDoc.createElement("div");
+  sanitizeInto(out, src, fakeDoc);
+  const html = ser(out);
+  assert.equal(html, '<div><h2>Title</h2><p>hi <strong>b</strong>bad<a href="https://ok.test/" rel="noopener noreferrer">ok</a>proto</p><ul><li>one</li></ul></div>');
+  assert.ok(!/script|iframe|style|onclick|javascript|evil|<img|<form/i.test(html));
 });

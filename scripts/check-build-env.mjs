@@ -19,7 +19,7 @@ export function checkSupabaseUrl(env, tomlText) {
   if (!connect) return { ok: false, reason: "netlify.toml CSP has no https connect-src origin" };
   const onNetlify = env.NETLIFY === "true"; // set by Netlify's build; a failed build keeps the last good deploy live
   const key = env.SUPABASE_PUBLISHABLE_KEY;
-  if (key && !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key) && onNetlify) return { ok: false, reason: "SUPABASE_PUBLISHABLE_KEY must be a publishable key (sb_publishable_...), never a secret or service key" };
+  if (key && (key === "sb_publishable_test" || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) && onNetlify) return { ok: false, reason: "SUPABASE_PUBLISHABLE_KEY must be a real publishable key (sb_publishable_..., not the test value), never a secret or service key" };
   if (onNetlify && !key) return { ok: false, reason: "SUPABASE_PUBLISHABLE_KEY is not set in Netlify; set it before deploying" };
   const raw = env.SUPABASE_URL;
   if (!raw && onNetlify) return { ok: false, reason: "SUPABASE_URL is not set in Netlify; set it before deploying" };

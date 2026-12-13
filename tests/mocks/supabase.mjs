@@ -27,7 +27,7 @@
 //   POST /__test/config  {jwks, signupsClosed, totpRefreshesAmr, getUser, profiles}   switch behaviours
 import { createECDH, createHash, createPrivateKey, createPublicKey, sign as cryptoSign, verify as cryptoVerify, randomUUID } from "node:crypto";
 
-export const MOCK_SUPABASE_URL = (process.env.SUPABASE_URL || "https://localmockref000000000.supabase.co").replace(/\/+$/, "");
+export const MOCK_SUPABASE_URL = (process.env.SUPABASE_URL || "https://qdthkteregcxyclgqikl.supabase.co").replace(/\/+$/, "");
 export const TEST_KID = "npd-test-es256-1";
 export const MOCK_PASSWORD = "test-password-not-real";
 export const MOCK_TOTP_CODE = "123456";

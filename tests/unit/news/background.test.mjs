@@ -18,7 +18,7 @@ const SECRET = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
 const beats = JSON.parse(readFileSync(new URL("../../../config/beats.json", import.meta.url), "utf8"));
 const calendar = JSON.parse(readFileSync(new URL("../../../config/calendar.json", import.meta.url), "utf8"));
 const demoExperts = readFileSync(new URL("../../fixtures/demo/experts.csv", import.meta.url), "utf8");
-const stores = () => Object.fromEntries(["articles", "stories", "experts", "reporters", "pitches", "runs", "jobs", "audit", "digests"].map((n) => [n, fakeStore()]));
+const stores = () => Object.fromEntries(["articles", "stories", "experts", "reporters", "pitches", "runs", "jobs", "audit"].map((n) => [n, fakeStore()]));
 const bgReq = (jobId, header) => new Request("https://x.test/.netlify/functions/y", { method: "POST", body: JSON.stringify({ jobId }), headers: header === undefined ? {} : { "x-job-auth": header } });
 const textResp = (t) => ({ content: [{ type: "text", text: t }], stopReason: "end_turn", usage: {}, model: "m" });
 const story = (n, over = {}) => ({ id: storyId(`https://www.wsj.com/${n}`), title: `Port volumes jump ${n}`, url: `https://www.wsj.com/${n}`, outlet: "wsj.com", beat: "ports", score: 80, scored: true, sensitive: false, angle: "Tariff timing is moving port volumes.", whyNowLabel: "Breaking", firstSeen: "2026-12-14T14:00:00Z", spiking: false, tier: "priority", bylines: [{ name: "Winifred Aldershot" }], ...over });
@@ -178,7 +178,7 @@ test("Sunday Wrap-up: Pitched vs Missed, push-aheads only for live missed storie
   const state = {};
   await makeDigestBackground({ stores: S, secret: SECRET, env: ENV, resendOrigin: "http://mock/resend", fetchImpl: mockResend(state), beats, calendar, call, now: () => new Date("2026-12-13T22:00:00Z") })(bgReq(id, jobAuth(SECRET, id)));
   const m = state.emails[0]; assert.match(m.subject, /Sunday Wrap-up/); assert.deepEqual(m.to, ["owner@example.edu"]);
-  assert.match(m.text, /Pitched this weekend[\s\S]*Port volumes jump w2/); assert.match(m.text, /Tie to Wednesday's CPI release/); assert.match(m.text, /ties to 2026-12-16/);
+  assert.match(m.text, /Drafted this weekend[\s\S]*Port volumes jump w2/); assert.match(m.text, /Tie to Wednesday's CPI release/); assert.match(m.text, /ties to 2026-12-16/);
   assert.ok(!/Invented date|Should never appear/.test(m.text)); assert.match(m.text, /Not for pitching[\s\S]*Five dead/); assert.match(m.text, /Let it go[\s\S]*Old inflation story/);
   assert.match(m.text, /Coming up this week[\s\S]*2026-12-16: Consumer Price Index/); assert.match(m.text, /Call the WSJ housing reporter/);
   assert.ok(!/Five dead|Old inflation/.test(sentToModel)); assert.ok(!/@example\.edu/.test(sentToModel + m.text.replace("owner@example.edu", "")));
