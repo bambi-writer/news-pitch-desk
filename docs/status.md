@@ -28,4 +28,12 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
 
 ## Needs the owner
 
+**Supabase setup, in this order** (steps in [how-to-set-up-supabase-auth.md](how-to-set-up-supabase-auth.md)):
+1. Create the Supabase project (done or in progress).
+2. Switch the project to the newer ES256 signing keys; after about 1 h 15 min, revoke the old secret and turn off the legacy keys.
+3. Run the reviewed `supabase/migrations/20261213000000_profiles.sql` in the SQL Editor (after the team signs it off).
+4. Sign up with your own account, then set up an authenticator app (two-step login).
+5. Run the one-line promotion SQL (expect exactly 1 row), then switch off new sign-ups.
+6. Turn on two-step login for your Supabase, Netlify, GitHub and Google accounts.
+
 - Nothing new to decide. Optional: tell us whether the Claude Console offers a spend-alert email (see how-to-set-anthropic-spend-cap.md, step 6).
