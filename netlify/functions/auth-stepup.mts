@@ -113,7 +113,7 @@ export function makeHandler(deps: Deps = {}) {
       try { await requireFreshTotp({ auth, store: sessions, nowMs: now() }); }
       catch (e) { await log("refused", { proposalId, reason: e instanceof AuthFailure ? e.reason : "error" }); return fail(e); }
       let p;
-      try { p = await proposalForStepUp(proposals, proposalId, now()); }
+      try { p = await proposalForStepUp(proposals, proposalId, now(), { counters: sessions }); } // cap-full / refused reach STEP_UP_REFUSALS
       catch { return errorResponse(503, "unavailable", { requestId }); }
       if (!p.ok) {
         const reason = String(p.reason);
