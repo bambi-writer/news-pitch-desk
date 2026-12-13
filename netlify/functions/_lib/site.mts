@@ -20,9 +20,25 @@ type Env = Record<string, string | undefined>;
  *  - MOCK_UPSTREAM_BASE is an http://localhost or http://127.0.0.1 URL
  */
 export function isLocalDev(env: Env = process.env): boolean {
-  if (env.NPD_LOCAL_MOCKS !== "1") return false;
-  if (env.NETLIFY_DEV !== "true") return false;
-  return mockBase(env) !== null;
+  try {
+    if (env.NPD_LOCAL_MOCKS !== "1") return false;
+    if (env.NETLIFY_DEV !== "true") return false;
+    // B16: any deployed context (production, deploy-preview, branch-deploy, ...) means not local.
+    // `netlify dev` sets CONTEXT=dev [V: netlify-cli 27.29]; anything else, or unset-but-Netlify.context says deployed, fails closed.
+    if (env.CONTEXT !== undefined && env.CONTEXT !== "dev") return false;
+    const ctx = netlifyContext();
+    if (ctx !== undefined && ctx !== "dev") return false;
+    return mockBase(env) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Netlify.context?.deploy?.context when the Netlify global exists (Functions runtime). [U: exact value for netlify dev] */
+function netlifyContext(): string | undefined {
+  const n = (globalThis as { Netlify?: { context?: { deploy?: { context?: string } } } }).Netlify;
+  const c = n?.context?.deploy?.context;
+  return typeof c === "string" ? c : undefined;
 }
 
 function mockBase(env: Env): string | null {
@@ -49,16 +65,35 @@ const REAL_BASES: Record<Exclude<UpstreamName, "supabase" | "articles">, string>
   resend: "https://api.resend.com",
 };
 
+export class ConfigError extends Error {
+  readonly varName: string;
+  constructor(varName: string, message: string) {
+    super(message);
+    this.name = "ConfigError";
+    this.varName = varName; // log the variable NAME only, never its value
+  }
+}
+
+/** SUPABASE_URL outside local dev: must be set and https. Throws ConfigError (callers map to a generic 503). */
+function realSupabaseUrl(env: Env): string {
+  const raw = env.SUPABASE_URL;
+  if (!raw) throw new ConfigError("SUPABASE_URL", "SUPABASE_URL is not set");
+  let u: URL;
+  try { u = new URL(raw); } catch { throw new ConfigError("SUPABASE_URL", "SUPABASE_URL is not a valid URL"); }
+  if (u.protocol !== "https:" || u.username || u.password) throw new ConfigError("SUPABASE_URL", "SUPABASE_URL must be https");
+  return u.origin;
+}
+
 const NAMES: readonly string[] = ["supabase", "anthropic", "github", "gdelt", "fred", "resend", "articles"];
 
 /**
  * Base URL for an outside service. Real URL unless local dev (see isLocalDev), then `${MOCK_UPSTREAM_BASE}/${name}`.
- * "supabase" is SUPABASE_URL (or the placeholder). "articles" has no fixed real base (article URLs are absolute): returns "".
+ * "supabase" is SUPABASE_URL (must be set and https outside local dev, else ConfigError). "articles" has no fixed real base (article URLs are absolute): returns "".
  */
 export function upstreamBase(name: UpstreamName, env: Env = process.env): string {
   if (!NAMES.includes(name)) throw new Error(`unknown upstream: ${String(name)}`);
   if (isLocalDev(env)) return `${mockBase(env)}/${name}`;
-  if (name === "supabase") return (env.SUPABASE_URL || SUPABASE_URL_PLACEHOLDER).replace(/\/+$/, "");
+  if (name === "supabase") return realSupabaseUrl(env);
   if (name === "articles") return "";
   return REAL_BASES[name];
 }
