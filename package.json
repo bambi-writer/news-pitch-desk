@@ -1,0 +1,24 @@
+{
+  "name": "news-pitch-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "News Pitch Desk: single-user newsjacking PWA on Netlify.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build-agents.mjs && node scripts/build-pages.mjs && node scripts/bundle.mjs",
+    "test": "node --test tests/unit/",
+    "test:e2e": "node --test tests/e2e/",
+    "dev:mock": "node scripts/dev-mock.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "11.1.13",
+    "@netlify/functions": "7.0.0",
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "netlify-cli": "27.29.0"
+  }
+}

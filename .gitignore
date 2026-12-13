@@ -1,1 +1,15 @@
 node_modules/
+.netlify/
+.env*
+!tests/mocks/dev.env
+netlify/functions/_lib/agents.generated.json
+public/app.js
+public/app.css
+public/app.js.map
+public/app.css.map
+public/how-it-works/index.html
+public/resources/index.html
+test-results/
+playwright-report/
+*.log
+.DS_Store
