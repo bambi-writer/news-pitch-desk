@@ -51,16 +51,20 @@ test("routeSupabase forwards SUPABASE_URL to the mock", { skip: false }, async (
   } finally { await browser.close(); fake.closeAllConnections?.(); fake.close(); }
 });
 
-test("routeSupabase aborts the real Supabase host and any non-mock *.supabase.co (never contacted)", async () => {
+test("routeSupabase aborts any non-mock *.supabase.co host; the project host goes to the mock only", async () => {
   const browser = await h.launchChromium();
   try {
     const ctx = await h.newContext(browser, { device: "Pixel 7", colorScheme: "light" });
-    await h.routeSupabase(ctx, { mockBase: "http://127.0.0.1:1" });
+    await h.routeSupabase(ctx, { mockBase: "http://127.0.0.1:1" }); // nothing listens: a real request would be a 502 from the mock hop
     const page = await ctx.newPage();
     await page.route("https://app.test/", (r) => r.fulfill({ contentType: "text/html", body: "<title>t</title>" }));
     await page.goto("https://app.test/");
-    const res = await page.evaluate(async (host) => fetch(`https://${host}/auth/v1/user`).then(() => "reached", () => "blocked"), h.REAL_SUPABASE_HOST);
-    assert.equal(res, "blocked");
-    assert.ok(h.abortedSupabase.includes(h.REAL_SUPABASE_HOST));
+    const other = await page.evaluate(async () => fetch("https://someother000000000000.supabase.co/auth/v1/user").then(() => "reached", () => "blocked"));
+    assert.equal(other, "blocked");
+    assert.ok(h.abortedSupabase.includes("someother000000000000.supabase.co"));
+    const before = h.abortedSupabase.length;
+    const mine = await page.evaluate(async (u) => fetch(`${u}/auth/v1/user`).then((r) => r.status, () => "blocked"), h.SUPABASE_URL);
+    assert.equal(mine, 502, "forwarded to the (dead) mock hop, never to the internet");
+    assert.equal(h.abortedSupabase.length, before);
   } finally { await browser.close(); }
 });

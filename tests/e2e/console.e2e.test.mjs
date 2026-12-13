@@ -73,7 +73,7 @@ forEachProfile("console", ({ open }) => {
     const approves = [];
     page.on("request", (r) => { if (/\/approve$/.test(r.url())) approves.push(r.postData()); });
     await approve.dblclick(); // double tap
-    await page.getByText(/Approved\. The site will update/).waitFor();
+    await page.locator("#page-status").filter({ hasText: /Approved\. The site will update/ }).waitFor();
     assert.equal(approves.length, 1, "one request sent");
     const body = JSON.parse(approves[0]);
     assert.deepEqual(Object.keys(body).sort(), ["contentHash", "proposalId", "stepUpToken"]);

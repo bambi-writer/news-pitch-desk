@@ -40,7 +40,7 @@ export async function renderDraft(ctx) {
   const capLine = h("p", { class: "muted" });
   replace(ctx.container, h("div", { class: "page page-draft" }, h("p", null, back), h("h1", { class: "page-title", tabindex: "-1" }, "Draft pitch"), forLine, status, capLine, body));
 
-  let abort = null, working = false, experts = [], capLeft = null;
+  let abort = null, working = false, experts = [], capLeft = null, styleInfo = null;
   const opts = { expertId: "", variant: "full" };
   ctx.signal.addEventListener("abort", () => { abort?.abort(); setUnsaved("draft", false); }, { once: true });
   const started = ctx.query.get("start") === "1";
@@ -56,7 +56,7 @@ export async function renderDraft(ctx) {
       experts.map((e) => h("option", { value: e.id }, `${e.name}${expertLabel(e) ? ` (${expertLabel(e)})` : ""}`)));
     sel.value = opts.expertId;
     const styles = h("fieldset", { class: "field" }, h("legend", { class: "field-label" }, "Style"),
-      STYLES.map(([v, label]) => h("label", { class: "checkbox-row" }, h("input", { type: "radio", name: "draft-style", value: v, checked: opts.variant === v, onchange: () => { opts.variant = v; } }), label)));
+      STYLES.map(([v, label]) => { const i = styleInfo?.[v]; return h("label", { class: "checkbox-row" }, h("input", { type: "radio", name: "draft-style", value: v, checked: opts.variant === v, onchange: () => { opts.variant = v; } }), i?.label || label, i?.hint ? h("span", { class: "muted" }, ` ${i.hint}`) : null); }));
     optionsEl = h("details", { class: "stack" }, h("summary", { class: "btn btn-plain" }, "Options"),
       h("div", { class: "field" }, h("label", { class: "field-label", for: "draft-expert" }, "Expert"), sel), styles);
     return optionsEl;
@@ -130,7 +130,7 @@ export async function renderDraft(ctx) {
 
   function jobFailed(j) {
     const message = noDelivery(typeof j?.error === "string" ? j.error : typeof j?.message === "string" ? j.message : "");
-    problem(classifyJobFailure(message), null, message);
+    problem(classifyJobFailure(message, j?.code), null, message);
   }
 
   function show(r) {
@@ -150,7 +150,7 @@ export async function renderDraft(ctx) {
     const followEl = follow ? h("p", { class: "draft-text" }, multiline(follow)) : null;
     const mailto = buildMailto(subject, text);
     const cut = r?.truncated === true || r?.stopReason === "max_tokens";
-    const needsFixes = problems.length > 0;
+    const needsFixes = problems.length > 0 || r?.needsEdit === true || r?.ok === false;
     const actions = h("div", { class: "draft-actions" });
     const drawActions = (used) => replace(actions,
       mailto && (!needsFixes || used) ? h("a", { class: "btn btn-primary", href: mailto, "aria-describedby": "draft-note" }, "Open in my email")
@@ -161,7 +161,7 @@ export async function renderDraft(ctx) {
     setStatus(needsFixes ? "Draft needs fixes. Read the notes below before you use it." : "Draft ready. Review it, then email it yourself from your own mail app.");
     replace(body,
       cut ? banner("warning", "This draft was cut short. Try Redo.") : null,
-      needsFixes ? banner("warning", "Fix before using:", h("ul", null, problems.map((p) => h("li", null, p)))) : null,
+      needsFixes ? banner("warning", "Fix before using:", problems.length ? h("ul", null, problems.map((p) => h("li", null, p))) : null) : null,
       h("section", { class: "draft-field" }, h("h2", null, "Subject"), subjEl, button("Copy subject", () => copy("Subject", subject, subjEl), "btn btn-secondary")),
       h("section", { class: "draft-field" }, h("h2", null, "Body"), bodyEl, hasPlaceholders(text) ? h("p", { class: "muted" }, "Check every [confirm] and [quote] placeholder before you use this.") : null,
         button("Copy body", () => copy("Body", text, bodyEl), "btn btn-secondary")),
@@ -176,6 +176,7 @@ export async function renderDraft(ctx) {
     loadStatus(ctx),
   ]);
   if (ctx.signal.aborted) return;
+  if (st?.pitchStyles && typeof st.pitchStyles === "object") styleInfo = st.pitchStyles;
   if (st?.draftCap) { capLeft = Number(st.draftCap.left); capLine.textContent = `Drafts left today: ${st.draftCap.left} of ${st.draftCap.limit}.`; }
   if (detail?.__err) {
     const err = detail.__err;

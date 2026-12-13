@@ -5,7 +5,7 @@ import { MAX_BYTES, previewCsv, stripContactColumns } from "../lib/csv-preview.j
 const KINDS = {
   experts: {
     title: "Upload experts", caption: "Faculty list as a CSV file.", label: "Faculty CSV file", endpoint: "/api/experts/import", noun: "Experts",
-    columns: "name, title, department, profile_url, email, phone, expertise, beats, media_ready, media_bio, notes",
+    columns: "name, title, rank, department, profile_url, email, phone, expertise, beats, media_ready, media_trained, media_bio, notes",
     privacy: "Contact details stay private. They're stored behind your login and are never put in an email.",
     success: "Experts marked media ready can be matched to stories.",
   },
@@ -16,6 +16,13 @@ const KINDS = {
     success: "Contact columns were not imported.",
   },
 };
+// Plain sentences for the server's skipped-row codes (matches netlify/functions/_lib/csv.mts REJECT_MESSAGES).
+export const REJECT_TEXT = {
+  missing_name: "The name is blank.", bad_name: "The name has no letters.", duplicate: "This person is listed twice. The first row was kept.",
+  unknown_beat: "A beat in this row is not one of the 12 beats.", bad_email: "The email address doesn't look right.", bad_url: "The profile link must start with https://.",
+  bad_yes_no: "Media ready and media trained must be yes or no.", bad_domain: "The outlet web address doesn't look right.",
+};
+export const rejectReason = (x) => (typeof x?.message === "string" && x.message) || REJECT_TEXT[x?.code] || "This row was skipped.";
 const fmtKb = (n) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
 
 export function describeError(code, extra) {
@@ -82,10 +89,11 @@ function makePage(kind) {
         text = "";
         replace(area,
           h("p", { role: "status" }, `Imported ${r?.imported ?? 0}. ${rej.length} skipped.`),
-          h("p", { class: "muted" }, K.success),
+          h("p", { class: "muted" }, r?.note || K.success),
+          Array.isArray(r?.unknownColumns) && r.unknownColumns.length ? h("p", { class: "muted" }, `Columns that were skipped: ${r.unknownColumns.join(", ")}.`) : null,
           rej.length ? h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Skipped rows" }, h("table", { class: "table" }, h("caption", { class: "visually-hidden" }, "Skipped rows"),
             h("thead", null, h("tr", null, h("th", { scope: "col" }, "Row"), h("th", { scope: "col" }, "Reason"))),
-            h("tbody", null, rej.map((x) => h("tr", null, h("td", null, String(x.row ?? "")), h("td", null, String(x.reason ?? x.code ?? ""))))))) : null,
+            h("tbody", null, rej.map((x) => h("tr", null, h("td", null, String(x.row ?? "")), h("td", null, rejectReason(x))))))) : null,
           h("div", { class: "row" }, button("Upload More", () => idle(), "btn btn-secondary"), linkButton("/", "Open Today", "btn btn-primary")));
       } catch (err) {
         if (err?.name === "AbortError" || err?.handled) return;

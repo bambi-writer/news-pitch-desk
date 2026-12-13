@@ -34,8 +34,10 @@ export function plainWarning(w) {
 
 export const hasPlaceholders = (text) => /\[(confirm|quote)[^\]]*\]/i.test(String(text ?? ""));
 
-// Job failure message -> what the page should offer.
-export function classifyJobFailure(message) {
+// Job failure (code from the API, else the message text) -> what the page should offer.
+const BY_CODE = { not_for_pitching: "sensitive", no_expert: "noexpert", expert_not_ready: "expert", draft_cap: "cap", busy: "busy", ai_paused: "paused" };
+export function classifyJobFailure(message, code) {
+  if (code && BY_CODE[code]) return BY_CODE[code];
   const t = String(message ?? "");
   if (/flagged|not for pitching|sensitive/i.test(t)) return "sensitive";
   if (/draft anyway|coaching|instructor|not ready|media train/i.test(t)) return "expert";

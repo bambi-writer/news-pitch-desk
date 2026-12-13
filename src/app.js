@@ -82,7 +82,7 @@ const router = createRouter({
       ...base, ...common, container: shell.page,
       alert: shell.alert, status: shell.status,
       setWaiting: (n) => shell.setAgents(agentsOk, n),
-      consoleSwitch: auth.consoleSwitch, openTwoStepSetup: auth.openTwoStepSetup,
+      consoleSwitch: auth.consoleSwitch, getConsoleSwitch: auth.getConsoleSwitch, openTwoStepSetup: auth.openTwoStepSetup,
       consoleState: () => (agentsOk ? "on" : consoleOff ? "off" : "unknown"),
       setAgentsVisible: (v) => { agentsOk = v; shell.setAgents(v, 0); },
       reprobe: () => probeAgents(),

@@ -42,8 +42,10 @@ export async function renderMore(ctx) {
 
 // Kill switch (Ruby L2): turning it off is one click; turning it on needs a fresh 6-digit code (a step-up).
 function drawConsole(ctx, host) {
-  let state = ctx.consoleState?.() ?? "unknown"; // "on" | "off" | "unknown" (from the Agents probe)
+  let state = ctx.consoleState?.() ?? "unknown"; // "on" | "off" | "unknown" until the switch is read
+  let envOff = false;
   const status = h("p", { role: "status" });
+  Promise.resolve(ctx.getConsoleSwitch?.()).then((r) => { if (!r || ctx.signal.aborted) return; envOff = r.envEnabled === false; state = r.enabled === false || r.effective === false ? "off" : "on"; draw(); }).catch(() => {});
   const draw = () => {
     const label = state === "on" ? "On" : state === "off" ? "Off" : "Unknown";
     const input = h("input", { id: "console-code", class: "input", type: "text", inputmode: "numeric", autocomplete: "one-time-code", pattern: "[0-9]*", maxlength: "6", "aria-describedby": "console-code-hint" });
@@ -51,7 +53,7 @@ function drawConsole(ctx, host) {
     const fail = (e) => { err.textContent = e?.message || "Couldn't change the Agent Console. Try again."; err.hidden = false; };
     const turnOff = button("Turn off", async (ev) => {
       ev.currentTarget.disabled = true;
-      try { const r = await ctx.consoleSwitch(false); state = r?.effective === false || r?.enabled === false ? "off" : state; status.textContent = "The Agent Console is turned off."; ctx.setAgentsVisible?.(false); draw(); }
+      try { const r = await ctx.consoleSwitch(false); state = "off"; status.textContent = "The Agent Console is turned off."; ctx.setAgentsVisible?.(false); draw(); }
       catch (e) { if (!e?.handled) fail(e); ev.currentTarget.disabled = false; }
     }, "btn btn-danger");
     const turnOn = button("Turn on", async (ev) => {
@@ -62,6 +64,7 @@ function drawConsole(ctx, host) {
     }, "btn btn-primary");
     input.addEventListener("input", () => { input.value = input.value.replace(/\D/g, "").slice(0, 6); });
     replace(host, h("p", null, `Agent Console: ${label}`),
+      envOff ? h("p", { class: "muted" }, "The Agent Console also needs the CONSOLE_ENABLED setting turned on in Netlify.") : null,
       state === "off" ? h("div", { class: "field" }, h("label", { class: "field-label", for: "console-code" }, "6-digit code"), h("p", { class: "field-hint", id: "console-code-hint" }, "Enter the 6-digit code from your authenticator app to turn it on."), input, err) : null,
       h("div", { class: "row" }, state === "off" ? turnOn : turnOff), status);
   };

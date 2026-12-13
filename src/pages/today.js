@@ -1,6 +1,6 @@
 import { h, replace, nextId } from "../components/dom.js";
 import { skeleton, banner, button, stateBlock, loadInto } from "../components/states.js";
-import { apTime, nextScan, relativeAge, etParts } from "../lib/time.js";
+import { apTime, nextScan, relativeAge, etParts, endSentence } from "../lib/time.js";
 import { loadStatus, statusBanners } from "../lib/status.js";
 import { expertLabel } from "../lib/expert-status.js";
 
@@ -24,7 +24,7 @@ export function storyCard(s, ctx) {
     sensitive ? h("p", null, h("span", { class: "badge badge-sensitive" }, "Flagged: not for pitching")) : null,
     sensitive && s.sensitiveReason ? h("p", { class: "card-meta" }, String(s.sensitiveReason)) : null,
     tone ? h("p", null, h("span", { class: "badge badge-info" }, "Tone check")) : null,
-    tone ? h("p", { class: "card-meta" }, s.cautionReason ? `Tone check: ${s.cautionReason}` : "Tone check: data or policy angle only") : null,
+    tone ? h("p", { class: "card-meta" }, s.cautionReason ? `Tone check: ${s.cautionReason}` : "Tone check: data or policy angle only.") : null,
     h("p", { class: "card-meta" }, sensitive ? h("span", null, "Sensitive") : null, h("span", null, `${humanBeat(s.beatLabel || s.beat)}${s.beat || s.beatLabel ? " · " : ""}`), h("span", { class: "score" }, `Score ${Math.round(Number(s.score) || 0)}`)),
     h("h2", { class: "card-title", id }, h("a", { href: `/stories/${encodeURIComponent(s.id)}` }, String(s.title ?? ""))),
     h("p", { class: "card-meta" }, h("span", null, String(s.outlet ?? "")), age ? h("span", null, " · ", h("time", { datetime: isoOf(s.firstSeen) }, age)) : null),
@@ -61,8 +61,8 @@ export async function renderToday(ctx) {
       const delayed = !Array.isArray(data) && data?.feedDelayed;
       const n = stories.filter((s) => !s.sensitive).length;
       statusLine.textContent = `Loaded at ${apTime(new Date())} · ${n} ${n === 1 ? "angle" : "angles"}`;
-      if (delayed && !notices.querySelector(".banner")) notices.append(banner("info", `News feed delayed. Retrying at ${apTime(nextScan())}.`));
-      if (!stories.length) { list.append(stateBlock("Quiet so far", `No strong angles yet. The next scan runs at ${apTime(nextScan())}.`, button("Refresh", () => load(), "btn btn-secondary"))); return; }
+      if (delayed && !notices.querySelector(".banner")) notices.append(banner("info", `News feed delayed. Retrying at ${endSentence(apTime(nextScan()))}`));
+      if (!stories.length) { list.append(stateBlock("Quiet so far", `No strong angles yet. The next scan runs at ${endSentence(apTime(nextScan()))}`, button("Refresh", () => load(), "btn btn-secondary"))); return; }
       for (const s of stories) list.append(storyCard(s, ctx));
     },
   });

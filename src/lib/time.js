@@ -50,3 +50,6 @@ export function dateLabel(dateStr, now = new Date()) {
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(d);
 }
+
+// "2:30 p.m." already ends with a period: add one only when the time does not.
+export const endSentence = (t) => (String(t).endsWith(".") ? String(t) : `${t}.`);

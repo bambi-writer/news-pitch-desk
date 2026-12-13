@@ -28,13 +28,13 @@ const COPY = {
   // The commit may or may not have happened: never say "Nothing was changed". Server message + the card shows "being approved".
   "unknown": { kind: "unknown", text: "GitHub didn't answer in time. We'll check whether it went through. It will never be applied twice.", done: "committing" },
 };
-const STEP_UP_KIND = { no_factor: "noauth", offline: "offline", console_off: "off", not_pending: "handled", rate_limited: "tries", needs_fresh_login: "fresh", signed_out: "signedout", expired: "expired" };
+const STEP_UP_KIND = { no_factor: "noauth", offline: "offline", console_off: "off", not_pending: "handled", rate_limited: "tries", needs_fresh_login: "fresh", signed_out: "signedout", expired: "expired", monthly_limit: "cap", bad_request: "other" };
 
 export const normalizeCode = (c) => String(c ?? "").toLowerCase().replace(/_/g, "-");
 
 export function approveMessage(err, who = "the agent") {
   if (err?.name === "StepUpError") { // Garnet: .code and exact copy from auth-screens 10a
-    return { kind: STEP_UP_KIND[err.code] ?? "code", text: err.message, keep: !["no_factor", "console_off", "needs_fresh_login"].includes(err.code) };
+    return { kind: STEP_UP_KIND[err.code] ?? "code", text: err.message, keep: !["no_factor", "console_off", "needs_fresh_login", "expired", "monthly_limit", "not_pending"].includes(err.code) };
   }
   if (err?.status === 0) return { kind: "offline", text: "You're offline. Connect to approve.", keep: true };
   const entry = COPY[normalizeCode(err?.code)] || COPY[normalizeCode(err?.code).replace(/^monthly-cap$/, "monthly-limit")];

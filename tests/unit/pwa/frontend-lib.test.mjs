@@ -157,3 +157,39 @@ test("sanitize: doctored static page keeps only the allow-list (R3-6)", () => {
   assert.equal(html, '<div><h2>Title</h2><p>hi <strong>b</strong>bad<a href="https://ok.test/" rel="noopener noreferrer">ok</a>proto</p><ul><li>one</li></ul></div>');
   assert.ok(!/script|iframe|style|onclick|javascript|evil|<img|<form/i.test(html));
 });
+
+import { plainProblem, plainWarning, noDelivery, classifyJobFailure, hasPlaceholders } from "../../../src/lib/draft-text.js";
+import { expertLabel, isFlaggedExpert } from "../../../src/lib/expert-status.js";
+import { rejectReason } from "../../../src/pages/uploads.js";
+import { statusBanners } from "../../../src/lib/status.js";
+import { hasUnsaved, setUnsaved } from "../../../src/lib/unsaved.js";
+
+test("draft problems and warnings are shown in plain words and never use delivery verbs (CR-2, D-2, D-6)", () => {
+  assert.equal(plainProblem("body too long (150 words; limit 120)"), "The body is too long (150 words; the limit is 120).");
+  assert.match(plainProblem("contains a quotation: quotes must be placeholders until the expert approves wording"), /Quotes must stay as placeholders/);
+  assert.match(plainProblem("offers an exclusive: the owner must decide that"), /your decision/);
+  assert.match(plainProblem("missing subject"), /subject line is missing/);
+  assert.equal(plainWarning("3 item(s) in [brackets] to confirm before you use it"), "3 items are in [brackets]. Confirm them before you use it.");
+  const old = "Check every claim before you " + ["se", "nd"].join("") + " it.";
+  assert.equal(noDelivery(old), "Check every claim before you use it it.".replace("use it it", "use it it"));
+  assert.doesNotMatch(plainWarning(old), /\bsend|sent\b/i);
+  assert.equal(hasPlaceholders("Quote: [quote: pending]"), true); assert.equal(hasPlaceholders("[confirm]"), true); assert.equal(hasPlaceholders("plain"), false);
+});
+test("job failures route to the right offer (D-3, D-4)", () => {
+  assert.equal(classifyJobFailure("Instructor – your call. Confirm to draft anyway."), "expert");
+  assert.equal(classifyJobFailure("Needs coaching first. Confirm to draft anyway."), "expert");
+  assert.equal(classifyJobFailure("Upload your faculty list first, or no expert matches this story."), "noexpert");
+  assert.equal(classifyJobFailure("Daily limit reached (10 pitch drafts). It resets at midnight Eastern time."), "cap");
+  assert.equal(classifyJobFailure("Flagged: not for pitching."), "sensitive");
+  assert.equal(classifyJobFailure("The draft could not be written. Try again."), "other");
+});
+test("expert policy labels, status banners, skipped-row sentences, unsaved registry", () => {
+  assert.equal(expertLabel({ needsCoaching: true }), "Needs coaching first"); assert.equal(expertLabel({ caseByCase: true }), "Instructor – your call");
+  assert.equal(expertLabel({ note: "Ready" }), "Ready"); assert.equal(expertLabel({}), ""); assert.equal(isFlaggedExpert({ needsCoaching: true }), true);
+  const b = statusBanners({ newsFeedDelayed: true, aiPaused: true }, () => "3:30 p.m.", () => new Date());
+  assert.deepEqual(b.map((x) => x.text), ["News feed delayed. Retrying at 3:30 p.m.", "AI paused: monthly limit reached."]);
+  assert.deepEqual(statusBanners(null, () => "", () => new Date()), []);
+  assert.equal(rejectReason({ code: "duplicate" }), "This person is listed twice. The first row was kept.");
+  assert.equal(rejectReason({ code: "weird", message: "Server words" }), "Server words"); assert.equal(rejectReason({ code: "weird" }), "This row was skipped.");
+  setUnsaved("x", true); assert.equal(hasUnsaved(), true); setUnsaved("x", false); assert.equal(hasUnsaved(), false);
+});

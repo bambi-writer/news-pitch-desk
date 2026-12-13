@@ -9,7 +9,7 @@ forEachProfile("auth", ({ open }) => {
     await page.goto("/");
     const pw = page.getByLabel("Password", { exact: true });
     await pw.waitFor();
-    assert.equal(await page.getByLabel("Email").getAttribute("autocomplete"), "email");
+    assert.equal(await page.getByLabel("Email").getAttribute("autocomplete"), "username"); // auth-screens: username on Log in, email on Create account
     assert.equal(await pw.getAttribute("autocomplete"), "current-password");
     await signInWithForm(page);
     const code = page.getByLabel("6-digit code");
