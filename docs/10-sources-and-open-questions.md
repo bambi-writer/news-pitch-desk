@@ -95,13 +95,13 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - Reporter list must **grow automatically** beyond reporters the owner loads manually.
 - **Alerts** when a relevant news event breaks.
 - Agent-proposed changes **wait for the owner's review** before going live.
-- **No AI budget**: design for a few dollars per month (Haiku for scoring, Sonnet only on demand) and set a hard spend cap. **Cap set at $10/month (owner, 2026-12-13);** expected use is about $4-7/month **[U]**, and if the cap is reached the AI features pause until the next month or until the owner raises it.
+- **No AI budget**: design for a few dollars per month (Haiku for scoring, Sonnet only on demand) and set a hard spend cap. **Cap set at $10/month (owner, 2026-12-13);** setup steps in [how-to-set-anthropic-spend-cap.md](how-to-set-anthropic-spend-cap.md); expected use is about $4-7/month **[U]**, and if the cap is reached the AI features pause until the next month or until the owner raises it.
 - Has a **Netlify account**.
 - **FAU media policy (2026-12-12):** only assistant, associate and full professors may speak to the media; instructors case by case; every expert must be media trained and coached first. **AP style at all times.** Expert uploads therefore need *rank* and *media trained* columns.
 - **Digest deliverability (2026-12-12):** the digest must reach the owner's inbox, not spam. That means a verified sending domain in Resend (SPF, DKIM, DMARC); which domain is still open (see §5).
 - **Crisis binder (2026-12-12):** proprietary; it is **not** uploaded to the app or to any AI system. The sensitivity rules stay generic unless the owner writes a non-confidential list.
 - **GDELT outages (2026-12-13):** when GDELT throttles or fails, the app shows **"News feed delayed"**, backs off (30 → 60 → 120 min) and still sends digests with the last good stories, marked delayed. **No backup news source** for now; revisit only if measured outages justify it.
-- **One login (2026-12-13):** a single `auth-login.mts` serves the app login and the Agent Console, so the Free plan's 2 rate-limit rules cover login and chat. The owner **re-enters the password before every Approve** (doc 07 §3). Owner approved; **security-expert review pending** before build.
+- **One login (2026-12-13):** a single `auth-login.mts` serves the app login and the Agent Console, so the Free plan's 2 rate-limit rules cover login and chat. The owner **re-enters the password before every Approve** (doc 07 §3). Owner approved; **security-expert approved with conditions (2026-12-13)**: re-entry runs inside the rate-limited login function and issues a single-use, 5-minute token tied to the exact proposal; docs 05/06/07 must be updated to match before build.
 
 ## 5. Open questions for the owner
 

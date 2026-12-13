@@ -145,7 +145,7 @@ Netlify also lists a **Netlify Database** option (`@netlify/database`) in the Fu
 
 | Variable | Used by | Notes |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | scoring, pitch drafts, console chat | Functions scope; monthly spend cap **$10** in the Anthropic console (owner, 2026-12-13; menu location **[U]**) |
+| `ANTHROPIC_API_KEY` | scoring, pitch drafts, console chat | Functions scope; monthly spend cap **$10** in the Claude Console, Spending → Spend limits (owner, 2026-12-13 **[V]**; steps in how-to-set-anthropic-spend-cap.md) |
 | `OPENALEX_API_KEY` | optional expert enrichment | doc 03 (free key, $1/day) |
 | `RESEND_API_KEY` | alert emails | Functions scope; free plan 3,000/month **[V]** |
 | `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | alert emails | recipient stays out of the repo |
