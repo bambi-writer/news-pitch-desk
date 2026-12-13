@@ -22,3 +22,9 @@ test("traversal, encoding and absolute-path tricks are rejected", () => {
   for (const p of ["docs/../netlify.toml", "docs/%2e%2e/netlify.toml", "docs/%252e%252e/netlify.toml", "/etc/passwd", "docs\\..\\netlify.toml", "docs/a.md\0.png", "C:/x.md", "docs//x.md", "./docs/x.md", ""])
     assert.equal(isAllowedPath(p), false, JSON.stringify(p));
 });
+test("QA test plans are off-limits in any case (owner decision 2026-12-13)", () => {
+  for (const p of ["docs/test-plans/approve-flow.md", "docs/test-plans/a/b/c.md", "docs/Test-Plans/approve-flow.md", "DOCS/TEST-PLANS/x.md", "docs/test-plans%2fx.md", "docs/x/../test-plans/x.md"])
+    assert.equal(isAllowedPath(p), false, p);
+  for (const p of ["docs/test-plans.md", "docs/test-plans-notes.md"]) // only the folder is denied
+    assert.equal(isAllowedPath(p), true, p);
+});

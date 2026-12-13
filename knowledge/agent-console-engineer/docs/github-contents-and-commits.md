@@ -46,6 +46,6 @@ A fine-grained token needs "Contents" **write**.
    - `PUT` with **`sha: proposal.baseSha`** and `branch: "main"`. **Do not** read the current SHA and send that: it would silently overwrite a change made after the owner reviewed the diff.
    - New file: send **no** `sha`. If the file now exists, GitHub refuses **[U: status code, likely 422]** → mark `stale`.
 3. On 409, mark the proposal `stale` ("file changed since proposal"); never retry blindly.
-4. On 5xx/timeout, leave it `committing`; the reconcile step looks for the `Proposal: <id>` trailer (or the blob SHA) on `main` before anything is re-sent, so nothing is committed twice.
+4. On 5xx/timeout, leave it `committing`; after > 90 s the reconcile step looks on `main` for a commit whose **final paragraph** is the `Proposal: <id>` / `Approved-by: owner` trailer block **and** whose file blob SHA equals the git blob SHA of the stored content (both required; security review 2026-12-13). Nothing is ever re-sent, so nothing is committed twice.
 5. The commit to `main` triggers the Netlify production deploy. Undo is Netlify's one-click rollback, followed by a revert commit (the rollback leaves the commit on `main`).
 - Example: `examples/github-approve.mjs` (with tests).

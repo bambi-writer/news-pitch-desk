@@ -48,7 +48,11 @@ Netlify offers platform-level protection (basic password protection, or "team lo
 5. **CSRF (C8), one scheme for every state-changing request:**
    - `Sec-Fetch-Site` must be `same-origin` when present; when absent, `Origin` must equal the site origin.
    - `X-CSRF-Token` header = `HMAC-SHA256(SESSION_SECRET, sessionId)`, compared in constant time.
-   - Login and step-up use the same checks. Login has no session yet, so it relies on the Fetch Metadata/Origin check alone **[R: interpretation of C8, for security-expert to confirm]**; step-up, logout and every other POST also need the token.
+   - Login and step-up use the same checks. Login has no session yet, so it relies on the Fetch Metadata/Origin check alone (confirmed by security-expert 2026-12-13); step-up, logout and every other POST also need the token.
+   - **Login accepts only `Sec-Fetch-Site: same-origin`.** Every other value, **including `same-site`**, `cross-site` and `none`, is rejected; the `Origin` fallback applies only when the header is absent.
+   - **Where the CSRF token lives.** The browser receives it only in a **same-origin response body** (the login response, or `GET /api/auth/session` after a reload) and keeps it **in memory only**: never in a readable cookie, `localStorage` or `sessionStorage`.
+   - **Logout with an expired or missing session** cannot present a valid token; it simply clears the cookie (and deletes nothing else). It is not an error for the owner.
+   - **Confirmed fallback (if one Netlify rule cannot cover several paths, §7):** a single `POST /api/auth` path whose body `action` is a strict enum, `login | step-up | logout`; anything else returns **400**. The CSRF level follows the action **actually run** (login: Fetch Metadata/Origin only; step-up and logout: also the token), and login and step-up keep the **shared failed-attempt counter**.
    - `SameSite=Strict` is defence in depth only. (The earlier `X-Console: 1` header is replaced by this scheme.)
 6. Cookies are scoped to one host; cross-subdomain cookies would need a custom domain, because `netlify.app` is on the Public Suffix List. **[V]**
 7. **Accountability.** There is one owner and one password, so every audit entry and commit records the actor as **`owner`** (no actor label is chosen at login). If the app ever gets a second user, move to individual identity (Netlify Identity / SSO) **[R]**.
@@ -88,6 +92,7 @@ ALLOW (v1, owner decision 2026-12-13)
 DENY (always wins over ALLOW)
   docs/README.md              index of decisions (owner decision 2026-12-13)
   docs/05-*.md, docs/06-*.md, docs/07-*.md, docs/10-*.md, docs/expert-roster.md   decision docs (owner decision 2026-12-13)
+  docs/test-plans/**          QA test plans (owner decision 2026-12-13); like the decision docs, matched case-insensitively
   .github/**                  workflows = arbitrary code with repo secrets
   netlify.toml, _headers, _redirects
   netlify/functions/**        includes auth, console, github, push, ingest code
@@ -116,7 +121,7 @@ Layered **[R]** (Netlify facts **[V]**):
 
 | Layer | Setting |
 |---|---|
-| Netlify code rules (Free plan: **2 rules/project**; Pro/Enterprise 5) | **Rule 1:** `auth-login.mts` (login, step-up, logout), ~10/min/IP. **Rule 2:** `console-chat.mts`, ~20/min/IP. Via `config.rateLimit` (`aggregateBy: ["ip","domain"]`). Counting is asynchronous: **up to ~10 s of overshoot**. Whether one rule on a function with several `path` entries counts once and covers every path is **[U]** (knowledge/netlify-engineer/docs/netlify-rate-limiting.md); fallback is a single `/api/auth` path with the action in the body |
+| Netlify code rules (Free plan: **2 rules/project**; Pro/Enterprise 5) | **Rule 1:** `auth-login.mts` (login, step-up, logout), ~10/min/IP. **Rule 2:** `console-chat.mts`, ~20/min/IP. Via `config.rateLimit` (`aggregateBy: ["ip","domain"]`). Counting is asynchronous: **up to ~10 s of overshoot**. Whether one rule on a function with several `path` entries counts once and covers every path is **[U]** (knowledge/netlify-engineer/docs/netlify-rate-limiting.md); fallback (confirmed by security-expert 2026-12-13, §3 item 5) is a single `/api/auth` path with a strict `action` enum in the body |
 | No third Netlify rule for approve (C7) | Approve is protected by: the step-up token (rate-limited by rule 1), session + CSRF, **one approve in flight** (status lock, doc 06 §4), and the **20 approved commits/day** counter in Blobs. Reject, pitch-draft and experts-import get the same in-app limits (session + CSRF, one in flight, daily counter in Blobs) |
 | App-level per-session budget | N messages/hour and a **daily input+output token budget** stored in Blobs (CAS with `onlyIfMatch`, strong reads). Best effort, since Blobs isn't transactional |
 | Per-request caps | `max_tokens`, max history, max proposal size, max 1 in-flight chat per session |
@@ -138,6 +143,11 @@ Layered **[R]** (Netlify facts **[V]**):
 Append-only `audit` entries. The actor is always **`owner`** (single user; no actor label). Log the outcome of every **login, step-up and approve** (and reject), with: timestamp, actor `owner`, IP hash, agent, proposal id, path, content hash, commit SHA, outcome. **Never log** the password, the cookie, session or step-up tokens, or request bodies. Redact PII.
 
 Commit message format: `agent(<name>): <summary>\n\nProposal: <id>\nApproved-by: owner`. The `Proposal: <id>` trailer is also how the reconcile step finds a commit after a crash (doc 06 §4).
+
+**Trailer forgery (security review item 2, 2026-12-13).** The summary is model output, so it is untrusted:
+- `<summary>`: CR, LF and other control characters (C0, DEL, C1, U+2028/2029) are replaced with spaces, whitespace is collapsed, and the result is capped at ~72 characters. The model cannot add lines to the message.
+- `<name>`: taken from the **server-side roster** (the build-time agent index), never from model output. An unknown name refuses the commit.
+- Reconcile accepts a commit only if **the final paragraph of its message is exactly** `Proposal: <id>` / `Approved-by: owner` **and** the file's blob SHA at that commit equals the **git blob SHA of the stored content**. A trailer alone is never proof. Reconcile only runs on proposals `committing` for more than 90 s.
 
 ## 10. Residual risks to accept explicitly
 

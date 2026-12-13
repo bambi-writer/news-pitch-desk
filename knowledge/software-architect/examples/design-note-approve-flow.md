@@ -8,12 +8,12 @@
 - Fine-grained token (Contents read/write, one repository).
 - Blobs last-write-wins.
 
-**Design:** (updated 2026-12-13 for security conditions C1, C4-C7)
-1. The sheet first calls `POST /api/auth/step-up {password, proposalId}` (in `auth-login.mts`, rate-limit rule 1). It returns a single-use token (≤ 5 min) bound to `{sessionId, proposalId, contentHash}`.
-2. `POST /api/console/proposals/:id/approve {proposalId, contentHash, stepUpToken}` checks the session (30 min idle / 12 h absolute), CSRF and the kill switch. It never receives the password or content.
-3. Consume the step-up token with `onlyIfMatch`. Load the proposal with `consistency: "strong"`. Status must be `pending` and age < 24 h.
-4. **Claim it:** write status `committing` with `onlyIfMatch: <etag>`. If the write fails, another click already claimed it: return `409 already in progress`.
-5. Re-hash the stored content; re-check allow-list, size, secret scan, JSON schema and the 20/day cap.
+**Design:** (updated 2026-12-13 for security conditions C1, C4-C7 and the final security review, items 2-5; order matches doc 06 §4)
+1. The sheet first calls `POST /api/auth/step-up {password, proposalId}` (in `auth-login.mts`, rate-limit rule 1). It refuses unless the stored proposal is `pending`, and returns a single-use token (≤ 5 min) bound to `{sessionId, proposalId, contentHash}`, with `contentHash` read from the stored proposal, never from the client.
+2. `POST /api/console/proposals/:id/approve {proposalId, contentHash, stepUpToken}` checks the session (30 min idle / 12 h absolute), CSRF, the kill switch and `body.proposalId === :id`. It never receives the password or content.
+3. Cheap checks before the lock (a refusal here leaves it `pending`): consume the step-up token with `onlyIfMatch`; load the proposal with `consistency: "strong"`; status must be `pending` and age < 24 h; path allow-list; daily-cap pre-check (read only).
+4. **Claim it:** write status `committing` (+ `committingAt`) with `onlyIfMatch: <etag>`. If the write fails, another click already claimed it: return `409 already in progress`. Then reserve one of the 20 daily commits by compare-and-swap on the counter (not given back on later failure).
+5. After the lock: re-hash the stored content against `contentHash`; re-check size, secret scan and JSON schema. **Any refusal after the lock (or a full cap at reservation) → terminal `refused`** with an audit entry; never left in `committing`.
 6. PUT with `sha: proposal.baseSha` (no `sha` for a new file) and `branch: main`. **No GET of the current SHA**: GitHub's own 409 is the conflict check. On 409 (or "already exists" for a new file **[U: likely 422]**), mark it `stale`.
 7. On 200/201: write `committed` + commit SHA, plus an audit record (actor `owner`). On 5xx/timeout: leave `committing` for the reconcile step.
 
@@ -25,8 +25,9 @@
 
 **Failure modes:**
 - Double-click / second tab: the `committing` lock handles it.
-- Crash after GitHub accepted the commit: the reconcile step finds the `Proposal: <id>` trailer (or matching blob SHA) on `main` and marks it `committed`. It never commits twice.
-- GitHub down: reconcile finds no commit, the file still has `baseSha`, so the proposal returns to `pending` and the UI says "try again" (a new step-up is needed).
+- Crash after GitHub accepted the commit: reconcile (only for proposals `committing` > 90 s) finds a commit whose **final trailer block** is `Proposal: <id>` / `Approved-by: owner` **and** whose file blob SHA equals the git blob SHA of the stored content, and marks it `committed`. It never commits twice.
+- GitHub down: reconcile finds no commit, the file still has `baseSha` (new file: is still absent), so the proposal returns to `pending` and the UI says "try again" (a new step-up is needed).
+- Forged trailer: the summary is one sanitised line (≤ 72 chars) and the agent name comes from the server-side roster, so model output cannot write trailer lines.
 - Token expired (401): show "token needs renewing" and send an alert in the next digest.
 
 **Security review needed:** yes (auth, token, commit). **QA:** Playwright test with mocked `/api/console/proposals/:id/approve` responses and unit tests for each branch.
