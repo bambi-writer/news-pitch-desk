@@ -1,0 +1,9 @@
+{
+  "name": "supabase-auth-engineer-examples",
+  "private": true,
+  "type": "module",
+  "description": "Dev-only dependency for the RLS example test. node_modules/ is git-ignored.",
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  }
+}
