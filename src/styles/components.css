@@ -202,6 +202,7 @@ img, svg { max-width: 100%; }
 .field-hint { font-size: var(--text-footnote); color: var(--label-secondary); }
 .field-error { font-size: var(--text-footnote); color: var(--status-sensitive); font-weight: 600; }
 .field-error::before { content: "Error: "; }
+.field-error:empty, .field-error:empty::before { display: none; content: none; } /* empty role=alert region stays invisible */
 .input, .textarea, .select {
   font: inherit; color: var(--label); background: var(--bg-elevated);
   border: 1px solid var(--label-secondary); border-radius: var(--radius-sm);

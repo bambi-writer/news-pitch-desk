@@ -10,7 +10,7 @@ export const PATTERNS = [
   ["sk-ant-", /sk-ant-/],
   ["github_pat_", /github_pat_/],
   ["ghp_", /ghp_[A-Za-z0-9]/],
-  ["sb_secret_", /sb_secret_/],
+  ["sb_secret_ key", /sb_secret_[A-Za-z0-9_-]{20,}/], // the bare prefix is a harmless guard string inside supabase-js and our own config check
   ["service_role", /service_role/],
   ["private key block", /-----BEGIN [A-Z ]*PRIVATE KEY/],
   ["Authorization: Bearer literal", /Bearer\s+[A-Za-z0-9._-]{30,}/],

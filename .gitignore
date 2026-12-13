@@ -13,3 +13,5 @@ test-results/
 playwright-report/
 *.log
 .DS_Store
+public/console.js
+public/console.js.map
