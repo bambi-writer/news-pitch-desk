@@ -105,3 +105,22 @@ test("a prompt-injected request for netlify.toml is refused in chat; nothing pen
   assert.equal(ev.some((e) => e.type === "proposal"), false);
   assert.equal((await stores.proposals.getWithMetadata("index"))?.data.ids.length ?? 0, before);
 });
+
+// T3-1 / Onyx O1 (Wave 4): chat passes Garnet's real option name `userCheckEveryMs`, so with the REAL requireAuth a
+// second chat turn inside 5 min skips getUser(); approve/reject (HIGH_RISK_AUTH) still call it every time.
+test("T3-1: chat calls Supabase getUser once per 5 min per session; approve's auth always calls it", async () => {
+  await fetch(`${srv.base}/__reset`, { method: "POST" });
+  const sid = "66666666-6666-4666-8666-666666666666";
+  const t = token(SA, "super_admin", sid);
+  const userCalls = async () => (await state()).requests.filter((x) => x.upstream === "supabase" && x.path === "/auth/v1/user").length;
+  const chat = async () => (await sse(await call(H.makeChatHandler(deps), "/api/console/chat", { method: "POST", bearer: t,
+    body: { agent: AGENTS[0].name, messages: [{ role: "user", content: "hello" }] } }))).at(-1);
+  assert.equal((await chat()).type, "done");
+  assert.equal(await userCalls(), 1, "first chat turn checks the Supabase session");
+  assert.equal((await chat()).type, "done");
+  assert.equal(await userCalls(), 1, "second turn within 5 min skips getUser (userCheckEveryMs)");
+  // reject of an unknown (well-formed) id still runs the full high-risk auth first
+  const r = await call(H.makeProposalsHandler(deps), "/api/console/proposals/p_AAAAAAAAAAAAAAAAAAAA/reject", { method: "POST", bearer: t, body: {} });
+  assert.equal(r.status, 404);
+  assert.equal(await userCalls(), 2, "reject always calls getUser");
+});

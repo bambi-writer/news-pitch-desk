@@ -258,8 +258,11 @@ export async function renderCallback(container) {
     return;
   }
   if (!code || !/^[A-Za-z0-9_-]{8,200}$/.test(code)) { done(); return renderLinkExpired(container); }
-  let res = await exchangeOnce(container, card, code, done);
-  if (res === null) return; // retry screen shown
+  const res = await exchangeOnce(container, card, code, done);
+  if (res !== null) await finishCallback(container, res); // null: the retry screen is showing
+}
+
+async function finishCallback(container, res) {
   if (res?.error) return renderLinkExpired(container, { sameBrowser: /verifier|flow_state/i.test(String(res.error.code ?? res.error.message)) });
   if (res?.data?.redirectType === "recovery") return navigate(AUTH_PATHS.reset);
   await routeAfterSignIn({ takeReturn: takeReturnPath });
@@ -279,11 +282,9 @@ async function exchangeOnce(container, card, code, done) {
     again.addEventListener("click", async () => {
       if (isOffline()) return p.alert(offlineText("sign in"));
       busy(again, true, "Trying…");
+      // [U] supabase-js may drop the PKCE verifier after a failed exchange; then this lands on "Link expired" (fail closed).
       const r = await exchangeOnce(container, p.card, code, () => {});
-      if (r === null) return;
-      if (r?.error) return renderLinkExpired(container, { sameBrowser: /verifier|flow_state/i.test(String(r.error.code ?? r.error.message)) });
-      if (r?.data?.redirectType === "recovery") return navigate(AUTH_PATHS.reset);
-      await routeAfterSignIn({ takeReturn: takeReturnPath });
+      if (r !== null) await finishCallback(container, r);
     });
   };
   if (isOffline()) { done(); retryScreen("You're offline", "Connect to the internet, then try again."); return null; }

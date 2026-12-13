@@ -5,7 +5,7 @@ import { humanBeat } from "./today.js";
 import { expertLabel } from "../lib/expert-status.js";
 
 export const TIER_LABEL = { 0: "Top priority", 1: "National", 2: "Trade", 3: "Florida" };
-// The API sends tier as a label ("Top priority", "National", ...); older shapes sent 0..3.
+// The API gives tier as a label ("Top priority", "National", ...); older shapes used 0..3.
 export const tierText = (r) => (typeof r.tier === "string" && r.tier ? r.tier : TIER_LABEL[r.tier] ?? "");
 export const isTopTier = (r) => r.tier === 0 || r.tier === "0" || r.tier === "Top priority" || r.tierKey === "priority" || /wall street journal|(^|\.)wsj\.com$|^wsj$/i.test(r.outlet ?? "");
 const angleText = (a) => (typeof a === "string" ? a : a?.text || a?.angle || a?.headline || "");

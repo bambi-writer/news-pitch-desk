@@ -46,13 +46,12 @@ export function banner(kind, text, role = "status") {
  */
 export function offlineBanner(text) {
   const el = banner("offline", text);
-  const sync = () => {
-    if (!el.isConnected && el.dataset.mounted === "1") { removeEventListener("online", sync); removeEventListener("offline", sync); return; }
-    if (el.isConnected) el.dataset.mounted = "1";
-    el.hidden = !isOffline();
-  };
   el.hidden = !isOffline();
-  if (typeof addEventListener === "function") { addEventListener("online", sync); addEventListener("offline", sync); }
+  if (typeof addEventListener !== "function") return el;
+  const stop = () => { removeEventListener("online", sync); removeEventListener("offline", sync); };
+  function sync() { if (!el.isConnected) return stop(); el.hidden = !isOffline(); }
+  addEventListener("online", sync); addEventListener("offline", sync);
+  queueMicrotask(() => { if (!el.isConnected) stop(); }); // never mounted → no listeners left behind
   return el;
 }
 

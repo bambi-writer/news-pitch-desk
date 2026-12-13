@@ -4,6 +4,7 @@ import { skeleton, banner, button, stateBlock, linkButton, loadInto } from "../c
 import { proposalCard, STATUS_TEXT } from "../components/proposal-card.js";
 import { isAiPaused, isBudgetUsed } from "../lib/api-core.js";
 import { relativeAge } from "../lib/time.js";
+import { setUnsaved } from "../lib/unsaved.js";
 
 const MODEL_LABEL = (m) => (m ? String(m).charAt(0).toUpperCase() + String(m).slice(1) : "");
 let roster = [];
@@ -83,55 +84,69 @@ export async function renderChat(ctx) {
   let ctl = null, last = null;
   ctx.signal.addEventListener("abort", () => ctl?.abort(), { once: true });
   const busy = (b) => { ask.hidden = b; stop.hidden = !b; input.readOnly = b; typing.textContent = b ? `${who} is writing…` : ""; };
-  input.addEventListener("input", () => { ask.disabled = !input.value.trim(); });
+  input.addEventListener("input", () => { ask.disabled = !input.value.trim(); setUnsaved("chat", !!input.value.trim()); });
+  ctx.signal.addEventListener("abort", () => setUnsaved("chat", false), { once: true });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } });
   ask.addEventListener("click", () => submit());
   stop.addEventListener("click", () => ctl?.abort());
 
   const bubble = (cls, label, text) => h("article", { class: `chat-message ${cls}` }, h("p", { class: "chat-meta" }, label), h("div", { class: "chat-text" }, multiline(text)));
+  // Streamed text shows in a hidden-from-readers area (no per-token announcements). When the reply is finished, the
+  // finished message is appended to the polite log in one go, so it is announced once (D-8).
+  const live = h("div", { class: "chat-log", "aria-hidden": "true" });
+  log.after(live);
+  let failedOut = null;
 
-  async function send(text) {
+  async function send(text, { retry = false } = {}) {
     empty.hidden = true; replace(errBox);
-    history.push({ role: "user", content: text });
-    log.append(bubble("chat-message-user", "You", text));
+    if (failedOut) { failedOut.remove(); failedOut = null; }
+    if (!retry) { // a retry must not add the question twice (D-7)
+      history.push({ role: "user", content: text });
+      log.append(bubble("chat-message-user", "You", text));
+    }
     const out = bubble("chat-message-agent", who, "");
     const outText = out.querySelector(".chat-text");
-    out.setAttribute("aria-hidden", "true"); // streamed text is revealed once, when finished
-    log.append(out);
+    replace(live, out);
     ctl = new AbortController(); busy(true);
     let acc = "", failed = null, stopped = false;
+    const proposals = [];
     try {
       await ctx.api.stream("/api/console/chat", { agent: name, messages: history }, {
         signal: ctl.signal,
         onEvent: (ev) => {
           if (ev.type === "text") { acc += ev.delta ?? ev.text ?? ""; replace(outText, multiline(acc)); }
-          else if (ev.type === "proposal") {
-            const p = ev.proposal && ev.proposal.diff !== undefined ? ev.proposal : null;
-            const show = (pp) => log.append(proposalCard(pp, ctx, { displayName: who }));
-            if (p) show(p);
-            else if (ev.id) ctx.api.get(`/api/console/proposals/${encodeURIComponent(ev.id)}`).then(show).catch(() => {});
-          } else if (ev.type === "error") failed = classifyChatError({ code: ev.code, message: ev.message, status: ev.status });
+          else if (ev.type === "proposal") proposals.push(ev);
+          else if (ev.type === "error") failed = classifyChatError({ code: ev.code, message: ev.message, status: ev.status });
         },
       });
     } catch (err) {
       if (err?.name === "AbortError") stopped = true;
-      else if (err?.handled) { busy(false); return; }
+      else if (err?.handled) { busy(false); replace(live); return; }
       else failed = classifyChatError(err);
     }
-    out.removeAttribute("aria-hidden");
-    if (stopped) { acc += acc ? "\n" : ""; replace(outText, multiline(`${acc}Stopped.`)); }
-    if (acc) history.push({ role: "assistant", content: acc });
-    if (!acc && !stopped) out.remove();
+    replace(live);
+    if (stopped) acc = `${acc}${acc ? "\n" : ""}Stopped.`;
+    if (acc) {
+      const done = bubble("chat-message-agent", who, acc);
+      log.append(done); // appended to the polite log once
+      if (!failed) failedOut = null; else failedOut = done;
+      if (!stopped && !failed) history.push({ role: "assistant", content: acc });
+    }
+    for (const ev of proposals) {
+      const p = ev.proposal && ev.proposal.diff !== undefined ? ev.proposal : null;
+      const show = (pp) => log.append(proposalCard(pp, ctx, { displayName: who }));
+      if (p) show(p); else if (ev.id) ctx.api.get(`/api/console/proposals/${encodeURIComponent(ev.id)}`).then(show).catch(() => {});
+    }
     busy(false);
     if (failed) {
       ctx.alert(failed.text);
-      replace(errBox, banner(failed.kind === "offline" ? "offline" : "error", failed.text, failed.retry ? button("Try Again", () => { history.pop(); log.lastElementChild?.remove(); retry(); }, "btn btn-primary") : null));
+      replace(errBox, banner(failed.kind === "offline" ? "offline" : "error", failed.text, failed.retry ? button("Try Again", () => retry_(), "btn btn-primary") : null));
       if (failed.kind === "off") composer.hidden = true;
-      if (!failed.retry) { ask.disabled = true; }
+      if (!failed.retry) ask.disabled = true;
     } else ctx.status(`${who} finished writing.`);
     ctl = null;
   }
-  const retry = () => { if (last) send(last); };
+  const retry_ = () => { if (last) send(last, { retry: true }); };
   function submit() {
     const text = input.value.trim();
     if (!text || ctl) return;
