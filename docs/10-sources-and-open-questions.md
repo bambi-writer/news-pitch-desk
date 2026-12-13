@@ -107,14 +107,18 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - **Shared daily AI budget (2026-12-13):** about **$0.35 of Claude usage per Eastern-time day**, shared across all sessions (not per login), plus a daily cap on pitch drafts (default **10/day [R]**). Limits live as constants in server code (`netlify/functions/_lib`), never in `config/*.json`, which agents can edit. The $10/month Anthropic cap stays as the backstop.
 - **Deploy Previews off (2026-12-13):** the app commits straight to `main` and uses no pull requests, so Netlify Deploy Previews are turned off (previews would share production Blobs data and, on Free, production keys). The owner switches this off in Netlify when the site is created.
 - **Devices (2026-12-13):** the owner's main phone is an **iPhone**; iPhone install is polished first. No borrowed test phones: device testing is the owner's iPhone (one-time manual check) plus Playwright emulation; real-Android install stays **[U]**.
+- **Digest email apps (2026-12-13):** the owner opens digests in **Gmail and Outlook**; the "Open in Safari to install" hint must handle both in-app browsers (detection **[U]**).
+- **Pitch drafts (2026-12-13):** cap of **10 per day** confirmed.
+- **Digest times (2026-12-13):** 7:30 am and 2:30 pm ET daily, and 5:00 pm ET Sunday Wrap-up, confirmed.
+- **Search terms (2026-12-13):** tighten all 12 beats the way ports & shipping was tightened.
+- **Faculty (2026-12-13):** the owner will send links to faculty profiles to add; the team builds the faculty list from them.
+- **Reporters (2026-12-13):** the owner will send some reporter links, and the app must also **find reporters on its own** (bylines from matched stories). **High priority: The Wall Street Journal**; WSJ reporters on our beats are flagged as priority relationships (Cultivating) by default.
 
 ## 5. Open questions for the owner
 
 Still open:
 1. **Search terms:** review the starter terms per beat in doc 02 §4.
-2. **Faculty file:** which directory columns can you export (expertise keywords especially)? For the class demo, real names or a sample file?
-3. **Priority reporters:** any to star as *Cultivating* from day one?
-4. **Times:** are 7:30 am / 2:30 pm ET digests and a 5:00 pm ET Sunday Wrap-up right? (Defaults until changed.)
+2. **Faculty links:** waiting on the owner's list of faculty profile links (answered 2026-12-13: links, not a directory export).
 5. **Assignment brief:** any other required deliverables (tests, accessibility report, demo video) the docs should account for?
 6. **Sending domain for digests:** which domain or subdomain can you verify in Resend (a personal domain, or an FAU subdomain via FAU IT)? Should FAU IT allow-list the sender?
 7. **Past pitches:** Bloomberg ran on WPTV and the jobs report in the Miami Herald (answered 2026-12-12). CPI quick pitch to WPTV filed (Eric Van Tassel, associate professor of economics).
