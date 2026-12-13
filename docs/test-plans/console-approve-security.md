@@ -6,7 +6,7 @@ Written 2026-12-13 for the owner-approved one-login design and security-expert c
 
 ## Scope and ground rules
 
-- Covers: **C4** commit with the stored `baseSha`; **C6** status lock, double-click and crash reconcile; **C9** allow-list (text only, decision docs denied); **C10** kill switch; the **$10 spend-cap 400** error. Also smoke-checks C1/C2/C3/C8 (step-up, lockout, session, CSRF), because Approve depends on them.
+- Covers: **C4** commit with the stored `baseSha`; **C6** status lock, double-click and crash reconcile; **C9** allow-list (text only, decision docs denied); **C10** kill switch; the **$10 spend-cap 400** error. Login, roles, token checks, step-up, session limits and CSRF moved to Supabase Auth on 2026-12-13 and are tested in [`supabase-auth.md`](supabase-auth.md) (rows RLS, TOK, ROLE, STEP, LIM, FM, REV). This plan keeps only the Approve-side checks that depend on them.
 - **No real vendors.** GitHub and Claude are faked: unit tests inject `fetchImpl`; browser tests mock `/api/*` with Playwright `page.route` (knowledge/qa-engineer/docs/playwright-mock-apis.md). Blobs uses an in-memory fake with ETags and `onlyIfMatch`/`onlyIfNew` (pattern: knowledge/software-architect/examples/fake-blobs.mjs).
 - Real keys never appear in CI. Fixture passwords are test-only.
 - **Browser profiles:** WebKit with the iPhone profile and Chromium with the Pixel profile, per knowledge/qa-engineer/docs/playwright-writing-tests.md (iPhone 15 WebKit, Pixel 8 Chromium; the emulation note lists iPhone 13 / Pixel 7, so pick the newest device names the installed Playwright ships **[U: confirm names with `Object.keys(devices)`]**). Desktop Chrome is a smoke run only. Each browser test also runs light and dark, and once with `reducedMotion: 'reduce'`. Always `npx playwright test --trace off`; use the preinstalled browser, never `playwright install`.
@@ -14,7 +14,7 @@ Written 2026-12-13 for the owner-approved one-login design and security-expert c
   - **Idle clock:** the 30-minute idle timer resets on **any authenticated request**, including console chat, not only on Approve.
   - **Proposal TTL:** 24 h from creation; older proposals cannot be approved.
   - **Monthly cap (10, owner 2026-12-13; was 20/day):** only **successful commits** count. A slot is **reserved at lock** (`pending → committing`) and **released on refusal or failure** (never reserved-and-leaked). The month is the **America/New_York calendar month** (counter `approvals/<YYYY-MM>`), rolling at ET midnight on the 1st.
-- Each case lists: **setup → action → expected**. "Audit" means an `audit` entry with actor `owner`, proposal id, path, content hash, outcome, and **no** password, cookie, token or body.
+- Each case lists: **setup → action → expected**. "Audit" means an `audit` entry with actor = user UUID + role `super_admin` (never email), proposal id, path, content hash, outcome, and **no** password, cookie, token or body.
 
 ## Unit level (Node `node:test`, run in CI)
 
@@ -53,7 +53,7 @@ Existing runnable coverage **(E)**: `knowledge/agent-console-engineer/examples/g
 | C6-13 | **DST does not move month boundaries:** spring-forward 2027-03-14 (mid-month) and fall-back 2026-11-01 (the 1st, after midnight) | Approve around 02:00 ET on both days, and around ET midnight 2026-10-31 → 11-01 | Month key is the ET calendar month; every instant of 2027-03-14 is March; 01:30 EDT and 01:30 EST on 2026-11-01 are both November; the October → November roll happens at 00:00 EDT (04:00 UTC); no double-count, no lost reset, never more than 10 in a month |
 | C6-14 | Commits that failed (409 stale, 401, 5xx left for reconcile then `pending`/`stale`) | Count | Not counted; only `committed` counts |
 | C6-15 | Proposal created 23 h 59 min ago, then 24 h 00 min 01 s | Approve | First allowed, second refused (**TTL 24 h**); boundary tested with a mock clock |
-| C6-16 | **Idle clock:** session idle 29 min, then a console **chat** request, then 29 more minutes, then approve | Approve | Session still valid (any authenticated request incl. chat reset the idle clock); control: 31 min with no request → 401 |
+| C6-16 | **Idle clock** (full limit rows: supabase-auth.md LIM-1 to LIM-5): session idle 29 min, then a console **chat** request, then 29 more minutes, then approve | Approve | Session still valid (any authenticated request incl. chat reset the idle clock); control: 31 min with no request → 401 |
 | C6-17 | **Refusal after lock:** re-validation fails after `pending → committing` (hash mismatch, denied path in storage, bad JSON) | Approve | Proposal ends **terminal `refused`**, never left in `committing`; audit `refused` |
 | C6-18 | Proposal left `committing` for 30 s, then 89 s, then 91 s | Run reconcile | Ignored at 30 s and 89 s (the approve may still be in flight); considered at 91 s (**< 90 s ignored**) |
 | C6-19 | **Reject race:** approve and reject sent concurrently on a `pending` proposal | Both | Exactly one wins the CAS: either `committed`+reject refused, or `rejected`+approve refused (409); never both a commit and `rejected`; fake GitHub sees ≤ 1 PUT |
@@ -121,7 +121,7 @@ FEED rows are **B** (build backlog); fixtures: GDELT HTML-200 and 429 (knowledge
 | C10-1 | `CONSOLE_ENABLED=false` | Console chat, step-up, approve, reject | **503** each, plain "Agent Console is turned off"; no Claude or GitHub call |
 | C10-2 | `CONSOLE_ENABLED=false` | App login, Today, stories, pitch draft | **Work normally** (kill switch does not lock the owner out of the app) |
 | C10-3 | Env on, Blobs flag `console-enabled=false` | Same as C10-1 | Same as C10-1 (instant switch, strong read) |
-| C10-4 | A console page is already open in a logged-in session; the switch is then turned off (env **and** Blobs flag variants) | The open page sends its next console request (chat, step-up, approve or reject) | **503** "Agent Console is turned off"; the UI shows the same message, input and Approve are disabled, no retry loop; **console access ends** for that session until the switch is back on; the **session cookie stays valid**: reloading Today, stories and pitch draft still works, and no re-login is needed. Turning the switch back on restores console use with the same session |
+| C10-4 | A console page is already open in a logged-in session; the switch is then turned off (env **and** Blobs flag variants) | The open page sends its next console request (chat, step-up, approve or reject) | **503** "Agent Console is turned off"; the UI shows the same message, input and Approve are disabled, no retry loop; **console access ends** for that session until the switch is back on; the **Supabase session stays valid**: reloading Today, stories and pitch draft still works, and no re-login is needed. Turning the switch back on restores console use with the same session |
 | C10-5 | GitHub token revoked (fake returns 401) | Approve | Proposal not committed; "GitHub token needs renewing"; audit entry; no retry |
 
 ## Supporting checks (Approve depends on these)
@@ -129,16 +129,16 @@ FEED rows are **B** (build backlog); fixtures: GDELT HTML-200 and 429 (knowledge
 | ID | Check | Expected |
 |---|---|---|
 | S-1 | Step-up token reused, expired (> 5 min), for another proposal, another session or another `contentHash` | Refused; no PUT |
-| S-2 | Approve request with no step-up token | Refused; the approve body never contains the password (inspect request) |
-| S-3 | 5 wrong step-up passwords in one session | Session ends; 6th request is 401 |
-| S-4 | Wrong passwords across login and step-up | Same shared counter; backoff grows, capped at 15 min; same generic error every time; **scrypt not called while locked: inject a spy as the hash function and assert `calls === 0` for every attempt made during lockout** (no timing assertions); the spy **is** called once per attempt outside lockout |
-| S-5 | Cookie attributes | `__Host-npd_session`, `Secure; HttpOnly; SameSite=Strict; Path=/`, no `Domain`; new ID after login; nothing in `localStorage`/`sessionStorage` |
-| S-6 | Idle 31 min; absolute 12 h + 1 min | 401 (server-side, even with a valid cookie) |
-| S-7 | CSRF: `Sec-Fetch-Site: cross-site`; missing/foreign `Origin` when the header is absent; wrong or other-session `X-CSRF-Token` | 403 on step-up, approve, reject, logout, chat; login checks Fetch Metadata/Origin |
-| S-8 | Logs and audit during all of the above | Contain no password, cookie, session ID, step-up token or request body |
-| S-9 | **Build logs never print env vars** (Netlify Free has no env-var scopes, so `SESSION_SECRET`, `GITHUB_TOKEN`, `ANTHROPIC_API_KEY` and the rest are visible to the build) | **CI grep:** run the build with sentinel values for those variables and fail if the captured build output contains any sentinel; also grep `package.json` scripts and `scripts/**` for `env`, `printenv`, `set -x`, `echo $…`. **Manual pre-launch:** read the first real Netlify deploy log end to end and record that no variable value appears (dated entry in the Manual section) |
+| S-2 | Approve request with no step-up token | Refused; the approve body is only `{proposalId, contentHash, stepUpToken}` and never contains a password, TOTP code or Supabase token (inspect request). Detail: supabase-auth.md STEP-14 |
+| S-3 | Wrong step-up attempts, lockout, shared counter, scrypt spy | **Retired** (password and `auth-login.mts` removed). See [supabase-auth.md](supabase-auth.md) STEP-16, STEP-17 |
+| S-4 | Login failure backoff | **Retired.** Supabase rate-limits sign-in; see supabase-auth.md STEP-16, ENUM-7 |
+| S-5 | Session cookie attributes | **Retired** (bearer token in `Authorization`, no session cookie). Token storage: supabase-auth.md BR-9, BR-10, BR-11 |
+| S-6 | Idle 31 min; absolute 12 h + 1 min | See supabase-auth.md LIM-1 to LIM-9 (enforced in Functions) |
+| S-7 | CSRF | HMAC `X-CSRF-Token` **retired**. Fetch Metadata and Origin checks: supabase-auth.md FM-1 to FM-10 (403 on step-up, approve, reject, chat) |
+| S-8 | Logs and audit during all of the above | Contain no password, token (access, refresh, step-up), email, session ID or request body; actor is user UUID + role. Detail: supabase-auth.md LOG-1 |
+| S-9 | **Build logs never print env vars** (Netlify Free has no env-var scopes, so `SESSION_SECRET` (still used for job HMAC and IP hash), `GITHUB_TOKEN`, `ANTHROPIC_API_KEY` and the rest are visible to the build) | **CI grep:** run the build with sentinel values for those variables and fail if the captured build output contains any sentinel; also grep `package.json` scripts and `scripts/**` for `env`, `printenv`, `set -x`, `echo $…`. **Manual pre-launch:** read the first real Netlify deploy log end to end and record that no variable value appears (dated entry in the Manual section) |
 
-Existing runnable coverage **(E)**: `knowledge/security-expert/examples/session-cookie.test.mjs` (S-1 binding/TTL logic, S-5, S-6), `csrf.test.mjs` (S-7). **Build backlog (B):** S-2, S-3, S-4, S-8, and the function-level wiring of S-1 to S-7.
+Existing runnable coverage **(E)**: `knowledge/security-expert/examples/session-cookie.test.mjs` (S-1 token binding and TTL logic only; its cookie and idle parts test the retired design). `csrf.test.mjs` tests the retired HMAC and no longer counts. **Build backlog (B):** S-1 wiring, S-2, S-8, S-9; S-3 to S-7 live in supabase-auth.md.
 
 ## Browser level (Playwright, mocked `/api/*`, WebKit iPhone and Chromium Pixel profiles, `--trace off`)
 
@@ -147,7 +147,7 @@ All rows are **B** (build backlog: no app code yet). Role and name locators doub
 | ID | Flow | Expected |
 |---|---|---|
 | UI-1 | Open a proposal | **Diff first**, with size and lines added/removed; diff is plain text (no HTML rendered from it); the agent's summary/rationale is labelled as the agent's description |
-| UI-2 | Tap Approve | Password field appears every time; paste and password managers allowed (WCAG 3.3.8); Approve disabled while in flight |
+| UI-2 | Tap Approve | Fresh-credential step appears every time (TOTP code or sign-in per the chosen design, supabase-auth.md section 4); paste and password managers allowed (WCAG 3.3.8); Approve disabled while in flight; a `user`-role account never sees Approve (supabase-auth.md BR-6) |
 | UI-3 | Double-tap Approve | One request sent; second tap shows "already being approved" if it gets through |
 | UI-4 | Mocked 409 / stale | "This file changed" shown as **`role="alertdialog"`** with an accessible name and description; focus moves to the safe action (Close) on open; Tab stays inside; Esc closes; focus returns to the Approve trigger (or the proposal heading if it is gone); buttons Close / Ask Again are ≥ 44×44 px; no auto-dismiss |
 | UI-5 | Mocked cap error in chat | **"AI paused: monthly limit reached"** in a `role="status"` / `aria-live="polite"` region that **stays on screen** (persistent, not a timed toast); wording is text, not colour alone (icon is decorative, `aria-hidden`); **no retry button**; chat input is **disabled with a visible explanation** (`aria-disabled` + text tied via `aria-describedby`), or, if left enabled, sending shows the same message and makes no request; the message is announced once, not per token |
@@ -165,8 +165,8 @@ All rows are **B** (build backlog: no app code yet). Role and name locators doub
 | 7c | **Tab trap:** Tab and Shift+Tab cycle only through the sheet's controls (N+1 presses returns to the first) | Press Tab repeatedly, assert focus never leaves |
 | 7d | **Esc closes** the sheet (not while a request is in flight, where it is ignored or cancels cleanly with a message) | `keyboard.press('Escape')` |
 | 7e | **Focus returns to the trigger** (the Approve button that opened it) on close, Cancel, Esc and after a refusal | Assert `document.activeElement` is the trigger |
-| 7f | Password field has a **visible `<label>`** and `autocomplete="current-password"`; paste allowed; not `type=text`; no `autocorrect` surprises | `getByLabel('Password')` and attribute check |
-| 7g | **Errors** (wrong password, expired token, locked out) are text, tied with `aria-describedby` (and `aria-invalid="true"`) to the field, announced via a polite or assertive live region once; generic wording (no hint which part was wrong); focus stays on the field | Mock step-up 401/429 |
+| 7f | Credential field (TOTP code with `autocomplete="one-time-code"`, or password with `current-password`, per supabase-auth.md section 4) has a **visible `<label>`**; paste allowed; no `autocorrect` surprises | `getByLabel` and attribute check |
+| 7g | **Errors** (wrong code or password, stale sign-in, expired token, rate limited) are text, tied with `aria-describedby` (and `aria-invalid="true"`) to the field, announced via a polite or assertive live region once; generic wording (no hint which part was wrong); focus stays on the field | Mock step-up 401/429 |
 | 7h | **Diff uses text markers** `+` and `−` (and "added"/"removed" accessible text or a legend), not green/red alone; check by emulating `forcedColors: 'active'` and a greyscale screenshot | Text assertion plus emulation |
 | 7i | **Approve button ≥ 44×44 CSS px** (hard fail below 24×24, WCAG 2.5.8) with spacing from Cancel so a mis-tap is unlikely | `boundingBox()` |
 | 7j | **Focus not obscured (2.4.11):** tab to Approve, password field and Cancel on a small viewport with the keyboard / software-keyboard height emulated; each focused element is fully visible, not under the sticky glass header, tab bar or sheet footer | `boundingBox` vs sticky bars; `scroll-padding` present |
@@ -177,7 +177,7 @@ All rows are **B** (build backlog: no app code yet). Role and name locators doub
 
 ## Manual checks before launch (need a Deploy Preview) **[U]**
 
-1. Rate-limit rule 1 on `auth-login.mts` with three paths: does it count as one rule and share one counter? Procedure in knowledge/netlify-engineer/docs/netlify-rate-limiting.md. If not, switch to the single `/api/auth` path.
+1. Rate-limit rule 1 now sits on `auth-stepup.mts` (single path); confirm it limits at the expected rate on a Deploy Preview. Procedure in knowledge/netlify-engineer/docs/netlify-rate-limiting.md. Sign-in itself is Supabase's; its manual checks are in supabase-auth.md (MAN-1 to MAN-14).
 2. Real GitHub status for "new file already exists" (C4-4), against a scratch repository with a test token, never production.
 3. `CONSOLE_ENABLED` change needs a redeploy (confirm), and the Blobs flag works without one.
 4. Netlify rollback, then a revert commit: confirm the next deploy doesn't bring the bad change back.
@@ -187,4 +187,4 @@ All rows are **B** (build backlog: no app code yet). Role and name locators doub
 
 ## Pass / fail
 
-The console may go live only when every unit row above (C4, C6, C9, CAP, FEED, C10, S) has an automated test that passes, UI-1 to UI-9 pass on both device profiles (WebKit iPhone, Chromium Pixel) in light and dark, and manual checks 1-7 are recorded here with dates. Rows marked **B** are not yet written; none counts as passing until it is. Quartz (qa-engineer) signs off; Ruby (security-expert) reviews any row marked failed or skipped.
+The console may go live only when the Supabase Auth plan passes ([supabase-auth.md](supabase-auth.md)), every unit row above (C4, C6, C9, CAP, FEED, C10, S) has an automated test that passes, UI-1 to UI-9 pass on both device profiles (WebKit iPhone, Chromium Pixel) in light and dark, and manual checks 1-7 are recorded here with dates. Rows marked **B** are not yet written; none counts as passing until it is. Quartz (qa-engineer) signs off; Ruby (security-expert) reviews any row marked failed or skipped.
