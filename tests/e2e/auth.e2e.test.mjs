@@ -33,6 +33,7 @@ forEachProfile("auth", ({ open }) => {
     assert.equal(await page.getByLabel("Email").inputValue(), "super_admin@example.edu");
     const first = await msg.innerText();
     await page.getByLabel("Email").fill("nobody@example.edu");
+    await page.getByLabel("Password", { exact: true }).fill("wrong-password"); // the app clears the password after a failure
     await page.getByRole("button", { name: "Log in" }).click();
     await page.getByText(/didn't work/i).first().waitFor();
     assert.equal(await page.getByText(/didn't work/i).first().innerText(), first, "same text for unknown and wrong (no enumeration)");
