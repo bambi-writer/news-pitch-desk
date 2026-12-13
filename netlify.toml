@@ -14,11 +14,12 @@
   node_bundler = "esbuild"
 
 # Security headers for static files (doc 07 §3.5, exact CSP). Functions set their own headers.
-# The Supabase host below is a placeholder [U]; replace it with the real project host (also SUPABASE_URL).
+# The Supabase host below is the real project host (not a secret). SUPABASE_URL in Netlify must equal it; the build checks.
+# `npm run dev:mock` serves a shadow copy of this file with the placeholder host (scripts/dev-config.mjs); this file is never edited for tests.
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; connect-src 'self' https://localmockref000000000.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; connect-src 'self' https://qdthkteregcxyclgqikl.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     X-Robots-Tag = "noindex"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "same-origin"

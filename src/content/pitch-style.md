@@ -5,7 +5,7 @@ Every draft follows these rules. They come from the PRSA Code of Ethics, FAU med
 ## Length and shape
 
 - Full pitch: about 120 words, with a subject line.
-- Push-ahead pitch: about 100 words, sent ahead of a scheduled release.
+- Push-ahead pitch: about 100 words, for use ahead of a scheduled release.
 - Quick note: one or two sentences, for a reporter you already know.
 - One clear ask, and an availability line.
 
@@ -42,4 +42,4 @@ Every draft follows these rules. They come from the PRSA Code of Ethics, FAU med
 ## Never
 
 - Never pitch a tragedy. Deaths, disasters, violence and personal hardship are flagged, not pitched.
-- Never send from the app. You send every pitch from your own email.
+- Never expect the app to deliver anything. It only drafts; you use every pitch from your own email.

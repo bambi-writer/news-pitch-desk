@@ -9,7 +9,10 @@ import {
   expertStatus, buildPitchRequest, checkPitch, parsePitchResponse, PitchRefusedError, PITCH_SYSTEM_PROMPT,
 } from "../../../netlify/functions/_lib/prompts/pitch.mts";
 import { buildAnglesRequest, parseAnglesResponse } from "../../../netlify/functions/_lib/prompts/angles.mts";
-import { planWrapup, buildWrapupRequest, parseWrapupResponse } from "../../../netlify/functions/_lib/prompts/wrapup.mts";
+import {
+  planWrapup, buildWrapupRequest, parseWrapupResponse, NOT_FOR_PITCHING_HEADING, NOT_FOR_PITCHING_INTRO, NOT_FOR_PITCHING_REASON,
+} from "../../../netlify/functions/_lib/prompts/wrapup.mts";
+import { PITCH_STYLES } from "../../../netlify/functions/_lib/prompts/pitch.mts";
 import * as knowledge from "../../../knowledge/media-relations-strategist/examples/validate-score.mjs";
 
 const knowledgeSchema = JSON.parse(
@@ -181,7 +184,26 @@ test("angle parser drops invented dates and unknown experts", () => {
   assert.equal(out[1].expertId, "");
 });
 
+test("pitch styles: names and limits for the Options UI, and warning wording has no send language", () => {
+  assert.deepEqual(Object.keys(PITCH_STYLES), ["full", "quick", "push_ahead"]);
+  assert.deepEqual(Object.values(PITCH_STYLES).map((s) => s.label), ["Full pitch", "Quick note", "Push-ahead"]);
+  assert.deepEqual(Object.values(PITCH_STYLES).map((s) => s.target), [120, 35, 100]);
+  for (const s of Object.values(PITCH_STYLES)) assert.ok(s.max > s.target && !/\bsend|sent\b/i.test(s.hint));
+  const w = checkPitch({ subject: "s", body: "Hi [first name]. [confirm availability]\n\nBest,\n[Your name]", followUp: "" }).warnings.join(" ");
+  assert.match(w, /before you use it/);
+  assert.ok(!/before you send/i.test(w));
+  assert.equal(checkPitch({ subject: "s", body: "word ".repeat(50) + "\n[Your name]", followUp: "" }, "quick").ok, false);
+});
+
 // ---------- wrap-up ----------
+test("wrap-up lists sensitive headlines under Not for pitching with a do-not-pitch note (owner decision)", () => {
+  assert.equal(NOT_FOR_PITCHING_HEADING, "Not for pitching");
+  assert.match(NOT_FOR_PITCHING_INTRO, /Do not pitch/);
+  const plan = planWrapup([{ id: "s3", title: "Fatal I-95 crash snarls freight", status: "missed", life: "rising" }]);
+  assert.deepEqual(plan.notForPitching, [{ id: "s3", title: "Fatal I-95 crash snarls freight", reason: NOT_FOR_PITCHING_REASON }]);
+  assert.equal(buildWrapupRequest(plan, []), null); // never sent to the model
+});
+
 const weekend = [
   { id: "s1", title: "Hotel prices in Orlando jump as holiday travel hits record", status: "missed", life: "rising", score: 81,
     topExpert: { id: "e1", name: "Dr. Jane Doe" }, reporters: ["Winifred Aldershot"] },

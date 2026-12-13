@@ -123,6 +123,8 @@ Data: `GET /api/stories?view=today` → `[{id,title,url,outlet,beat,score,rank,s
 | Details | Link "Details" | `link` "Details: {headline}" |
 | Sensitive badge | Icon + "Flagged: not for pitching" (+ `sensitiveReason` on its own line when present) | Text. **No Draft button, no Draft link** on the card; Details link still works |
 
+- **Tone check (caution) stories (Wave 4, CR-4):** when the API returns `caution: true`, the card shows a neutral badge **"Tone check"** in the beat line and one line under the headline: **"Tone check: data or policy angle only."** The story stays pitchable, so Draft pitch stays. It is not the Flagged badge, not red, and not hidden. Text is the signal, never colour alone. Needs `caution` and `cautionReason` from the stories endpoints.
+- If the top expert is not cleared (needs coaching, instructor), the line reads "Expert: A. Rivera (Needs coaching first)" so the owner knows before she taps. The label text comes from the server.
 - Score text: "Score 86". Color of the beat tag is decoration; the beat name is always text.
 - Sensitive card also shows the label "Sensitive" before the beat. It is not hidden, not dimmed below 4.5:1 contrast.
 - The whole card is not one giant link (nested interactive elements are an a11y problem). The headline is the link; Draft pitch and Details are separate controls.
@@ -195,6 +197,8 @@ Desktop: two columns. Left: angle and expert. Right: reporters. Draft pitch stay
 | Reporter empty | "No reporters found yet. The Wall Street Journal is still worth a look." (WSJ always shown, so this shows when the list has only WSJ: no extra line; only if the whole list is empty) | |
 | Reporter note | One line under the list: "Names and outlets only. Find contact details in your own sources." | Text; the app never shows emails or phones |
 
+- **Tone check (CR-4):** for a caution story, a warning banner sits above Draft pitch: **"Tone check: data or policy angle only. Keep it factual."** plus `cautionReason` on its own line when present. Draft pitch stays.
+- **Expert status chip (CR-1/CR-7):** each expert card shows a text chip from the server: "Ready", "Needs coaching first", "Instructor – your call", "Rank unknown – your call". Never colour only.
 - Tier label text: tier 0 "Top priority", tier 1 "National", tier 2 "Trade", tier 3 "Florida" **[R: Charlene confirms the tier names and numbers]**. Show the label as text on every row, plain.
 - Sensitive story: a banner at the top replaces Draft pitch: "Flagged: not for pitching." plus `sensitiveReason`. Experts and reporters sections are hidden, because there is nothing to offer. Back link still works.
 - "Draft pitch" tap goes to `/stories/:id/draft` and starts the draft [R; see section 4].
@@ -258,6 +262,38 @@ This app only drafts. Review it, then email it yourself from your own mail app.
 - **Mail link length:** some mail apps cut very long `mailto:` links. If the encoded link is over 1,800 characters [U: confirm on iPhone Mail and Gmail], hide **Open in my email** and show "This draft is too long for one tap. Use Copy subject and Copy body." Drafts are about 120 words, so this should be rare.
 - **Copy** uses the clipboard API; if it fails (permission, old browser), select the text and say "Press and hold to copy." in the status region.
 - The draft is not stored by the browser beyond this visit (in memory only; reload shows the Idle state, not the old draft) **[R, owner decision: the server may keep job results for a short time]**.
+### 4a. Problems, warnings, options and "Draft Anyway" (Wave 4: CR-2, CR-4, CR-8)
+
+The job result is `{subject, body, followUp, warnings[], problems[]}`. The page must show both lists. Server strings are technical, so map the known ones to plain words and show the rest. No word "send" or "sent" ever reaches the page: filter server text, and Charlene rewords "before you send" to "before you use it" at the source.
+
+**When `problems` is not empty (CR-2):**
+- Status (`role="status"`): **"Draft needs fixes. Read the notes below first."** (replaces "Draft ready…").
+- Warning banner above Subject, heading **"Fix before using"**, one bullet per problem:
+  - missing subject: "There's no subject line."
+  - missing body: "There's no body."
+  - subject too long: "The subject is too long."
+  - body too long (N words, limit M): "The body is N words. The limit is M."
+  - quotation: "It has a quotation. Quotes need the expert's approval, so replace each one with a placeholder."
+  - unsupported claim: "It makes a claim without a source. Reword it."
+  - exclusive: "It offers an exclusive. That's your decision, so remove it or confirm it."
+  - anything else: the server text.
+- **Open in my email** is hidden. A secondary button **Use Anyway** shows it and sets the status "OK. Check the notes above first." (the seen gate). **Redo** becomes primary. Copy subject and Copy body stay.
+
+**When only `warnings` exist:** an info block titled **"Before you use it"** with one bullet per warning. Status stays "Draft ready. Review it, then email it yourself from your own mail app." Mapping: exclamation mark → "Remove the exclamation mark. AP style."; missing signature → "Add your name at the end."; N bracket items → "N items in [brackets] need confirming before you use this."; tone check → keep the server text; expert status → "Your call: {label}. Check with the expert before you use this."
+
+Placeholders (`/\[(confirm|quote)[^\]]*\]/i`) are underlined as well as bracketed. The block is a `region` named "Notes about this draft".
+
+**Options (CR-8):** a disclosure button **Options** (collapsed) sits above the main button when idle and above Redo after a result. It holds:
+- **Expert**: native select labelled "Expert". First option "Best match (default)", then the story's experts as "A. Rivera · Ready", "B. Chen · Needs coaching first", "C. Lee · Instructor – your call".
+- **Style**: radio group "Style": "Full (about 120 words)", "Quick note (shorter)", "Push-ahead (for a story that has already run)". Word limits [U: Charlene confirms].
+- Choices post `expertId` and `variant` (`full`, `quick`, `push_ahead`). They are never remembered between visits.
+
+**Expert not cleared (`expert_not_ready`):** the page stays on this state, not the generic failure. Warning banner: **"{Name} isn't cleared for media yet: {label}. FAU policy asks you to decide."** Buttons **Pick Another** (opens Options, focuses Expert) and **Draft Anyway** (same expert and style, `allowFlagged:true`). Helper text tied by `aria-describedby`: **"Your call. The draft will say this expert needs a check."** Draft Anyway is offered only after this refusal, never by default. The result then shows the "Your call: {label}…" warning and does not block the mail link (the owner chose).
+
+**No expert at all:** show the server message ("Upload your faculty list first, or no expert matches this story.") with link **Upload experts** to `/more/experts`; no retry.
+
+**Failures keep the server's reason (D-3):** show the job's plain `message` (daily limit, flagged, busy) instead of "Couldn't draft this one". Use the generic line only when no message arrives.
+
 - Entry: from Today or Story the tap on **Draft pitch** goes here and starts one job. Reload or Back to this route with no job in memory shows Idle with the button **Draft pitch** (never starts a second job on its own, because each draft counts toward the 10 a day cap) [R].
 
 ### States
@@ -479,6 +515,12 @@ State table (all copy final; the code rows are auth-screens section 10a):
 | Session expired | Close the sheet; session-expired screen (auth-screens section 9); after log in reopen the proposal with "Nothing was approved." |
 | Offline | In-sheet banner "You're offline. Connect to approve." Approve disabled |
 
+**Pre-checks when the sheet opens (Wave 4, D-9).** Do not wait for a failed try:
+- No verified authenticator (`getTwoStepStatus()` is "off"): replace the code field with **"Approve needs two-step login. Set up an authenticator app first."** and a **Set Up** link to `/two-step`. Approve stays visible and disabled, with `aria-describedby` pointing at that sentence. Cancel and the diff still work.
+- Offline: banner in the sheet, **"You're offline. Connect to approve."**, Approve disabled.
+- "Needs a fresh code" ([U], auth-screens 10a): show **"For your security, log out and log in again, then approve."** with a **Log Out** button.
+- Initial focus goes to the sheet title (so the diff is read first), then Tab reaches the diff region, the code field, Cancel and Approve.
+
 ### 6e. History (`/agents/history`)
 
 `GET /api/console/history`. List of entries: what happened (Approved, Rejected, Expired), file path, time, actor ("you" for the owner's own, never an email), and **View commit** for approved ones.
@@ -696,6 +738,19 @@ Use `getByRole` with these names (visible text is always contained in the access
 - Diffs use `+` and `-` markers and hidden "added" / "removed" text.
 - Reduce Motion and Reduce Transparency: handled by Saphire's tokens; the spec uses no motion-only meaning.
 - No flashing. No auto-playing content. No time limits other than the session rules (auth-screens section 9).
+
+## 13a. Sunday Wrap-up email: sensitive headlines (owner decision CR-13, 2026-12-13)
+
+The Sunday 5 p.m. ET Wrap-up email DOES list sensitive stories, so the owner knows what she is skipping. Content rules for Jade and Charlene (email layout is opaque, real text, high contrast):
+- A separate section with the heading **"Not for pitching"**, after Pitched, Not a fit, Missed and the push-aheads. Intro line: **"These stories are flagged as sensitive. Don't pitch them. Let them go."**
+- Each item: headline and outlet, plus the flag reason as plain text. Nothing else: **no angle, no expert, no reporters, no Draft link, no push-ahead.** The link goes to the publisher page only if the owner wants it; no link to the app's draft route.
+- Marker is the word "Flagged" before each headline, not colour or an icon alone.
+- Caution (tone check) stories are not listed here. They stay in their normal sections with the label "Tone check: data or policy angle only."
+- The section is omitted when nothing was flagged (no empty heading).
+- The email still carries no faculty contact details and no reporter notes. The owner has confirmed that tragic headlines leave the login inside this email.
+- Plain-text part carries the same section and wording.
+
+In the app, the same stories already show on Today with "Flagged: not for pitching" and no Draft button (section 2), so nothing changes there.
 
 ## 14. Handoffs, open questions and risks
 

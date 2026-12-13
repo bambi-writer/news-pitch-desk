@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SUPABASE_URL_PLACEHOLDER } from "../../../netlify/functions/_lib/site.mts";
+import { SUPABASE_URL_PRODUCTION } from "../../../netlify/functions/_lib/site.mts";
 
 const text = readFileSync(new URL("../../../netlify.toml", import.meta.url), "utf8");
 const cfg = parseToml(text);
@@ -30,7 +30,7 @@ function parseToml(src) {
 }
 
 const headers = Object.fromEntries(cfg.headers.map((h) => [h.for, h.values]));
-const SUPA = process.env.SUPABASE_URL || SUPABASE_URL_PLACEHOLDER;
+const SUPA = process.env.SUPABASE_URL || SUPABASE_URL_PRODUCTION;
 
 test("build and functions", () => {
   assert.equal(cfg.build.publish, "public");
@@ -45,6 +45,12 @@ test("CSP is exactly the doc 07 section 3.5 shape with the Supabase origin", () 
     `default-src 'self'; script-src 'self'; connect-src 'self' ${SUPA}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
   );
   assert.ok(!/unsafe-|data:|\*/.test(headers["/*"]["Content-Security-Policy"]));
+});
+
+test("production CSP names the real Supabase host, never the mock placeholder", () => {
+  assert.equal(SUPABASE_URL_PRODUCTION, "https://qdthkteregcxyclgqikl.supabase.co");
+  assert.ok(headers["/*"]["Content-Security-Policy"].includes(SUPABASE_URL_PRODUCTION));
+  assert.ok(!text.includes("localmockref"));
 });
 
 test("security headers", () => {

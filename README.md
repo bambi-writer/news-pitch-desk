@@ -25,7 +25,7 @@ npm run test:e2e       # browser tests against http://localhost:8888 (start dev:
 ```
 
 Notes:
-- `npm run dev:mock` loads only `tests/mocks/dev.env`, which holds obviously fake values. It sets `NPD_LOCAL_MOCKS=1`. Mock mode switches on only when that flag, `netlify dev` itself (`NETLIFY_DEV=true`, `CONTEXT=dev`) and a `localhost` mock address are all present. In any deployed context the app uses the real services.
+- `npm run dev:mock` serves a shadow copy of the site (`.netlify/dev-site/`, symlinks plus a `netlify.toml` whose CSP names the placeholder host `localmockref000000000.supabase.co`), so the browser can reach the mock Supabase. The real `netlify.toml` is never edited. It loads only `tests/mocks/dev.env`, which holds obviously fake values. It sets `NPD_LOCAL_MOCKS=1`. Mock mode switches on only when that flag, `netlify dev` itself (`NETLIFY_DEV=true`, `CONTEXT=dev`) and a `localhost` mock address are all present. In any deployed context the app uses the real services.
 - `netlify dev` downloads its Edge Functions helper on first run. If your network blocks that, `netlify functions:serve` serves the same Functions.
 - The build never prints environment variables. Keep it that way.
 
@@ -40,7 +40,7 @@ Do these in order. Nothing here needs a secret in the repo.
    - ES256 signing keys on, the old HS256 secret revoked, legacy `anon` and `service_role` keys disabled. Otherwise the key list is empty and nobody can sign in.
    - The `profiles` migration run once from the dashboard SQL Editor; you promoted to `super_admin` by dashboard SQL only, after setting up the authenticator app.
    - Sign-ups switched off afterwards. Redirect URLs exactly `https://news-pitch-desk.netlify.app/auth/callback` (and `http://localhost:8888/auth/callback` for testing), no wildcards.
-   - `SUPABASE_URL` in Netlify must equal the host in the `netlify.toml` Content-Security-Policy (`connect-src`). The build fails (and the last good deploy stays live) if they differ, or if `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` is missing.
+   - `SUPABASE_URL` in Netlify must be exactly `https://qdthkteregcxyclgqikl.supabase.co`, the host in the `netlify.toml` Content-Security-Policy (`connect-src`). If the project ever moves, change both together. The build fails (and the last good deploy stays live) if they differ, or if `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` is missing.
 5. **Anthropic spend cap $10 per month** and the API key: [`docs/how-to-set-anthropic-spend-cap.md`](docs/how-to-set-anthropic-spend-cap.md).
 6. **GitHub token** (for Approve): fine-grained personal access token, resource owner = the repo owner, **only** `bambi-writer/news-pitch-desk`, permission **Contents: read and write** and nothing else (no Workflows). Short expiry; put a reminder to rotate it.
 7. **Push to `main`.** One push is one production deploy and costs 15 of the Free plan's 300 monthly credits.

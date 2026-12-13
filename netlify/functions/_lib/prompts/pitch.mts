@@ -160,7 +160,13 @@ export interface PitchDraft {
   followUp: string;
 }
 
-const LIMITS: Record<PitchVariant, number> = { full: 140, quick: 45, push_ahead: 125 };
+/** Style names and word counts for the Options UI. `target` is what the prompt asks for; `max` is what checkPitch allows. */
+export const PITCH_STYLES: Record<PitchVariant, { label: string; target: number; max: number; hint: string }> = {
+  full: { label: "Full pitch", target: 120, max: 140, hint: "About 120 words, with a subject line. Best for new or national reporters." },
+  quick: { label: "Quick note", target: 35, max: 45, hint: "One or two sentences, under 40 words. For a reporter you already know." },
+  push_ahead: { label: "Push-ahead", target: 100, max: 125, hint: "About 100 words, ahead of a scheduled release such as a jobs report." },
+};
+const LIMITS: Record<PitchVariant, number> = { full: PITCH_STYLES.full.max, quick: PITCH_STYLES.quick.max, push_ahead: PITCH_STYLES.push_ahead.max };
 
 export function wordCount(text: string): number {
   return (text.match(/\S+/g) ?? []).length;
@@ -207,7 +213,7 @@ export function checkPitch(
   if (/!/.test(all)) warnings.push("exclamation mark: AP style and tone");
   if (variant !== "quick" && !/\[Your name\]/.test(draft.body)) warnings.push("signature placeholder [Your name] is missing");
   const toConfirm = (all.match(/\[(?:confirm|quote)[^\]]*\]/gi) ?? []).length;
-  if (toConfirm) warnings.push(`${toConfirm} item(s) in [brackets] to confirm before you send`);
+  if (toConfirm) warnings.push(`${toConfirm} item(s) in [brackets] to confirm before you use it`);
   warnings.push("Tone check: read it once for tone and make sure every claim about the expert is true.");
   return { ok: problems.length === 0, problems, warnings, words, toConfirm };
 }

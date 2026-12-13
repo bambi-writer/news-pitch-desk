@@ -1,6 +1,6 @@
 # How News Pitch Desk works
 
-News Pitch Desk helps you spot business stories you can add to, matches them with FAU College of Business faculty, and drafts a pitch for you. It never sends anything. You read, edit and send every pitch yourself from your own email.
+News Pitch Desk helps you spot business stories you can add to, matches them with FAU College of Business faculty, and drafts a pitch for you. It only drafts. You read it, edit it and email it yourself from your own mail app.
 
 ## What it watches
 
@@ -18,7 +18,7 @@ A story with a clear Florida tie, such as PortMiami, Port Everglades, cruise lin
 
 ## Stories that are not for pitching
 
-Stories about deaths, disasters, violence, personal tragedy or trouble at the university are flagged as "Flagged: not for pitching." They get no Draft button and are never drafted. Stories that call for care, such as layoffs or bank failures, carry a tone-check note: use a data or policy angle, never the human distress.
+Stories about deaths, disasters, violence, personal tragedy or trouble at the university are flagged as "Flagged: not for pitching." They get no Draft button and are never drafted. The Sunday Wrap-up lists them under "Not for pitching" so you know they exist, with a note not to pitch them. Stories that call for care, such as layoffs or bank failures, carry a tone-check note: use a data or policy angle, never the human distress.
 
 ## Experts
 
@@ -34,11 +34,17 @@ Reporters come from the bylines on stories the app finds, plus any you load your
 
 ## Drafting a pitch
 
-Choose a story, then choose Draft pitch. You get a subject line, a body of about 120 words in AP style, and a short follow-up note. Every claim about the expert comes from your upload. Anything unknown appears in [brackets] for you to confirm. There are no made-up quotes: a quote shows as a placeholder until the expert approves the wording.
+Choose a story, then choose Draft pitch. You can pick a style:
+
+- Full pitch: about 120 words, with a subject line.
+- Quick note: one or two sentences, for a reporter you already know.
+- Push-ahead: about 100 words, ahead of a scheduled release.
+
+You get a subject line, the body in AP style, and a short follow-up note. Every claim about the expert comes from your upload. Anything unknown appears in [brackets] for you to confirm. There are no made-up quotes: a quote shows as a placeholder until the expert approves the wording. Read the draft, fix anything in brackets, then use it from your own email.
 
 ## Your emails
 
-You get a digest at about 7:30 a.m. and 2:30 p.m. ET every day. On Sunday at about 5 p.m. ET you get the Wrap-up. It shows what was pitched, what was not a fit and what you missed, with ways to push ahead on missed angles that are still alive. Faded stories get "let it go." Emails go only to you and hold headlines, angles and names only: no phone numbers, no email addresses and no reporter notes.
+You get a digest at about 7:30 a.m. and 2:30 p.m. ET every day. On Sunday at about 5 p.m. ET you get the Wrap-up. It shows what you drafted, what was not a fit and what you missed, with ways to push ahead on missed angles that are still alive. Faded stories get "let it go." Emails go only to you and hold headlines, angles and names only: no phone numbers, no email addresses and no reporter notes.
 
 ## Coming up
 

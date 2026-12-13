@@ -4,6 +4,9 @@
 /** Supabase project URL placeholder. Not a secret. The CSP in netlify.toml must use the same host. */
 export const SUPABASE_URL_PLACEHOLDER = "https://localmockref000000000.supabase.co";
 
+/** Real Supabase project URL (not a secret; owner, 2026-12-13). Must equal the CSP connect-src host in netlify.toml and SUPABASE_URL in Netlify. */
+export const SUPABASE_URL_PRODUCTION = "https://qdthkteregcxyclgqikl.supabase.co";
+
 /** Production origin [U: confirm the real Netlify site or custom domain with the owner]. */
 export const PRODUCTION_ORIGIN = "https://news-pitch-desk.netlify.app";
 

@@ -1,7 +1,8 @@
 // Runtime prompt: Sunday 5 p.m. ET Wrap-up with push-aheads. Owner: Charlene (media-relations-strategist).
 // Sonnet writes it once a week (about 2,000 tokens). Rules:
 // - Push-aheads only for MISSED angles that are still ALIVE and not sensitive.
-// - Faded stories get "let it go". Sensitive stories get "not for pitching" and are never shown to the model.
+// - Faded stories get "let it go". Sensitive stories are LISTED under "Not for pitching" (owner decision, CR-13)
+//   with a plain "do not pitch" note, and are never shown to the model.
 // - Release dates come only from the comingUp list (FRED + config/calendar.json), never from the model.
 // - Digest-safe: headlines, angles and expert/reporter NAMES only. No contact details, no reporter notes.
 // Model ID is set by the caller.
@@ -12,6 +13,12 @@ import { ANGLE_TYPES } from "./angles.mts";
 import { isSensitive } from "../sensitivity.mts";
 
 export const WRAPUP_MAX_TOKENS = 2000;
+
+// Owner decision (2026-12-13, CR-13): the Wrap-up LISTS sensitive headlines under "Not for pitching" so the owner
+// knows they exist, and says plainly they are not to be pitched. They are never sent to the model.
+export const NOT_FOR_PITCHING_HEADING = "Not for pitching";
+export const NOT_FOR_PITCHING_INTRO = "Flagged as sensitive. Listed so you know they exist. Do not pitch these.";
+export const NOT_FOR_PITCHING_REASON = "Flagged: not for pitching.";
 
 export type WeekendStatus = "pitched" | "not_fit" | "missed";
 export type Life = "rising" | "flat" | "fading";
@@ -51,7 +58,7 @@ export function planWrapup(stories: WeekendStory[]): WrapupPlan {
   for (const s of stories) {
     const check = isSensitive(s);
     if (check.sensitive) {
-      plan.notForPitching.push({ id: s.id, title: s.title, reason: "Flagged: not for pitching." });
+      plan.notForPitching.push({ id: s.id, title: s.title, reason: NOT_FOR_PITCHING_REASON });
       continue;
     }
     if (s.status === "pitched") plan.pitched.push(s);
