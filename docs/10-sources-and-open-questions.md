@@ -102,6 +102,7 @@ Calendly developer docs and Google Forms API docs, read 2026-12-10; URLs listed 
 - **Crisis binder (2026-12-12):** proprietary; it is **not** uploaded to the app or to any AI system. The sensitivity rules stay generic unless the owner writes a non-confidential list.
 - **GDELT outages (2026-12-13):** when GDELT throttles or fails, the app shows **"News feed delayed"**, backs off (30 → 60 → 120 min) and still sends digests with the last good stories, marked delayed. **No backup news source** for now; revisit only if measured outages justify it.
 - **One login (2026-12-13):** a single `auth-login.mts` serves the app login and the Agent Console, so the Free plan's 2 rate-limit rules cover login and chat. The owner **re-enters the password before every Approve** (doc 07 §3). Owner approved; **security-expert approved with conditions (2026-12-13)**: re-entry runs inside the rate-limited login function and issues a single-use, 5-minute token tied to the exact proposal; docs 05/06/07 must be updated to match before build.
+- **Console safety settings (2026-12-13, from the security review):** session ends after **30 min idle** and **12 h absolute**; **no image or SVG proposals in v1** (text, help content and settings only; `src/content/**` limited to `.md`/`.json`/`.txt`); agents may **not** propose edits to `docs/README.md` or the decision docs (05, 06, 07, 10, `expert-roster.md`); at most **20 approved commits per day**.
 
 ## 5. Open questions for the owner
 
