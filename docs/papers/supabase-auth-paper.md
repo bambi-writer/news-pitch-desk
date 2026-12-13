@@ -1,4 +1,6 @@
-# News Pitch Desk: The App That Watches the News So I Can Write the Pitch
+# Amber Bonefont Final Project Paper
+
+## News Pitch Desk: An AI-Built Tool for Faster, Smarter Media Pitches
 
 *Class paper, December 13, 2026*
 
