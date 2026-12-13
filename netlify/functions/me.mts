@@ -19,7 +19,7 @@ export function makeHandler(deps: Deps = {}) {
     try {
       const store = deps.store ?? getStore({ name: "sessions", consistency: "strong" });
       auth = await requireAuth(req, context, { need: "any", allowAal1: true, store, deps: deps.authDeps });
-    } catch (e) { return authFailureResponse(e, requestId); }
+    } catch (e) { return authFailureResponse(e, requestId, { diagnose: true }); } // TEMPORARY DIAGNOSTIC (remove after login incident)
     if (req.method !== "GET") return methodNotAllowed(["GET"], requestId); // after auth (ROLE-19)
     await auth.markSeen();
     if (auth.role === "super_admin") return json(200, { role: "super_admin", needsTotp: auth.aal !== "aal2" });

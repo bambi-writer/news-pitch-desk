@@ -109,6 +109,8 @@ export type AuthResult = {
 export class AuthFailure extends Error {
   status: number;
   reason: string;
+  /** TEMPORARY DIAGNOSTIC (remove after login incident): class name of the bug behind "internal_error", safe word only. */
+  errorClass?: string;
   constructor(reason: string, status = 401) { super(reason); this.name = "AuthFailure"; this.reason = reason; this.status = status; }
 }
 const fail = (reason: string, status = 401): never => { throw new AuthFailure(reason, status); };
@@ -130,7 +132,7 @@ export function toAuthFailure(err: unknown): { status: number; reason: string } 
   if (err instanceof AuthFailure && PUBLIC[err.status]) return { status: err.status, reason: err.reason };
   return { status: 401, reason: "internal_error" };
 }
-export function authFailureResponse(err: unknown, requestId?: string): Response {
+export function authFailureResponse(err: unknown, requestId?: string, opts: { diagnose?: boolean } = {}): Response {
   const f = toAuthFailure(err);
   // A raw error (thrown before or outside requireAuth, e.g. a store that couldn't open) is logged here by class name;
   // AuthFailures were already logged by requireAuth.
@@ -138,6 +140,10 @@ export function authFailureResponse(err: unknown, requestId?: string): Response 
   const body: Record<string, string> = { ...PUBLIC[f.status] };
   if (f.status === 403 && CODE_403[f.reason]) body.code = CODE_403[f.reason];
   if (f.status === 503 && BODY_503[f.reason]) Object.assign(body, BODY_503[f.reason]);
+  // TEMPORARY DIAGNOSTIC (remove after login incident): only /api/me opts in, only for 401. Adds the fixed reason
+  // word (this file's fail("...") literals; anything else → "other") and, for a non-auth bug, the error class name.
+  // Never a token, claim, id, email or upstream text.
+  if (opts.diagnose === true && f.status === 401) Object.assign(body, diagnosticWords(err, f.reason));
   if (typeof requestId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(requestId)) body.requestId = requestId;
   return new Response(JSON.stringify(body), {
     status: f.status,
@@ -506,7 +512,9 @@ export async function requireAuth(req: Request, context: any, opts: RequireAuthO
     logAuthFailure(req, f.status, f.reason, need, e instanceof AuthFailure ? undefined : e);
     if (f.status === 403) await report({ event: "auth_refused", reason: f.reason, status: 403, userId: claims?.sub, role, sessionId: claims?.session_id });
     if (e instanceof AuthFailure) throw e;
-    throw new AuthFailure("internal_error", 401);
+    const af = new AuthFailure("internal_error", 401);
+    af.errorClass = safeClass(e); // TEMPORARY DIAGNOSTIC (remove after login incident)
+    throw af;
   }
 }
 
@@ -517,15 +525,21 @@ export async function requireAuth(req: Request, context: any, opts: RequireAuthO
 // is the URL path (no query, safe characters only), and for a non-AuthFailure bug only the error's class name.
 // Never the token, header, claims, sub, session id, email, IP or any upstream text.
 const LOG_WORD = /^[a-z0-9_]{1,40}$/;
+const CLASS_WORD = /^[A-Za-z]{1,40}$/;
+const safeClass = (e: unknown): string => { const n = (e as any)?.name; return typeof n === "string" && CLASS_WORD.test(n) ? n : "unknown"; };
+/** TEMPORARY DIAGNOSTIC (remove after login incident): {reason} or {reason:"internal_error", error:"<Class>"}. */
+export function diagnosticWords(err: unknown, reason: string): { reason: string; error?: string } {
+  const out: { reason: string; error?: string } = { reason: LOG_WORD.test(reason) ? reason : "other" };
+  if (!(err instanceof AuthFailure)) out.error = safeClass(err);
+  else if (typeof err.errorClass === "string") out.error = CLASS_WORD.test(err.errorClass) ? err.errorClass : "unknown";
+  return out;
+}
 export function authLogLine(req: Request | null, status: number, reason: string, need?: string, err?: unknown): Record<string, unknown> {
   let route = "?";
   try { route = new URL(req?.url ?? "").pathname.replace(/[^A-Za-z0-9/_-]/g, "").slice(0, 80) || "/"; } catch { /* keep "?" */ }
   const line: Record<string, unknown> = { at: "auth", route, status, reason: LOG_WORD.test(reason) ? reason : "other" };
   if (typeof need === "string" && LOG_WORD.test(need)) line.need = need;
-  if (err !== undefined) {
-    const name = (err as any)?.name;
-    line.error = typeof name === "string" && /^[A-Za-z]{1,40}$/.test(name) ? name : "unknown";
-  }
+  if (err !== undefined) line.error = safeClass(err);
   return line;
 }
 function logAuthFailure(req: Request | null, status: number, reason: string, need?: string, err?: unknown): void {

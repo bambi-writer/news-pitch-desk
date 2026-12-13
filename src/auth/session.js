@@ -105,6 +105,21 @@ export async function authFetch(url, init = {}, { redirectOnAuthError = true } =
   return res;
 }
 
+// TEMPORARY DIAGNOSTIC (remove after login incident): /api/me adds a fixed reason word (and, for a server bug, the
+// error class) to its 401 body. Keep only words that match these patterns; anything else is dropped.
+const REASON_WORD = /^[a-z0-9_]{1,40}$/;
+const CLASS_WORD = /^[A-Za-z]{1,40}$/;
+export async function serverCause(res) {
+  let b = null;
+  try { b = await res.clone().json(); } catch { /* not JSON */ }
+  const parts = ["server_401"];
+  if (typeof b?.reason === "string" && REASON_WORD.test(b.reason)) {
+    parts.push(b.reason);
+    if (typeof b?.error === "string" && CLASS_WORD.test(b.error)) parts.push(b.error);
+  }
+  return parts.join(": ");
+}
+
 /** GET /api/me without side effects. */
 export async function getRole() {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return { role: null, error: "offline" };
@@ -112,7 +127,7 @@ export async function getRole() {
   // "server_401" = our Function refused the token (its log line says why).
   if (!(await accessToken())) return { role: null, error: "signed_out", cause: "no_local_session" };
   const res = await authFetch("/api/me", { method: "GET" }, { redirectOnAuthError: false });
-  if (res.status === 401) return { role: null, error: "signed_out", cause: "server_401" };
+  if (res.status === 401) return { role: null, error: "signed_out", cause: await serverCause(res) };
   if (!res.ok) return { role: null, error: res.status === 503 ? "unavailable" : "error" };
   try {
     const b = await res.json();
@@ -156,7 +171,7 @@ export async function routeAfterSignIn({ takeReturn }) {
   if (r.error === "signed_out") {
     console.warn(`[auth] signed out after sign-in: ${r.cause ?? "unknown"}`); // fixed words only, never a token or email
     // On-screen reason word (fixed words only, never a token or email) so the owner can read it without developer tools.
-    const why = r.cause === "server_401" || r.cause === "no_local_session" ? ` (reason: ${r.cause})` : "";
+    const why = typeof r.cause === "string" && /^(no_local_session|server_401(: [a-z0-9_]{1,40}(: [A-Za-z]{1,40})?)?)$/.test(r.cause) ? ` (reason: ${r.cause})` : "";
     setFlash("info", `You were signed out. Log in to continue.${why}`);
     return nav(AUTH_PATHS.login);
   }
