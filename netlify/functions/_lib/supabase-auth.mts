@@ -68,7 +68,7 @@ export type Claims = {
   iat?: number; nbf?: number; aal?: string; amr: Array<{ method: string; timestamp: number }>;
   is_anonymous?: boolean; [k: string]: unknown;
 };
-export type SessionRecord = { sub: string; firstSeen: number; lastSeen?: number; ended?: boolean; endedAt?: number; endedReason?: string; failedStepUps?: number };
+export type SessionRecord = { sub: string; firstSeen: number; lastSeen?: number; userCheckedAt?: number; ended?: boolean; endedAt?: number; endedReason?: string; failedStepUps?: number };
 /** The Netlify Blobs calls we use (fake-blobs implements the same). Reads must be strong. */
 export type BlobStore = {
   getWithMetadata(key: string, opts?: { type?: "json"; consistency?: "strong" }): Promise<{ data: any; etag?: string } | null>;
@@ -87,6 +87,8 @@ export type AuthDeps = {
 export type RequireAuthOpts = {
   need: Need;
   highRisk?: boolean;
+  /** B17: chat only. Skip getUser() if the last successful one for this session is newer than this (ms). */
+  userCheckEveryMs?: number;
   allowAal1?: boolean;
   store: BlobStore;
   audit?: (e: AuditEntry) => unknown;
@@ -116,16 +118,21 @@ const PUBLIC: Record<number, { error: string; code: string }> = {
   503: { error: "Sign-in is unavailable right now. Try again shortly.", code: "unavailable" },
 };
 const CODE_403: Record<string, string> = { need_aal2: "need_totp", stale_auth: "stale_totp" };
+const BODY_503: Record<string, { error: string; code: string }> = {
+  user_check_busy: { error: "Sign-in check busy, try again in a minute.", code: "busy" },
+};
 
 /** Map ANY error to a fail-closed {status, reason}. A non-AuthFailure (a bug) is a 401. */
 export function toAuthFailure(err: unknown): { status: number; reason: string } {
   if (err instanceof AuthFailure && PUBLIC[err.status]) return { status: err.status, reason: err.reason };
   return { status: 401, reason: "internal_error" };
 }
-export function authFailureResponse(err: unknown): Response {
+export function authFailureResponse(err: unknown, requestId?: string): Response {
   const f = toAuthFailure(err);
-  const body = { ...PUBLIC[f.status] };
+  const body: Record<string, string> = { ...PUBLIC[f.status] };
   if (f.status === 403 && CODE_403[f.reason]) body.code = CODE_403[f.reason];
+  if (f.status === 503 && BODY_503[f.reason]) Object.assign(body, BODY_503[f.reason]);
+  if (typeof requestId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(requestId)) body.requestId = requestId;
   return new Response(JSON.stringify(body), {
     status: f.status,
     headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" },
@@ -210,10 +217,10 @@ export function createVerifier(deps: AuthDeps): Verifier {
     lastAttempt = t;
     let res: Response;
     try { res = await fetchWithTimeout(fetchImpl, jwksUrl, { headers: { apikey: deps.publishableKey, accept: "application/json" } }); }
-    catch { if (t - fetchedAt < LIMITS.jwksTtlMs) return; keys = []; fail("jwks_unavailable"); }
-    if (!res!.ok) { if (t - fetchedAt < LIMITS.jwksTtlMs) return; keys = []; fail("jwks_unavailable"); }
+    catch { if (t - fetchedAt < LIMITS.jwksTtlMs) return; keys = []; fail("jwks_unavailable", 503); }
+    if (!res!.ok) { if (t - fetchedAt < LIMITS.jwksTtlMs) return; keys = []; fail("jwks_unavailable", 503); }
     const body = await res!.json().catch(() => null);
-    if (!isObj(body) || !Array.isArray(body.keys)) { if (t - fetchedAt < LIMITS.jwksTtlMs) return; keys = []; fail("jwks_unavailable"); }
+    if (!isObj(body) || !Array.isArray(body.keys)) { if (t - fetchedAt < LIMITS.jwksTtlMs) return; keys = []; fail("jwks_unavailable", 503); }
     // Keep only EC P-256 signing keys; everything else (RSA, oct, other curves) is ignored (TOK-6).
     keys = body.keys.filter((k: unknown) => isObj(k) && k.kty === "EC" && k.crv === "P-256" && typeof k.kid === "string"
       && typeof k.x === "string" && typeof k.y === "string" && (k.alg === undefined || k.alg === "ES256") && (k.use === undefined || k.use === "sig"));
@@ -224,7 +231,7 @@ export function createVerifier(deps: AuthDeps): Verifier {
     await load(false);
     let jwk = keys.find((k) => k.kid === kid);
     if (!jwk) { await load(true); jwk = keys.find((k) => k.kid === kid); }
-    if (!jwk) fail(keys.length === 0 ? "jwks_empty" : "unknown_kid"); // jwks_empty: project still on HS256 (TOK-9)
+    if (!jwk) { if (keys.length === 0) fail("jwks_empty", 503); fail("unknown_kid"); } // jwks_empty: project still on HS256 (TOK-9); 503 per main-session ruling Q3
     return jwk!;
   }
 

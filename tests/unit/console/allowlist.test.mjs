@@ -60,9 +60,12 @@ test("proposal gate is stricter: no percent-encoding at all, path must already b
   assert.equal(normalisePath("docs%2fx.md"), "docs/x.md"); // the shared normaliser still decodes once
 });
 
-// Finding for Ruby (rule owner): C9-16 lists "docs/11-/x.md" as denied, but the shared rule /^docs\/11-[^/]*$/i only
-// covers files directly in docs/, so a FOLDER named "docs/11-..." is allowed by both copies today. Same shape for
-// docs/how-to-*/... . Kept identical to the rule owner's file (C9-22) until Ruby updates it; then drop the todo.
-test("C9-16 folder variant: docs/11-/x.md and docs/how-to-x/y.md are denied", { todo: "Ruby: extend DENY to /^docs\\/11-/i and /^docs\\/how-to-/i" }, () => {
-  for (const p of ["docs/11-/x.md", "docs/how-to-x/y.md"]) assert.equal(isAllowedPath(p), false, p);
+// C9-16 folder variant (Topaz finding, main-session ruling 2026-12-13): the deny rules are prefix forms now, so a
+// FOLDER named docs/11-... or docs/how-to-... is denied too; neighbours like docs/110-notes.md stay allowed.
+test("C9-16/C9-17 folder variants are denied; near neighbours stay allowed", () => {
+  for (const p of ["docs/11-/x.md", "docs/11-auth/x.md", "DOCS/11-X/Y.MD", "docs/how-to-x/y.md", "docs/How-To-Setup/steps.md"]) {
+    assert.equal(isAllowedPath(p), false, p);
+    assert.equal(ruby.isAllowedPath(p), false, `rule owner's copy: ${p}`);
+  }
+  for (const p of ["docs/110-notes.md", "docs/1-notes.md", "docs/howto-notes.md", "docs/guides/how-to-pitch.md", "docs/guides/11-x.md"]) assert.equal(isAllowedPath(p), true, p);
 });

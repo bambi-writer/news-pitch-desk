@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseEnvFile } from "../../../scripts/dev-mock.mjs";
+import { parseEnvFile } from "../../../scripts/parse-env.mjs";
 
 // B14: tests/mocks/dev.env holds fake values only.
 const env = parseEnvFile(readFileSync(new URL("../../mocks/dev.env", import.meta.url), "utf8"));

@@ -4,18 +4,10 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { parseEnvFile } from "./parse-env.mjs";
 import { startMockServer } from "../tests/mocks/server.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-export function parseEnvFile(text) {
-  const out = {};
-  for (const line of text.split(/\r?\n/)) {
-    const m = /^\s*([A-Za-z][A-Za-z0-9_]*)=(.*)$/.exec(line);
-    if (m && !line.trimStart().startsWith("#")) out[m[1]] = m[2];
-  }
-  return out;
-}
 
 const env = { ...process.env, ...parseEnvFile(readFileSync(path.join(root, "tests/mocks/dev.env"), "utf8")) };
 const port = Number(new URL(env.MOCK_UPSTREAM_BASE).port || 9999);

@@ -18,7 +18,9 @@ export function verifyJobAuth(secret: string, id: string, header: string | null 
 }
 
 export const newJobId = () => randomUUID();
-export const jobKey = (id: string) => `jobs/${id}`;
+/** `store` is the "jobs" Blobs store: the key is the id (Onyx A12). */
+export const jobKey = (id: string) => id;
+export const STALE_RUNNING_MS = 90_000; // a retry may re-claim a running job idle for > 90 s (Onyx A6)
 const validId = (id: string) => /^[A-Za-z0-9:_-]{1,80}$/.test(id);
 
 export async function createJob(store: any, { id = newJobId(), type, inputRef, owner }: { id?: string; type: string; inputRef?: string; owner?: string }) {
@@ -42,7 +44,7 @@ export async function claimJob(store: any, id: string, { secret, header }: { sec
   if (!cur) return { ok: false, reason: "no queued record" };
   const job = cur.data;
   if (job.status === "succeeded" || job.status === "cancelled") return { ok: false, reason: "already finished" };
-  if (job.status === "running" && Date.now() - Date.parse(job.updatedAt) < 20 * 60_000) return { ok: false, reason: "already running" };
+  if (job.status === "running" && Date.now() - Date.parse(job.updatedAt) < STALE_RUNNING_MS) return { ok: false, reason: "already running" };
   if (job.attempt >= MAX_ATTEMPTS) {
     await store.setJSON(jobKey(id), { ...job, status: "failed", error: "too many attempts", updatedAt: new Date().toISOString() }, { onlyIfMatch: cur.etag });
     return { ok: false, reason: "too many attempts" };
@@ -76,8 +78,16 @@ export function publicJob(job: any) {
   return { id, type, status, progress, result, error, attempt, createdAt, updatedAt };
 }
 
-// Run lock for scheduled slots (e.g. "runs/ingest-2026-12-13T14:00"): true only for the first caller.
+// Run lock in the "runs" store (e.g. "digest/2026-12-13-am"): true only for the first caller.
 export async function claimRun(store: any, runId: string, extra: Record<string, unknown> = {}) {
-  const { modified } = await store.setJSON(`runs/${runId}`, { status: "started", at: new Date().toISOString(), ...extra }, { onlyIfNew: true });
+  const { modified } = await store.setJSON(runId, { status: "started", at: new Date().toISOString(), ...extra }, { onlyIfNew: true });
   return modified;
+}
+
+// ---- API response helper (Ruby B11): no-store, nosniff, JSON, no CORS, generic errors with a request id ----
+export function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extraHeaders } });
+}
+export function errorResponse(status: number, message: string, requestId?: string, extra: Record<string, unknown> = {}): Response {
+  return jsonResponse({ error: message, ...(requestId ? { requestId } : {}), ...extra }, status);
 }

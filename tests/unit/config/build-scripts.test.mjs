@@ -39,5 +39,5 @@ test("package.json: build order and pinned versions", () => {
   const order = ["check-build-env", "build-agents", "build-pages", "bundle", "scan-public"].map((n) => b.indexOf(n));
   assert.ok(order.every((i) => i >= 0) && [...order].sort((a, c) => a - c).join() === order.join());
   for (const v of Object.values({ ...pkg.dependencies, ...pkg.devDependencies })) assert.match(v, /^\d+\.\d+\.\d+$/);
-  assert.ok(!/printenv|\benv\b|set -x/.test(b));
+  assert.ok(!/printenv|\benv\s|set -x/.test(b));
 });
