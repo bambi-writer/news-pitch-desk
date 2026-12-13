@@ -1,4 +1,4 @@
-# News Pitch Desk: An App Built by a Team of AI Agents
+# News Pitch Desk: The App That Watches the News So I Can Write the Pitch
 
 *Class paper, December 13, 2026*
 
