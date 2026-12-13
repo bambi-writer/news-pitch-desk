@@ -7,7 +7,7 @@ Written by Flint (netlify-engineer). Time needed: about 60-90 minutes, in one si
 > **NEVER DO THIS**
 > - Never copy the Supabase **secret key** (starts `sb_secret_`) or the old **service_role** key anywhere: not Netlify, not a file, not a chat, not the Agent Console. The app is built to work without it. It would bypass every safety rule on the database.
 > - Never paste the Google **Client Secret** anywhere except the Supabase box in Step 5.
-> - Never make yourself super admin through the app or by asking an agent. Only the SQL in Step 8, in the Supabase dashboard.
+> - Never make yourself super admin through the app or by asking an agent. Only the SQL in Step 8, in the Supabase dashboard, after you have set up the authenticator app.
 > - Never use `*` or `**` (wildcards) in the redirect list in Step 3.
 > - Never turn off "Confirm email" or Row Level Security (RLS) to "make it work". Tell the team instead.
 > - Never run SQL you were handed (from class, a website, a chat) until the team has read it (Step 7).
@@ -78,45 +78,61 @@ Supabase only sends people back to addresses on a list. A short, exact list is s
 1. **Confirm email stays ON.** Open **Authentication**, then **Providers**, then **Email** **[U]**. Supabase turns confirmation on by default for hosted projects. Check that it is still on. It means no one can sign up with someone else's email.
 2. **Password rules:** if you see a minimum length box, set it to 12 or more **[U: exists in your dashboard?]**.
 3. **How long a sign-in stays valid.** Open **Authentication**, then **Sessions** **[U]**, and find **JWT expiry**. The default is 1 hour. Set it to **900 seconds (15 minutes)**. Supabase advises against less than 5 minutes. A shorter time means a banned or demoted person loses access sooner. (The app also enforces its own "30 minutes of no use / 12 hours total" rule. Supabase's own timeout settings are on paid plans only.)
-4. **Account emails.** Supabase's built-in email service is only for trying things out and sends about **2 emails per hour**. Sign-up and password-reset emails will fail past that. This is fine for just you, but it blocks anyone else. Setting up your own sending service (Supabase calls it custom SMTP, for example through Resend) is optional and a later job for the team.
+4. **Account emails.** Supabase's built-in email service only delivers to **members of your Supabase project team** (you), and is limited to about **2 emails per hour** **[U: confirm both limits on your plan]**. That is fine, because this app is for you alone. Do **not** set up custom SMTP (your own sending service): it is not needed and not planned. Strangers cannot receive a confirmation email, which is one more reason nobody else can get in. In Google Cloud (Step 4), keep the Audience on **Testing** with **only your own address** as a test user.
 5. **Optional CAPTCHA** (a "prove you are human" check). Under **Authentication** (Bot and Abuse Protection) **[U]**, turn on **Enable CAPTCHA protection**, pick hCaptcha or Cloudflare Turnstile, and paste that service's secret key. The web page also needs a matching "site key", so tell the team **before** switching it on, or sign-in will break. Whether CAPTCHA is available on the Free plan is **[U]**.
 
-Note for the team: Supabase sends these account emails (confirm, reset) to the person who signs up. This is the one case where the app's mail goes to someone other than you. Digests still go only to you.
+Note for the team: account emails (confirm, reset) come from Supabase and, with the built-in service, can only reach you. Digests still go only to you.
+
+## Step 6b. Switch to the newer signing keys (do this before the migration)
+
+Why, in plain words: the app checks that each sign-in pass is genuine using a public key list that Supabase publishes. That list is **empty** until you switch to the newer kind of signing key (called ES256). Until then, nobody (including you) can sign in to the app. The old shared secret (HS256) must then be cancelled, because anyone who ever saw it could forge a pass. The old `anon` and `service_role` keys must be switched off for the same reason: otherwise those old keys stay usable and bypass the new rules.
+
+1. In Supabase open **Project Settings**, then **JWT Keys** (or **JWT Signing Keys**) **[U: menu name]**. Create or switch to a new **ES256** (ECC P-256) signing key and make it the current one **[U: button wording]**.
+2. **Wait at least 1 hour 15 minutes.** Passes already issued with the old secret stay valid until they expire (your JWT expiry is set in Step 6, and Supabase advises waiting for caches to clear) **[U: exact wait; the team's figure is 1 h 15 min]**. Do other steps meanwhile.
+3. After the wait, **revoke the legacy HS256 secret** (on the same page, the previous or legacy key) **[U]**.
+4. In **Project Settings**, **API Keys**, open the **Legacy API keys** tab and **disable** the legacy `anon` and `service_role` keys **[U: tab and button wording]**. The new publishable key from Step 2 keeps working.
+5. Check: reload the app sign-in page. It must still load. If sign-in fails afterwards, tell the team before changing anything else.
 
 ## Step 7. Run the database migration
 
-The migration is a small file of SQL that creates the `profiles` table (one row per person, with a `role` of `user` by default), the locks that stop anyone changing their own role, and the explicit permissions that Step 1's "auto-grant OFF" requires. The team (Garnet) writes it, in `supabase/migrations/`.
+The migration is a small file of SQL that creates the `profiles` table (one row per person, with a `role` of `user` by default), the locks that stop anyone changing their own role, a rule that allows at most one super admin, and the explicit permissions that Step 1's "auto-grant OFF" requires. The team (Garnet) writes it as `supabase/migrations/20261213000000_profiles.sql`.
 
-1. **Have it checked first.** If your class gives you SQL, or anyone else does, do not paste it yet. Give it to the team. Ruby (security) must read it, and Quartz (testing) must check it, before you run it.
-2. Once the team says it has passed, open **SQL Editor** in the Supabase dashboard, create a new query, paste the whole file, and click **Run** **[U: button wording]**. (Running it as part of the build is not planned, because the build must never hold a database admin login.)
-3. Check: open **Table Editor**. You should see `profiles`, with a note that RLS is **enabled**.
+1. **Have it checked first.** If your class gives you SQL, or anyone else does, do not paste it yet. Give it to the team. Ruby (security) must read it, and Quartz (testing) must check it, before you run it. Run **only** that file, and only once they say it has passed.
+2. Open **SQL Editor** in the Supabase dashboard, create a new query, paste the whole file `supabase/migrations/20261213000000_profiles.sql`, and click **Run** **[U: button wording]**. (Running it as part of the build is not planned, because the build must never hold a database admin login.)
+3. Check three things: (a) **Table Editor** shows `profiles` with RLS **enabled**; (b) **Security Advisor** (Advisors) shows nothing for `profiles` **[U: menu name]**; (c) after the sign-up in Step 8, a new row exists with role `user`.
 4. Run it once only. If it shows an error, stop and send the exact error text (it contains no secrets) to the team.
 
-## Step 8. Sign up, then make yourself super admin (once)
+## Step 8. Sign up, set up two-step login, then make yourself super admin (once)
 
-1. Open the app and **Sign up** with the email you will always use for this, or press **Continue with Google**. If you used email, click the link in the confirmation email.
-2. You will land on a "no access yet" screen. That is correct: every new person starts as a plain `user`.
-3. In Supabase open **SQL Editor** and run this, with your own address in the quotes:
+Order matters: sign up, then authenticator app, then promotion. Approve is switched off for anyone without the authenticator step, so do not skip it.
+
+1. Open the app and **Sign up** with the email you will always use, or press **Continue with Google**. If you used email, click the link in the confirmation email.
+2. You will land on a "no access yet" screen. That is correct: every new person starts as a plain `user`. In Table Editor, `profiles` should now have one row for you with role `user`.
+3. **Enroll the authenticator app (TOTP) first.** Install an authenticator app on your phone (for example the one in your phone's password manager, Google Authenticator, or Microsoft Authenticator). In the app open **Account**, then **Set up two-step sign-in** **[U: screen name, set in docs/auth-screens.md]**. Scan the QR code, type the 6-digit code, and save the setup key shown under the QR code in your password manager (not in a project file). Supabase's TOTP is free and on by default.
+4. In Supabase open **SQL Editor** and run this, with your own address in the quotes:
 
 ```sql
-update public.profiles
-set role = 'super_admin'
-where id = (select id from auth.users where email = 'YOUR-EMAIL@example.edu');
+update public.profiles set role = 'super_admin'
+where id = (select id from auth.users where email = '<your email>')
+returning id, role;
 ```
 
-4. It should say it updated 1 row **[U: wording]**. If it says 0, the address is not spelled exactly as you signed up.
-5. Reload the app. You should now see the Agents page. Only these dashboard SQL steps can change a role. The app, the Agent Console and the agents cannot.
-6. Keep exactly one super admin. If someone else ever needs access, ask the team first.
+5. **Expect exactly 1 row** back, showing `super_admin`. If it returns 0 rows, the address is not spelled exactly as you signed up. If it errors, stop and tell the team (the database allows only one super admin).
+6. Sign out and in again; you will be asked for an authenticator code. You should now see the Agents page. Only this dashboard SQL can change a role. The app, the Agent Console and the agents cannot.
+7. **Turn off new sign-ups right away.** In Supabase open **Authentication**, then **Sign In / Providers** (User Signups) **[U: menu name]**, and switch off **Allow new users to sign up**. The sign-up screen stays in the app and shows a friendly "sign-ups are closed" message. Your own sign-in is not affected.
+8. Keep exactly one super admin. If someone else ever needs access, ask the team first.
+9. Now you can remove `APP_PASSWORD_HASH` from Netlify (Step 2, item 8).
 
-## Step 9. Turn on the second step (authenticator app)
+## Step 9. Two-step login on your own accounts
 
-Approve asks for a fresh authenticator code, because a stolen password alone should not be enough to change the site.
+Whoever controls your Supabase, Netlify, GitHub or Google account can change this site. Turn on two-step login for all four now:
 
-1. Install an authenticator app on your phone (for example the one built into your phone's password manager, Google Authenticator, or Microsoft Authenticator).
-2. In the app open **Account**, then **Set up two-step sign-in** **[U: screen name, set by the designers in docs/auth-screens.md]**.
-3. Scan the QR code with the authenticator app. Type the 6-digit code to finish. Codes change every 30 seconds.
-4. Save the setup key shown under the QR code in your password manager (not in a file in the project). It lets you rebuild the setup if you lose your phone.
-5. Sign out and in again to test. You should be asked for a code. Supabase's two-step feature (TOTP) is free and on by default for every project.
+- **Supabase** (account settings, security) **[U]**
+- **Netlify** (User settings, Security) **[U]**
+- **GitHub** (Settings, Password and authentication)
+- **Google** (myaccount.google.com, Security, 2-Step Verification)
+
+Use an authenticator app or a passkey, and save the recovery codes in your password manager.
 
 ## Step 10. How to sign everyone out, or take access away
 
@@ -131,9 +147,9 @@ where id = (select id from auth.users where email = 'THEIR-EMAIL@example.edu');
 ```
 
 - **Sign one person out everywhere:** in Supabase open **Authentication**, then **Users**, find them, and look for a sign-out or **Delete user** option **[U: which options your screen has]**. Their already-issued sign-in pass keeps working until it expires (up to the 15 minutes from Step 6), but their role (above) is checked every time.
-- **Sign everyone out:** the app's **Sign out everywhere** button does this for you (the team builds it with Supabase's `global` sign-out, which cancels every refresh token) **[U until built]**. As a dashboard fallback, the team can give you a short SQL command that clears the sessions list. Ask first.
+- **Sign everyone out:** use the app's **Sign out everywhere** button (it sets a "not before" time that the app enforces on every request, and only the super admin can use it) **[U until built]**. Then also use Supabase's global sign-out for your own account (Log out, everywhere) so the refresh tokens are cancelled. There is **no SQL against the Supabase `auth` tables** for this: do not run any, even if someone offers it.
 - **Stop the Agent Console immediately:** in Netlify set `CONSOLE_ENABLED` to `false` and redeploy, or use the instant Blobs switch the team built. Fastest of all: delete the GitHub token.
-- **Lost phone or authenticator:** use the saved setup key (Step 9). If you have none, ask the team before doing anything. Do not delete your account.
+- **Lost phone or authenticator:** use the saved setup key (Step 8). If you have none, ask the team before doing anything. Do not delete your account.
 - **Suspected break-in:** change your Supabase password, run the sign-out above, then tell the team.
 
 ## Sources
