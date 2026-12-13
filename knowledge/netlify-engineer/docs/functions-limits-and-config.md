@@ -48,4 +48,4 @@ export const config = { path: "/api/hello", method: ["GET"] };
 
 ## Our usage rules
 - Every outside call (Claude, GitHub, GDELT, FRED, Resend) goes through a Function. The browser never holds a key.
-- On the Free plan we have **2 rate-limit rules** [U: re-check the plan page before launch]. Rule 1: `auth-login.mts` (`/api/auth/login`, `/api/auth/step-up`, `/api/auth/logout`), ~10 per 60 s per IP. Rule 2: `console-chat.mts` (`/api/console/chat`), ~20 per 60 s per IP. Approve gets no Netlify rule; it relies on the step-up token and in-app limits (docs/07 §7). Whether one rule covers several paths is open: see `netlify-rate-limiting.md`.
+- On the Free plan we have **2 rate-limit rules** [U: re-check the plan page before launch]. Rule 1 (changed 2026-12-13, Supabase Auth): `auth-stepup.mts` (one path), ~10 per 60 s per IP; `auth-login.mts` no longer exists (Supabase handles sign-in). Rule 2: `console-chat.mts` (`/api/console/chat`), ~20 per 60 s per IP. Approve gets no Netlify rule; it relies on the step-up token and in-app limits (docs/07 §7). Whether one rule covers several paths is open: see `netlify-rate-limiting.md`.

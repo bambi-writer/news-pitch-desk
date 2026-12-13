@@ -20,7 +20,8 @@ Our variables:
 - `GITHUB_BRANCH=main`
 - `RESEND_API_KEY`, `ALERT_EMAIL_TO` (owner's university inbox, the only recipient), `ALERT_EMAIL_FROM`
 - `FRED_API_KEY`
-- `APP_PASSWORD_HASH` (the one owner login; `CONSOLE_PASSWORD_HASH` was dropped 2026-12-13), `SESSION_SECRET`
+- `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (added 2026-12-13, Supabase Auth; the publishable key is designed to be exposed to browsers, so no "secret" flag; both also become build-time constants for the front end). **Never set the Supabase secret key (`sb_secret_`) or `service_role`.** Setup: docs/how-to-set-up-supabase-auth.md. Source: https://supabase.com/docs/guides/api/api-keys (2026-12-13).
+- `SESSION_SECRET` (job HMAC and IP hash; no longer CSRF). `APP_PASSWORD_HASH` is dropped once Supabase sign-in works (the old one-password login and `CONSOLE_PASSWORD_HASH` are gone).
 - `CONSOLE_ENABLED` (console kill switch; does not disable app login)
 - optional `OPENALEX_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
 
@@ -32,3 +33,9 @@ The canonical list is docs/05-netlify-architecture.md §5; if this note and doc 
 - Some headers can't be overridden, including `Content-Length`, `Location` (use redirects instead) and `Set-Cookie` (may be overridden).
 - Headers are global. They can't be scoped per deploy context without the copy-a-file build workaround.
 - Netlify collapses multi-value headers into one comma-joined header.
+
+## CSP with Supabase (added 2026-12-13)
+- supabase-js in the browser calls `https://<ref>.supabase.co` (Auth, PostgREST). Set `connect-src 'self' https://<ref>.supabase.co` (exact host, not `*.supabase.co`). Keep `default-src 'self'`, `script-src 'self'`, no inline script.
+- Google sign-in is a full-page redirect (`signInWithOAuth`), not a script or frame, so it needs no `script-src`/`frame-src` entry **[U: confirm in a browser test]**. `form-action` must allow nothing extra unless a form posts off-site.
+- Optional CAPTCHA (hCaptcha or Turnstile) would add the provider's script, frame and connect origins; Supabase's page does not cover CSP, so check the provider's docs before enabling (https://supabase.com/docs/guides/auth/auth-captcha).
+- `<ref>` is the project's short code; the header is static, so put the real host in `netlify.toml` (it is not secret). Functions set their own headers.

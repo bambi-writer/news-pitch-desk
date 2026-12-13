@@ -37,7 +37,7 @@ Why it matters less than it seems:
 - **The rule budget might.** If each path counted as a separate rule, three paths would exceed the Free plan's 2. Fallback that needs no answer: give `auth-login.mts` **one path**, `/api/auth`, with the action in the JSON body (`{"action":"login"|"step-up"|"logout", ...}`). One function, one path, one rule.
 
 ## For News Pitch Desk
-- **Rule 1:** `auth-login.mts` (`/api/auth/login`, `/api/auth/step-up`, `/api/auth/logout`, or the single `/api/auth` fallback): 10 per 60 s per IP.
+- **Rule 1 (changed 2026-12-13, Supabase Auth):** `auth-stepup.mts` (single path, e.g. `/api/auth/step-up`): ~10 per 60 s per IP. `auth-login.mts` is gone: Supabase handles sign-in and rate-limits it itself (plus optional CAPTCHA **[U on Free]**). A single path also removes the one-rule-several-paths question above for rule 1.
 - **Rule 2:** `console-chat.mts` (`/api/console/chat`, it calls Claude, which costs money): 20 per 60 s per IP.
 - **No third rule** (Free has 2). Approve, reject, pitch-draft and experts-import rely on in-app limits: session + CSRF, one request in flight, daily counters in Blobs; approve also needs a step-up token (docs/07 §7).
 - A per-IP limit is not a lockout. Keep the app-level failed-attempt backoff in Blobs that Ruby specified.
