@@ -15,3 +15,7 @@ export function parseDiff(text) {
 export function diffStats(lines) {
   return { added: lines.filter((l) => l.kind === "add").length, removed: lines.filter((l) => l.kind === "remove").length };
 }
+export function statsText(st) {
+  const a = Number(st?.added) || 0, r = Number(st?.removed) || 0;
+  return `${a} ${a === 1 ? "line" : "lines"} added, ${r} removed`;
+}

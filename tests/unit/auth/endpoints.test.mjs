@@ -22,7 +22,7 @@ async function world({ override, consoleOn = true } = {}) {
   const deps = { sessions: s.store, proposals, audit, env, authDeps: s.deps, now: () => s.clock.ms };
   return { s, proposals, audit, env, step: stepHandler(deps), me: meHandler({ store: s.store, authDeps: s.deps }) };
 }
-const post = (tok, path, body, extra = {}) => request(tok, { method: "POST", url: `${ORIGIN}${path}`, headers: { "content-type": "application/json" }, ...extra, body });
+
 function postReq(tok, path, body, extra = {}) {
   const h = new Headers({ "content-type": "application/json", "sec-fetch-site": "same-origin", ...(extra.headers ?? {}) });
   if (tok) h.set("authorization", `Bearer ${tok}`);
@@ -31,7 +31,6 @@ function postReq(tok, path, body, extra = {}) {
 const ctx = { ip: "203.0.113.9", requestId: "req123" };
 const auditEntries = async (audit) => ((await audit.getWithMetadata("recent"))?.data?.entries ?? []);
 const totpAgo = (s, sec, extra = {}) => s.token({ amr: [{ method: "totp", timestamp: s.clock.sec - sec }, { method: "password", timestamp: s.clock.sec - 600 }], ...extra });
-void post;
 
 test("me.mts ROLE-1: none 401; user {role:user}; aal1 admin needsTotp:true; aal2 admin needsTotp:false; B11 headers; no getUser", async () => {
   const w = await world();

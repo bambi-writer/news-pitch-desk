@@ -11,11 +11,14 @@
 //      EC P-256 key, ieee-p1363 signature, iss, aud === "authenticated" (string), role ===
 //      "authenticated", exp > now (NO grace), nbf/iat not in the future, sub + session_id UUIDs,
 //      not anonymous, amr present                                                                  401
+//      (empty or unreachable JWKS → 503 "unavailable", session untouched: main-session ruling Q3)
 //   4. Blobs session record + auth/not-before (strong reads): ended, not-before, idle, absolute   401
 //   5. profiles.role via PostgREST with the publishable key + the caller's own bearer (RLS), no cache
 //      (skipped for need:"session" = logout, L4)                                         403 / 503
 //   6. super_admin needs aal2 (only /api/me may pass allowAal1) (skipped for need:"session")      403
 //   7. highRisk (chat, step-up, approve, reject, logout): GET /auth/v1/user (revoked session)  401 / 503
+//      B17: chat passes userCheckEveryMs (5 min) and skips getUser while userCheckedAt is fresh; userCheckedAt
+//      is written only by markSeen after a successful getUser. Supabase 429 → 503 "busy", session not ended.
 //   8. endpoint-specific checks (the caller's handler: kill switch, body, fresh TOTP, ...)
 //   9. auth.markSeen(): writes lastSeen. withAuth() calls it only for responses < 400. A caller that
 //      uses requireAuth() directly must call markSeen() after its own checks pass. If it forgets,
@@ -176,15 +179,15 @@ let defaultDepsCache: AuthDeps | null = null;
 /** Deps from env + site.mts. Throws (→ 503 misconfigured) if SUPABASE_URL / the key are missing or wrong. */
 export function defaultDeps(): AuthDeps {
   if (defaultDepsCache) return defaultDepsCache;
-  const supabaseUrl = (env("SUPABASE_URL") ?? "").replace(/\/+$/, "");
+  const supabaseUrl = ((env("SUPABASE_URL") ?? process.env.SUPABASE_URL) ?? "").replace(/\/+$/, "");
   if (!SUPABASE_URL_RE.test(supabaseUrl)) throw new Error("SUPABASE_URL must be https://<ref>.supabase.co");
-  const publishableKey = env("SUPABASE_PUBLISHABLE_KEY");
+  const publishableKey = (env("SUPABASE_PUBLISHABLE_KEY") ?? process.env.SUPABASE_PUBLISHABLE_KEY);
   assertPublishableKey(publishableKey);
   defaultDepsCache = {
     supabaseUrl, publishableKey,
     supabaseBase: upstreamBase("supabase"),
     allowedOrigin: siteAllowedOrigin(),
-    sessionSecret: env("SESSION_SECRET"),
+    sessionSecret: (env("SESSION_SECRET") ?? process.env.SESSION_SECRET),
   };
   return defaultDepsCache;
 }

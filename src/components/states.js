@@ -39,6 +39,7 @@ export async function loadInto(ctx, host, { skeletonView, fetch, render, copy, n
     } catch (err) {
       clearTimeout(slow);
       if (ctx.signal.aborted || err?.name === "AbortError") return;
+      if (!(err?.name === "ApiError")) console.error("render failed", err?.message); // a bug, not a server error: never includes data
       host.removeAttribute("aria-busy");
       ctx.status("");
       if (isApiError(err) && err.handled) { clear(host); return; }

@@ -1,7 +1,7 @@
 import { h, replace, externalLink } from "./dom.js";
 import { banner, button } from "./states.js";
 import { diffView } from "./diff.js";
-import { diffStats, parseDiff } from "../lib/diff-lines.js";
+import { diffStats, parseDiff, statsText } from "../lib/diff-lines.js";
 import { openApproveSheet } from "./approve-sheet.js";
 
 export const STATUS_TEXT = {
@@ -26,7 +26,7 @@ export function proposalCard(p, ctx, { displayName } = {}) {
     replace(root,
       h("h3", null, "Proposed change"),
       h("p", { class: "card-meta" }, `File: ${p.path}`),
-      h("p", { class: "card-meta" }, `${sizeText(p.size)} · ${stats.added} lines added, ${stats.removed} removed`),
+      h("p", { class: "card-meta" }, `${sizeText(p.size)} · ${statsText(stats)}`),
       p.isNewFile ? h("p", { class: "card-meta" }, "New file") : null,
       p.stats?.hiddenChars ? banner("warning", "This change contains hidden characters. They are shown as <U+XXXX> in the diff.") : null,
       diffView(p.diff, p.path),

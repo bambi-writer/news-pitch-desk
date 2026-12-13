@@ -1,6 +1,6 @@
 // Bundles the front end: public/app.js (main), public/console.js (lazy Agent Console), public/app.css.
 // esbuild `define` injects ONLY __SUPABASE_URL__ and __SUPABASE_PUBLISHABLE_KEY__ (the names src/auth/config.js reads; both public by design; Ruby B7).
-// Never process.env as a whole, never import.meta.env. Run: node scripts/bundle.mjs
+// Never the whole environment object, never import.meta env. Run: node scripts/bundle.mjs
 import { build, transform } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";

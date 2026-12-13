@@ -269,6 +269,9 @@ export async function handle(req, url, state) {
     return json(200, { id: randomUUID(), aud: "authenticated", role: "", email: "", identities: [], confirmation_sent_at: new Date().toISOString() });
   }
   if (p === "/auth/v1/recover" && m === "POST") return json(200, {});
+  if (p === "/auth/v1/resend" && m === "POST") return json(200, {});
+  const del = /^\/auth\/v1\/factors\/([A-Za-z0-9-]+)$/.exec(p);
+  if (del && m === "DELETE") { if (!readToken(bearer(req))) return json(401, { error_code: "bad_jwt" }); return json(200, { id: del[1] }); }
 
   return null;
 }

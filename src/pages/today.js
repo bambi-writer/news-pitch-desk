@@ -51,7 +51,8 @@ export async function renderToday(ctx) {
     render: (data) => {
       const stories = Array.isArray(data) ? data : data?.stories ?? [];
       const delayed = !Array.isArray(data) && data?.feedDelayed;
-      statusLine.textContent = `Updated ${apTime(new Date())} · ${stories.filter((s) => !s.sensitive).length} angles`;
+      const n = stories.filter((s) => !s.sensitive).length;
+      statusLine.textContent = `Updated ${apTime(new Date())} · ${n} ${n === 1 ? "angle" : "angles"}`;
       if (delayed) list.append(banner("info", `News feed delayed. Retrying at ${apTime(nextScan())}.`));
       if (!stories.length) { list.append(stateBlock("Quiet so far", `No strong angles yet. The next scan runs at ${apTime(nextScan())}.`, button("Refresh", () => load(), "btn btn-secondary"))); return; }
       for (const s of stories) list.append(storyCard(s, ctx));

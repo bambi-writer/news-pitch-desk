@@ -57,7 +57,7 @@ export function cleanText(v: unknown, max: number): string | undefined {
   return SECRETISH.some((r) => r.test(s)) ? "[redacted]" : s;
 }
 
-export function hashIp(ip: string | null | undefined, secret: string | undefined = env("SESSION_SECRET")): string | null {
+export function hashIp(ip: string | null | undefined, secret: string | undefined = env("SESSION_SECRET") ?? process.env.SESSION_SECRET): string | null {
   return ipHash(ip, secret);
 }
 export function sessionRef(sessionId: string): string {

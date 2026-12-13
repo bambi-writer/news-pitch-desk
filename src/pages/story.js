@@ -38,8 +38,9 @@ function expertCard(e) {
 
 export async function renderStory(ctx) {
   const host = h("div", { class: "stack" });
+  const title = h("h1", { class: "page-title", tabindex: "-1" }, "Story");
   replace(ctx.container, h("div", { class: "page page-story" },
-    h("p", null, h("a", { href: "/", "aria-label": "Back to Today" }, "‹ Today")), host));
+    h("p", null, h("a", { href: "/", "aria-label": "Back to Today" }, "\u2039 Today")), title, host));
   const id = ctx.params.id;
   await loadInto(ctx, host, {
     skeletonView: skeleton(3),

@@ -1,7 +1,7 @@
 import { h } from "./dom.js";
 import { openDialog } from "./dialog.js";
 import { diffView } from "./diff.js";
-import { diffStats, parseDiff } from "../lib/diff-lines.js";
+import { diffStats, parseDiff, statsText } from "../lib/diff-lines.js";
 
 export function approveMessage(err, who = "the agent") {
   if (err?.name === "StepUpError") { // Garnet: .code and exact copy from auth-screens 10a
@@ -30,14 +30,14 @@ export function openApproveSheet({ proposal: p, ctx, displayName, onDone }) {
     title: "Review change", initialFocus: "#approve-code",
     build(body, footer, { close }) {
       const stats = p.stats && typeof p.stats.added === "number" ? p.stats : diffStats(parseDiff(p.diff));
-      const msg = h("div", { role: "alert", class: "field-error" });
+      const msg = h("div", { role: "alert", class: "field-error", hidden: true });
       const code = h("input", { id: "approve-code", class: "input", type: "text", inputmode: "numeric", autocomplete: "one-time-code", pattern: "[0-9]*", maxlength: "6", "aria-describedby": "approve-hint" });
       const approve = h("button", { type: "button", class: "btn btn-primary", "aria-describedby": "approve-foot", disabled: true }, "Approve");
       const cancel = h("button", { type: "button", class: "btn", onclick: () => close("cancel") }, "Cancel");
       const setUp = h("a", { class: "btn btn-secondary", href: "/two-step", hidden: true, onclick: () => close("setup") }, "Set Up");
       code.addEventListener("input", () => { code.value = code.value.replace(/\D/g, "").slice(0, 6); approve.disabled = working || code.value.length !== 6; });
       body.append(
-        h("p", { class: "card-meta" }, `${p.path} · ${(Number(p.size) / 1024).toFixed(1)} KB · ${stats.added} lines added, ${stats.removed} removed`),
+        h("p", { class: "card-meta" }, `${p.path} · ${(Number(p.size) / 1024).toFixed(1)} KB · ${statsText(stats)}`),
         diffView(p.diff, p.path),
         h("p", { class: "muted" }, `${displayName || "The agent"} says (not checked): ${p.summary ?? ""}`),
         h("p", { id: "approve-foot", class: "muted" }, "Approving puts this change on the live site right away. You can undo it with a Netlify rollback. After a rollback, ask an agent to undo the file so the change doesn't come back."),
@@ -47,7 +47,7 @@ export function openApproveSheet({ proposal: p, ctx, displayName, onDone }) {
       footer.append(cancel, setUp, approve);
       approve.addEventListener("click", async () => {
         if (working) return;
-        working = true; approve.disabled = true; approve.textContent = "Approving…"; code.readOnly = true; msg.textContent = "";
+        working = true; approve.disabled = true; approve.textContent = "Approving…"; code.readOnly = true; msg.textContent = ""; msg.hidden = true;
         try {
           const token = await ctx.stepUp(p.id, code.value);
           const r = await ctx.api.post(`/api/console/proposals/${encodeURIComponent(p.id)}/approve`, { proposalId: p.id, contentHash: p.contentHash, stepUpToken: token });
@@ -58,7 +58,7 @@ export function openApproveSheet({ proposal: p, ctx, displayName, onDone }) {
           if (err?.name === "AbortError") return;
           if (err?.handled || err?.code === "signed_out") { close("expired"); return; } // authFetch shows the session-expired / no-access screen
           const m = approveMessage(err, displayName);
-          msg.textContent = m.text;
+          msg.textContent = m.text; msg.hidden = false;
           working = false; code.readOnly = false; approve.textContent = "Approve"; approve.disabled = m.kind === "noauth" || m.kind === "off" || code.value.length !== 6;
           if (m.kind === "noauth") setUp.hidden = false;
           if (["stale", "expired", "refused", "busy409"].includes(m.kind)) { approve.disabled = true; onDone({ status: m.kind === "busy409" ? "committing" : m.kind }); }

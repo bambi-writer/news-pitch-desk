@@ -35,7 +35,7 @@ export type Deps = {
 
 function envOf(): Record<string, string | undefined> {
   const g = (n: string) => { const v = (globalThis as any).Netlify?.env?.get?.(n); return typeof v === "string" ? v : process.env[n]; };
-  return { CONSOLE_ENABLED: g("CONSOLE_ENABLED"), SESSION_SECRET: g("SESSION_SECRET") };
+  return { CONSOLE_ENABLED: g("CONSOLE_ENABLED") ?? process.env.CONSOLE_ENABLED, SESSION_SECRET: g("SESSION_SECRET") ?? process.env.SESSION_SECRET };
 }
 
 export function makeHandler(deps: Deps = {}) {

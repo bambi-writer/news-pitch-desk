@@ -8,7 +8,7 @@ export function openDialog({ title, role = "dialog", build, initialFocus, onClos
   const opener = document.activeElement;
   const appRoot = document.querySelector(".app");
   const titleId = "dlg-title-" + Math.random().toString(36).slice(2, 8);
-  const body = h("div", { class: "sheet-body" });
+  const body = h("div", { class: "sheet-body stack" });
   const footer = h("div", { class: "sheet-footer" });
   const sheet = h("div", { class: "sheet", role, "aria-modal": "true", "aria-labelledby": titleId },
     h("div", { class: "sheet-grabber", "aria-hidden": "true" }),

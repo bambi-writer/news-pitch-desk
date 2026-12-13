@@ -2,7 +2,7 @@ import { h, replace } from "../components/dom.js";
 import { stateBlock, linkButton } from "../components/states.js";
 
 // The article is rendered at build time by scripts/build-pages.mjs (escape-first renderer) into
-// /how-it-works/index.html. We fetch that same-origin static file and import its #static-prose node (no innerHTML).
+// /how-it-works/index.html. We fetch that same-origin static file and import its #static-prose node (no HTML-string sinks).
 export async function renderHowItWorks(ctx) {
   const host = h("div", { class: "prose" });
   replace(ctx.container, h("div", { class: "page page-how" }, h("h1", { class: "page-title", tabindex: "-1" }, "How it works"), host));

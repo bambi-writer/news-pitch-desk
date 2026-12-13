@@ -1,4 +1,4 @@
-// Tiny DOM builder. CSP rules: no innerHTML/outerHTML/insertAdjacentHTML/document.write anywhere in src/,
+// Tiny DOM builder. CSP rules: no HTML-string sinks (see tests/unit/pwa/frontend-source.test.mjs) anywhere in src/,
 // no style attributes, no string on* attributes. Every string becomes a text node (textContent semantics).
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
