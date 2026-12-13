@@ -1,43 +1,58 @@
-# Building News Pitch Desk with a Team of AI Agents
+# News Pitch Desk: An App Built by a Team of AI Agents
 
 *Class paper, December 13, 2026*
 
-## What the app is
+## The problem
 
-News Pitch Desk is an installable web app, built for one user: me, the director of media relations for a college of business. It does the part of my job that never stops, which is watching the news for a reason to call a reporter.
+Media relations is at a crossroads. Newsrooms are shrinking, so reporters get more pitches and have less time to read them. A pitch that arrives late, or that has nothing to do with what the reporter covers, gets deleted. Meanwhile, the people who write those pitches are juggling several clients or departments, often while leading integrated communications too. That leaves little time for the most important part of the job: watching the news, spotting the story where our experts can add something useful, and getting to the right reporter while the story is still fresh. PR people call this newsjacking.
 
-About every half hour by day (hourly overnight) it checks business news on 12 beats, including supply chain, housing, banking and tourism. It scores each story for newsjacking potential, matches the best ones to faculty experts from our college, and suggests reporters, including ones I never loaded. It emails me a digest at 7:30 a.m. and 2:30 p.m. every day, plus a Sunday Wrap-up with ways to still use angles I missed. When I want a pitch, it drafts one in AP style. The app never sends a pitch. I send every pitch from my own email, and sensitive stories are flagged rather than pitched.
+I am the director of media relations for a college of business at a public university in Florida. News Pitch Desk is built for my job, and it would suit any small communications office that has experts to offer and not enough hours to watch the news. It takes the news-watching off my plate so I can spend my time on what a person does best: improving and personalizing each pitch.
 
-A password-protected Agent Console lets me chat with the team that built it. An agent can only propose a change to a short list of safe files. Nothing goes live until I read the full change, type a fresh code from my authenticator app and click Approve.
+## What the app does
 
-## How I built it
+Every half hour during the day (hourly overnight), the app pulls the latest business headlines from GDELT, a free public news database. It watches 12 beats, including supply chain, ports and shipping, housing, banking, tourism and inflation. Each headline is scored by Claude, Anthropic's AI model, for how good a newsjacking opportunity it is. Stories about tragedies are flagged and never pitched.
 
-I did not write the code. I ran a team of 13 Claude Code agents, each with a name, a job, its own skills and a knowledge folder built from official documentation. Jasper, the orchestrator, planned the work and ran independent experts at the same time. Onyx designed the system, Garnet handled login, Topaz built the console, Jade handled the news data, Pearl and Saphire and Diamond handled the phone app and design, Charlene handled newsroom judgment, and Flint handled Netlify. Experts never talked to each other directly; Jasper routed every handoff, so I could see who decided what.
+For the best stories, the app does four things:
 
-The build ran in waves. Design and research came first, then the foundations, then the features. Then two gates ran: Ruby, our security expert, reviewed the work, and Quartz tested it. I approved the decisions that mattered, including the monthly spending cap, the authenticator-app requirement and the rule that the app is owner-only.
+1. **Finds the angle.** It explains why our college has something to say, such as a housing professor commenting on a mortgage-rate story.
+2. **Matches an expert.** I upload our faculty list, and the app picks the professor whose research fits. It respects university rules, such as which ranks may speak to the media and whether someone is media trained.
+3. **Suggests reporters.** It reads the bylines on matching stories and builds a list of reporters who cover the topic, including ones I never loaded. It flags priority outlets, such as The Wall Street Journal.
+4. **Drafts the pitch.** When I tap a story, it writes a pitch in AP style, which I edit.
 
-The result is a static front end, 14 Netlify Functions, Netlify Blobs for data and Supabase for accounts and roles only. Login uses email and password or Google. Every function checks the sign-in token and my role on every request, and the app never uses Supabase's secret key. At the final check, 537 unit tests and 273 browser tests passed, and automated scans found no serious accessibility problems and no secrets in the public files.
+The app never sends a pitch. I send every one from my own email, so the relationships stay mine. It emails me a digest at 7:30 a.m. and 2:30 p.m. every day, plus a Sunday Wrap-up. The Wrap-up lists "push-aheads," which are ways to still use angles I missed, such as a follow-up or a local angle.
+
+It is a web app I can install on my iPhone like a regular app. It runs on Netlify, with Netlify Blobs storing data. Supabase handles sign-in, and Claude does the scoring and drafting. The whole thing is built to cost a few dollars a month, and a hard $10 monthly cap stops the AI if something goes wrong.
+
+## How I built it: a team of 13 AI agents
+
+I did not write the code. I ran a team of 13 Claude Code agents, each with a name, a job, its own skills and a "knowledge folder" of notes from official documentation. The team's work was organized by Jasper, the orchestrator, who planned each round and ran independent experts at the same time:
+
+- **Onyx** designed the system, **Flint** handled Netlify, and **Garnet** handled login.
+- **Jade** built the news-data connections and **Topaz** built the Agent Console.
+- **Pearl**, **Saphire** and **Diamond** built and designed the phone app.
+- **Charlene** supplied newsroom judgment: the beats, the scoring rules and the pitch style.
+- **Ruby** reviewed security and **Quartz** tested everything.
+
+Experts never talk to each other directly. Jasper routes every handoff, so I could see who decided what. Nothing was built until the design had passed review, and nothing was finished until Ruby and Quartz had signed off.
+
+The Agent Console is where I can chat with this same team inside the app. An agent can only propose a change to a short list of safe text files. Nothing goes live until I read the full change, type a fresh code from my authenticator app and click Approve.
+
+Access is locked down. People can sign up with email or Google, but a new account sees nothing. Only my account has the `super_admin` role, which I granted once, by hand. Every server function checks the sign-in and the role on every request.
 
 ## Bugs and problems we had to fix
 
-**The design reviews caught problems before any code existed.** Ruby ruled that Approve needs an authenticator code, because Google sign-in can't be forced to ask for a password again. She also required our Functions to verify tokens themselves instead of using a shortcut that skips the issuer check. And she kept agents from editing the database files, security docs and my setup guides.
+**Design reviews caught problems before any code existed.** Ruby ruled that Approve needs an authenticator code, because Google sign-in can't be forced to ask for a password again. She required our functions to verify sign-in tokens themselves instead of using a shortcut that skips an important check. She also kept agents from editing the database files, security docs and my setup guides.
 
-**Browser tests found problems the unit tests missed.** Links in the footer and "Back" links were too small to tap reliably on a phone, so we enlarged them to the 44-pixel minimum. The "AI paused: monthly limit reached" message wasn't announced to screen readers until we put it in a live region.
+**Testing found what reviews missed.** Footer and "Back" links were too small to tap on a phone, so we enlarged them. The "AI paused" message wasn't announced to screen readers until we put it in a live region. Netlify's background functions returned a 404 when given a custom address.
 
-**Netlify behaved differently than the notes suggested.** A background function that had a custom web address returned a 404 at its default address, so those functions now have no custom address. In our test environment, the local Netlify server couldn't start, so we built a stand-in with three pieces.
-
-**Cost forced a redesign.** Scoring each headline one at a time makes every news check slow, and slow runs eat the Free plan's 300 monthly credits. Our build notes estimate about 130 credits a month as built, against about 81 if scoring ran four at a time, so that fix is on the list for the next version.
-
-**The live sign-in problem.** After deploy, the app's check of my account answered 401 and showed me as signed out, even though login itself worked. To find out why without exposing anything private, we added a diagnostic that logs and shows only a fixed one-word reason, never a token or an email. Ruby approved that approach. The cause turned out to be a Netlify setting, not our code: the site was not set to public, so requests were blocked before they reached our functions. Once I made the site public, sign-in worked. The app's own login and role checks still protect the data, so a public site is not an open one. The temporary diagnostics are marked for removal.
+**The sign-in problem.** After the first deploy, the app showed me as signed out even though login worked. We added a temporary diagnostic that revealed only a one-word reason, never a token or email. The cause was a Netlify setting: the site wasn't public, so requests were blocked before reaching our code. Making the site public fixed it. My own login and role checks still protect the data.
 
 ## What I learned
 
-First, agents draft quickly and drafts look finished. The review gates found real problems in work that looked complete, so the gates mattered more than the drafting.
+Agents draft quickly, and drafts look finished. The review gates found real problems in work that looked complete, so the gates mattered more than the drafting.
 
-Second, tests only prove what they cover. Mocked tests can't show that Supabase, Netlify or an iPhone behaves the same way, and the live sign-in problem proved it, because the fault sat in a Netlify setting no test could see. Still untested are real iPhone installation, screen readers and the live two-step login. I'll check those myself.
+Tests only prove what they cover. Mocked tests can't show how Supabase, Netlify or an iPhone behave, and the sign-in problem proved it. I still need to check iPhone installation, screen readers and the live two-step login myself.
 
-Third, plain rules beat clever features. "The app never sends a pitch," "agents only propose" and "one admin" are easy to explain and to test.
+Plain rules beat clever features. "The app never sends a pitch" and "agents only propose" are easy to explain and easy to test.
 
-I also learned to write down what we chose not to fix. Our build notes list the accepted risks, such as old data that is never pruned, so they are decisions and not surprises.
-
-Finally, judgment stayed with me. The agents did the typing, but I decided what the app should refuse to do. As a media relations director, I'd compare it to a good newsroom desk. Writers move fast, editors catch the problems, and the person whose name is on the work signs off.
+Finally, judgment stayed with me. The agents did the typing, but I decided what the app should refuse to do. It works like a good newsroom desk: writers move fast, editors catch the problems, and the person whose name is on the work signs off.
