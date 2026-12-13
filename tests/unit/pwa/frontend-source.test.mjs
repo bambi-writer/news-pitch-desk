@@ -59,3 +59,16 @@ test("build-pages output is CSP-clean and escape-first", async () => {
   for (const l of ["https://docs.netlify.com", "https://supabase.com/docs", "https://docs.claude.com", "https://www.gdeltproject.org", "https://fred.stlouisfed.org/docs/api", "https://resend.com/docs", "https://github.com/bambi-writer/news-pitch-desk", "https://mcp-api.netlify.app/", "/guide/"]) assert.ok(res.includes(`href="${l}"`), l);
   assert.ok(!/docs\.anthropic\.com/.test(res), "one Anthropic docs host");
 });
+
+test("axe fixes: names come from visible text, wrong code marks the field invalid, stale file is an alert dialog, AI pause is polite and disables input", () => {
+  const shell = readFileSync(join(root, "src/components/shell.js"), "utf8");
+  assert.ok(!/setAttribute\("aria-label",\s*n > 0/.test(shell), "no aria-label on the Agents tab: label-in-name (N-4)");
+  assert.match(shell, /visually-hidden waiting/);
+  const more = readFileSync(join(root, "src/pages/more.js"), "utf8");
+  assert.ok(!/Two-step login, /.test(more), "no aria-label that differs from the visible text (N-5)");
+  const sheet = readFileSync(join(root, "src/components/approve-sheet.js"), "utf8");
+  assert.match(sheet, /aria-invalid/); assert.match(sheet, /removeAttribute\("aria-invalid"\)/);
+  assert.match(sheet, /role: "alertdialog"/); assert.match(sheet, /initialFocus: "\[data-close\]"/); assert.match(sheet, /Ask Again/);
+  const agents = readFileSync(join(root, "src/pages/agents.js"), "utf8");
+  assert.match(agents, /errBox = h\("div", \{ role: "status" \}\)/); assert.match(agents, /input\.disabled = true/);
+});

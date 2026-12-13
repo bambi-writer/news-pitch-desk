@@ -32,7 +32,15 @@ export function authPage(container, title, { lede } = {}) {
   const main = h("main", { class: "app-main page", id: "main" }, card, alertRegion, status);
   container.append(main);
   queueMicrotask(() => heading.focus());
-  return { main, card, heading, alert: (t) => { alertRegion.textContent = t ?? ""; }, announce: (t) => { status.textContent = t ?? ""; } };
+  // alert(text | [lines]): one or more lines into the page's single role=alert region (cleared first so a repeat is re-announced).
+  const alert = (t) => {
+    const lines = (Array.isArray(t) ? t : [t]).filter((x) => typeof x === "string" && x);
+    alertRegion.replaceChildren();
+    if (!lines.length) return;
+    if (lines.length === 1) alertRegion.textContent = lines[0];
+    else alertRegion.append(...lines.map((x) => h("p", {}, x)));
+  };
+  return { main, card, heading, alertRegion, alert, announce: (t) => { status.textContent = t ?? ""; } };
 }
 
 export function banner(kind, text, role = "status") {

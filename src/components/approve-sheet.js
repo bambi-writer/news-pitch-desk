@@ -48,6 +48,19 @@ export function approveMessage(err, who = "the agent") {
   return { kind: "other", text: "Couldn't approve this change. Try again, or reload to check its status.", keep: true };
 }
 
+// A stale or changed file is a decision point: an alert dialog with the safe action (Close) focused.
+function staleAlert(ctx, p) {
+  openDialog({
+    title: "This file changed", role: "alertdialog", initialFocus: "[data-close]",
+    build(body, footer, { close }) {
+      body.append(h("p", { id: "stale-msg" }, "Someone edited it after the proposal was made. Ask the agent to redo the change."));
+      footer.append(
+        h("button", { type: "button", class: "btn", "data-close": "", onclick: () => close("close") }, "Close"),
+        h("button", { type: "button", class: "btn btn-primary", onclick: () => { close("ask"); if (p?.agent) ctx.navigate(`/agents/${encodeURIComponent(p.agent)}`); } }, "Ask Again"));
+    },
+  });
+}
+
 // Approve flow: code -> stepUp(proposalId, code) (Garnet) -> POST approve with {proposalId, contentHash, stepUpToken} only.
 export function openApproveSheet({ proposal: p, ctx, displayName, onDone }) {
   let working = false, blocked = false;
@@ -62,8 +75,8 @@ export function openApproveSheet({ proposal: p, ctx, displayName, onDone }) {
       const setUp = h("a", { class: "btn btn-secondary", href: "/two-step", hidden: true, onclick: (e) => { e.preventDefault(); close("setup"); (ctx.openTwoStepSetup || ctx.navigate)(location.pathname + location.search); } }, "Set Up");
       const logOut = h("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => { close("logout"); ctx.signOut?.(); } }, "Log out");
       const refresh = () => { approve.disabled = working || blocked || code.value.length !== 6; };
-      const show = (m) => { msg.textContent = m.text; msg.hidden = false; };
-      code.addEventListener("input", () => { code.value = code.value.replace(/\D/g, "").slice(0, 6); refresh(); });
+      const show = (m, invalid = false) => { msg.textContent = m.text; msg.hidden = false; if (invalid) code.setAttribute("aria-invalid", "true"); };
+      code.addEventListener("input", () => { code.removeAttribute("aria-invalid"); code.value = code.value.replace(/\D/g, "").slice(0, 6); refresh(); });
       body.append(
         h("p", { class: "card-meta" }, `${p.path} · ${(Number(p.size) / 1024).toFixed(1)} KB · ${statsText(stats)}`),
         diffView(p.diff, p.path),
@@ -98,7 +111,8 @@ export function openApproveSheet({ proposal: p, ctx, displayName, onDone }) {
           if (err?.handled || err?.code === "signed_out") { close("expired"); return; } // authFetch shows the session-expired / no-access screen
           const m = approveMessage(err, displayName);
           working = false; code.readOnly = false; approve.textContent = "Approve";
-          show(m);
+          show(m, ["code", "tries"].includes(m.kind));
+          if (m.kind === "stale" || m.kind === "changed") { close("stale"); onDone({ status: "stale" }); staleAlert(ctx, p); return; }
           if (!m.keep) blocked = true;
           if (m.kind === "noauth") setUp.hidden = false;
           if (m.kind === "fresh") logOut.hidden = false;

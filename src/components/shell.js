@@ -60,10 +60,9 @@ export function buildShell() {
         const a = set.agents;
         a.hidden = !visible;
         const n = Number(waiting) || 0;
-        a.setAttribute("aria-label", n > 0 ? `Agents, ${n} waiting` : "Agents");
-        if (!n) a.removeAttribute("aria-label");
-        const old = a.querySelector(".badge"); if (old) old.remove();
-        if (n > 0) a.append(h("span", { class: "badge badge-info", "aria-hidden": "true" }, String(n)));
+        a.removeAttribute("aria-label"); // the name comes from the visible text, so it always starts with "Agents" (label-in-name)
+        for (const old of a.querySelectorAll(".badge, .visually-hidden.waiting")) old.remove();
+        if (n > 0) a.append(h("span", { class: "badge badge-info" }, String(n)), h("span", { class: "visually-hidden waiting" }, " waiting"));
       }
     },
     reset() { replace(page); alertEl.textContent = ""; statusEl.textContent = ""; },

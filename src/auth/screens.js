@@ -63,7 +63,7 @@ function inAppBanner() {
 
 // ---------------------------------------------------------------- Log in (§4)
 export function renderLogin(container) {
-  const { card, alert } = authPage(container, "Log in");
+  const { card, alert, alertRegion } = authPage(container, "Log in");
   flashBanner(card);
   card.append(offlineBanner(offlineText("sign in")));
   const inApp = isInAppBrowser();
@@ -71,18 +71,29 @@ export function renderLogin(container) {
   card.append(googleButton(card, { describedBy: inApp ? "inapp-text" : undefined }), h("p", { class: "auth-divider" }, "or"));
   const email = field({ label: "Email", type: "email", name: "email", attrs: { autocomplete: "username", inputmode: "email", autocapitalize: "none", autocorrect: "off", spellcheck: "false", placeholder: "name@fau.edu" } });
   const pw = passwordField({ autocomplete: "current-password" });
-  const summary = h("div", { class: "error-summary", tabindex: "-1", hidden: true, id: "login-error" });
+  // N-8: the page's single role=alert region sits in the form, above the fields, and the fields point at it.
+  alertRegion.id = "login-error";
   const submit = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Log in");
-  const form = h("form", { novalidate: true, "aria-describedby": "login-error" }, summary, email.wrap, pw.wrap, submit);
+  const form = h("form", { novalidate: true, "aria-describedby": "login-error" }, alertRegion, email.wrap, pw.wrap, submit);
   const forgot = h("a", { href: AUTH_PATHS.forgot, "data-link": "" }, "Forgot password?");
   forgot.addEventListener("click", () => rememberEmail(email.input.value));
   card.append(form,
     h("p", {}, forgot),
     h("p", {}, "New here? ", h("a", { href: AUTH_PATHS.signup, "data-link": "" }, "Create account")));
-  const showSummary = (lines) => { summary.replaceChildren(...lines.map((t) => h("p", {}, t))); summary.hidden = false; summary.focus(); };
+  const describe = (on) => {
+    for (const f of [email, pw]) {
+      const ids = (f.input.getAttribute("aria-describedby") ?? "").split(" ").filter((x) => x && x !== "login-error");
+      if (on) ids.push("login-error");
+      f.input.setAttribute("aria-describedby", ids.join(" "));
+      if (on) f.input.setAttribute("aria-invalid", "true"); else f.input.removeAttribute("aria-invalid");
+    }
+  };
+  // Credential failures: same text for every case (no enumeration), announced once in the alert region; focus stays
+  // in the form on the (cleared) password field; the email is kept.
+  const showSummary = (lines) => { alert(lines); describe(true); pw.input.focus(); };
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    email.setError(null); pw.setError(null); summary.hidden = true; alert("");
+    email.setError(null); pw.setError(null); describe(false); alert("");
     const e = email.input.value.trim(), p = pw.input.value;
     if (!e) return email.setError(T.noEmail), email.input.focus();
     if (!EMAIL_RE.test(e)) return email.setError(T.badEmail), email.input.focus();

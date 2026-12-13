@@ -66,7 +66,7 @@ export async function renderChat(ctx) {
   const agent = roster.find((a) => a.name === name);
   const log = h("div", { class: "chat-log", role: "log", "aria-label": "Conversation", "aria-live": "polite" });
   const typing = h("p", { class: "chat-typing", role: "status" });
-  const errBox = h("div", null);
+  const errBox = h("div", { role: "status" }); // polite: no-retry notices (AI paused, budget) are announced here
   const input = h("textarea", { class: "textarea", id: "chat-input", rows: "3", "aria-describedby": "chat-hint" });
   const ask = h("button", { type: "button", class: "btn btn-primary", disabled: true }, "Ask");
   const stop = h("button", { type: "button", class: "btn btn-secondary", hidden: true }, "Stop");
@@ -139,10 +139,13 @@ export async function renderChat(ctx) {
     }
     busy(false);
     if (failed) {
-      ctx.alert(failed.text);
+      if (failed.retry) ctx.alert(failed.text);
       replace(errBox, banner(failed.kind === "offline" ? "offline" : "error", failed.text, failed.retry ? button("Try Again", () => retry_(), "btn btn-primary") : null));
       if (failed.kind === "off") composer.hidden = true;
-      if (!failed.retry) ask.disabled = true;
+      if (!failed.retry) { // AI paused / budget used / console off: explain and stop (no retry)
+        ask.disabled = true; input.disabled = true;
+        const hint = document.getElementById("chat-hint"); if (hint) hint.textContent = failed.text;
+      }
     } else ctx.status(`${who} finished writing.`);
     ctl = null;
   }

@@ -8,7 +8,7 @@ const link = (href, label, caption) => h("li", null, h("a", { class: "list-row c
 
 export async function renderMore(ctx) {
   const stepStatus = h("span", { class: "muted" }, "Checking\u2026");
-  const stepLink = h("a", { class: "list-row card", href: "/two-step", "aria-label": "Two-step login, Checking" }, h("span", { class: "card-title" }, "Two-step login"), " ", stepStatus);
+  const stepLink = h("a", { class: "list-row card", href: "/two-step" }, h("span", { class: "card-title" }, "Two-step login"), " ", stepStatus);
   const installHost = h("div", { id: "more-install" });
   const emailLine = h("p", { class: "muted" });
   const signOutBtn = button("Sign out", () => ctx.confirmAndSignOut(signOutBtn, { unsaved: hasUnsaved() }), "btn btn-danger");
@@ -35,8 +35,7 @@ export async function renderMore(ctx) {
     if (ctx.signal.aborted) return;
     const label = st === "on" ? "On" : st === "off" ? "Not set up" : "Can't check";
     stepStatus.textContent = label;
-    stepLink.setAttribute("aria-label", `Two-step login, ${label}`);
-  } catch { stepStatus.textContent = "Can't check"; stepLink.setAttribute("aria-label", "Two-step login, Can't check"); }
+  } catch { stepStatus.textContent = "Can't check"; }
   try { const email = await ctx.getEmail(); if (email && !ctx.signal.aborted) emailLine.textContent = `You're signed in as ${email}`; } catch { /* caption only */ }
 }
 
