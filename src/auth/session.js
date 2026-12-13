@@ -108,8 +108,11 @@ export async function authFetch(url, init = {}, { redirectOnAuthError = true } =
 /** GET /api/me without side effects. */
 export async function getRole() {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return { role: null, error: "offline" };
+  // cause (diagnostic only, fixed words): "no_local_session" = supabase-js had no session, /api/me was never called;
+  // "server_401" = our Function refused the token (its log line says why).
+  if (!(await accessToken())) return { role: null, error: "signed_out", cause: "no_local_session" };
   const res = await authFetch("/api/me", { method: "GET" }, { redirectOnAuthError: false });
-  if (res.status === 401) return { role: null, error: "signed_out" };
+  if (res.status === 401) return { role: null, error: "signed_out", cause: "server_401" };
   if (!res.ok) return { role: null, error: res.status === 503 ? "unavailable" : "error" };
   try {
     const b = await res.json();
@@ -139,8 +142,9 @@ async function twoStepRoute() {
 export async function routeAfterSignIn({ takeReturn }) {
   const { data } = await getClient().auth.getSession();
   const token = data?.session?.access_token;
-  if (!token) return nav(AUTH_PATHS.login);
+  if (!token) { console.warn("[auth] no session after sign-in"); return nav(AUTH_PATHS.login); }
   if (!hasPrimarySignIn(token)) {
+    console.warn("[auth] sign-in method not accepted (no password/oauth amr)");
     try { await getClient().auth.signOut({ scope: "local" }); } catch { /* ignore */ }
     setFlash("info", "Email confirmed. Log in to continue.");
     return nav(AUTH_PATHS.login);
@@ -149,7 +153,11 @@ export async function routeAfterSignIn({ takeReturn }) {
   if (r.role === "user") return nav(AUTH_PATHS.noAccess);
   if (r.role === "super_admin" && r.needsTotp) return nav(await twoStepRoute());
   if (r.role === "super_admin") return nav(takeReturn());
-  if (r.error === "signed_out") { setFlash("info", "You were signed out. Log in to continue."); return nav(AUTH_PATHS.login); }
+  if (r.error === "signed_out") {
+    console.warn(`[auth] signed out after sign-in: ${r.cause ?? "unknown"}`); // fixed words only, never a token or email
+    setFlash("info", "You were signed out. Log in to continue.");
+    return nav(AUTH_PATHS.login);
+  }
   return nav(AUTH_PATHS.accessError);
 }
 

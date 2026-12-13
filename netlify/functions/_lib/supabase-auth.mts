@@ -132,6 +132,9 @@ export function toAuthFailure(err: unknown): { status: number; reason: string } 
 }
 export function authFailureResponse(err: unknown, requestId?: string): Response {
   const f = toAuthFailure(err);
+  // A raw error (thrown before or outside requireAuth, e.g. a store that couldn't open) is logged here by class name;
+  // AuthFailures were already logged by requireAuth.
+  if (!(err instanceof AuthFailure)) logAuthFailure(null, f.status, f.reason, undefined, err);
   const body: Record<string, string> = { ...PUBLIC[f.status] };
   if (f.status === 403 && CODE_403[f.reason]) body.code = CODE_403[f.reason];
   if (f.status === 503 && BODY_503[f.reason]) Object.assign(body, BODY_503[f.reason]);
@@ -500,10 +503,33 @@ export async function requireAuth(req: Request, context: any, opts: RequireAuthO
     return { userId: claims.sub, sessionId: sid, role, aal: claims.aal ?? "aal1", claims, verifiedFactorCount, markSeen };
   } catch (e) {
     const f = toAuthFailure(e);
+    logAuthFailure(req, f.status, f.reason, need, e instanceof AuthFailure ? undefined : e);
     if (f.status === 403) await report({ event: "auth_refused", reason: f.reason, status: 403, userId: claims?.sub, role, sessionId: claims?.session_id });
     if (e instanceof AuthFailure) throw e;
     throw new AuthFailure("internal_error", 401);
   }
+}
+
+// ---- diagnostic log (production incident 2026-12-13) ---------------------------------------------
+// One warn line per refused request so Netlify function logs show WHY, e.g.
+//   {"at":"auth","route":"/api/me","status":401,"reason":"unknown_kid","need":"any"}
+// Only fixed code words: the reason is one of this file's fail("...") literals (anything else → "other"), the route
+// is the URL path (no query, safe characters only), and for a non-AuthFailure bug only the error's class name.
+// Never the token, header, claims, sub, session id, email, IP or any upstream text.
+const LOG_WORD = /^[a-z0-9_]{1,40}$/;
+export function authLogLine(req: Request | null, status: number, reason: string, need?: string, err?: unknown): Record<string, unknown> {
+  let route = "?";
+  try { route = new URL(req?.url ?? "").pathname.replace(/[^A-Za-z0-9/_-]/g, "").slice(0, 80) || "/"; } catch { /* keep "?" */ }
+  const line: Record<string, unknown> = { at: "auth", route, status, reason: LOG_WORD.test(reason) ? reason : "other" };
+  if (typeof need === "string" && LOG_WORD.test(need)) line.need = need;
+  if (err !== undefined) {
+    const name = (err as any)?.name;
+    line.error = typeof name === "string" && /^[A-Za-z]{1,40}$/.test(name) ? name : "unknown";
+  }
+  return line;
+}
+function logAuthFailure(req: Request | null, status: number, reason: string, need?: string, err?: unknown): void {
+  try { console.warn(JSON.stringify(authLogLine(req, status, reason, need, err))); } catch { /* logging never changes the outcome */ }
 }
 
 /** Wrap a Functions v2 handler. lastSeen is written only when the handler answers < 400. */
