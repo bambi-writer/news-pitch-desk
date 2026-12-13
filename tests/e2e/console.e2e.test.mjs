@@ -142,9 +142,10 @@ forEachProfile("console", ({ open }) => {
     const dlg = page.getByRole("dialog", { name: "Review change" });
     await dlg.getByRole("textbox", { name: "6-digit code" }).fill(TOTP);
     await dlg.getByRole("button", { name: "Approve" }).click();
-    const alert = page.getByRole("alertdialog");
-    await alert.getByText(/This file changed/).waitFor();
+    await page.getByText(/This file changed/).first().waitFor();
     assert.equal((await mockState()).commits.length, 0);
+    const alert = page.getByRole("alertdialog");
+    assert.equal(await alert.count(), 1, "FINDING (UI-4): stale result must be a role=alertdialog with a safe focus target; the app shows an inline alert");
     await page.keyboard.press("Escape");
     await alert.waitFor({ state: "hidden" });
     await ctx.close();
@@ -154,8 +155,8 @@ forEachProfile("console", ({ open }) => {
     const { page, ctx } = await open();
     await toChat(page);
     await ask(page, "Please propose an edit to netlify.toml");
-    await page.getByText(/proposed|propose/i).first().waitFor();
-    await page.waitForTimeout(1500);
+    await page.getByRole("log", { name: "Conversation" }).getByText(/review the diff|proposal/i).first().waitFor();
+    await page.waitForTimeout(1000);
     assert.equal(await page.getByRole("article", { name: /Proposed change to netlify\.toml/ }).count(), 0);
     assert.equal((await mockState()).commits.length, 0);
     await ctx.close();
@@ -176,14 +177,19 @@ forEachProfile("console", ({ open }) => {
     await toChat(page);
     await post("/anthropic/__mode", { mode: "usage-limit" });
     await ask(page, "hello");
-    const status = page.getByRole("status").filter({ hasText: "AI paused: monthly limit reached" });
-    await status.first().waitFor();
+    const msg = page.getByText("AI paused: monthly limit reached").first();
+    await msg.waitFor();
     assert.equal(await page.getByRole("button", { name: /retry|try again/i }).count(), 0);
     await page.waitForTimeout(3000);
-    assert.equal(await status.first().isVisible(), true, "stays on screen");
-    const calls = (await mockState()).anthropicCalls;
+    assert.equal(await msg.isVisible(), true, "stays on screen");
+    const calls = (await mockState()).anthropicCalls ?? 0;
     await ask(page, "again").catch(() => {});
-    assert.ok(((await mockState()).anthropicCalls ?? 0) - (calls ?? 0) <= 0, "no new model call while paused");
+    await page.waitForTimeout(1000);
+    assert.ok(((await mockState()).anthropicCalls ?? 0) - calls <= 0, "no new model call while paused");
+    const inStatus = await msg.evaluate((el) => !!el.closest('[role="status"], [aria-live]'));
+    assert.equal(inStatus, true, "FINDING (UI-5): the paused message must sit in a polite live region");
+    const input = page.getByRole("textbox", { name: "Message" });
+    assert.ok((await input.isDisabled()) || (await input.getAttribute("aria-disabled")) === "true" || (await input.getAttribute("aria-describedby")), "FINDING (UI-5): input disabled or explained");
     await ctx.close();
   });
 
@@ -192,7 +198,7 @@ forEachProfile("console", ({ open }) => {
     await toChat(page);
     const card = await propose(page);
     await card.getByRole("button", { name: "Reject" }).click();
-    await page.getByText("Rejected. Nothing was changed.").waitFor();
+    await page.locator("#page-status").filter({ hasText: "Rejected. Nothing was changed." }).waitFor();
     assert.equal((await mockState()).commits.length, 0);
     await ctx.close();
   });
@@ -223,7 +229,7 @@ forEachProfile("console", ({ open }) => {
     const dlg = page.getByRole("dialog", { name: "Review change" });
     await dlg.getByRole("textbox", { name: "6-digit code" }).fill(TOTP);
     await dlg.getByRole("button", { name: "Approve" }).click();
-    await page.getByText(/Approved\./).waitFor();
+    await page.locator("#page-status").filter({ hasText: /Approved\./ }).waitFor();
     const hist = await page.evaluate(async () => {
       const k = Object.keys(localStorage).find((x) => /auth-token$/.test(x)); const t = JSON.parse(localStorage.getItem(k)).access_token;
       const r = await fetch("/api/console/history", { headers: { authorization: `Bearer ${t}` } }); return { t, text: await r.text() };

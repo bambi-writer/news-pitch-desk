@@ -60,7 +60,9 @@ forEachProfile("access", ({ open }) => {
     await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
     await ctx.route("**/api/**", (r) => r.fulfill({ status: 403, json: { error: "No access", code: "no_access" } }));
     await page.reload();
-    await page.getByRole("heading", { level: 1, name: "No access yet" }).waitFor();
+    // /api/me itself is refused too, so the spec's fail-closed state "Can't check your access" is also acceptable
+    await page.getByRole("heading", { level: 1, name: /No access yet|Can't check your access/ }).waitFor();
+    assert.equal(await page.getByRole("heading", { level: 1, name: "Today" }).count(), 0, "no owner content");
     const n = apiCalls.length; await page.waitForTimeout(1500);
     assert.ok(apiCalls.length - n <= 2, "no retry loop");
     await ctx.close();

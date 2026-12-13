@@ -1,6 +1,9 @@
 // Shared e2e plumbing. Needs `npm run dev:mock` running (mock upstreams :9999 + netlify dev :8888).
 // Run with --test-concurrency=1: all files share one mock server and its state.
 import { describe, before, after, beforeEach } from "node:test";
+import { rmSync, existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { activeProfiles, APP_ORIGIN, MOCK_BASE } from "../playwright.config.mjs";
 import { launchChromium, newContext, routeSupabase, signInAs, resetMock, mockState, watchConsole } from "./index.mjs";
 import { STORIES, STORY_DETAIL, SENSITIVE_DETAIL, COMING_UP, DRAFT } from "./fixtures.mjs";
@@ -8,6 +11,14 @@ import { STORIES, STORY_DETAIL, SENSITIVE_DETAIL, COMING_UP, DRAFT } from "./fix
 export { APP_ORIGIN, MOCK_BASE, mockState, resetMock };
 export const MOCK_PASSWORD = "test-password-not-real";
 export const TOTP = "123456";
+
+// Local-dev Blobs (netlify functions:serve / netlify dev) persist between tests: sessions, AI-paused flag, monthly
+// approve cap (10), proposals. Wipe the LOCAL emulation folder so every test starts clean. Guarded to that folder only.
+const BLOBS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../.netlify/blobs-serve/entries");
+export function resetLocalBlobs() {
+  if (!BLOBS.endsWith(path.join(".netlify", "blobs-serve", "entries"))) throw new Error("refusing to wipe unexpected path");
+  if (existsSync(BLOBS)) rmSync(BLOBS, { recursive: true, force: true });
+}
 
 export async function requireApp() {
   for (const [name, url] of [["app", `${APP_ORIGIN}/`], ["mock", `${MOCK_BASE}/__state`]]) {
@@ -61,7 +72,7 @@ export function forEachProfile(title, fn, { only } = {}) {
       const holder = {};
       before(async () => { await requireApp(); holder.browser = await launchChromium(); });
       after(async () => { await holder.browser?.close(); });
-      beforeEach(async () => { await resetMock(); });
+      beforeEach(async () => { await resetMock(); resetLocalBlobs(); });
       fn({ profile, browser: () => holder.browser, open: (o) => openSession(holder.browser, profile, o) });
     });
   }
