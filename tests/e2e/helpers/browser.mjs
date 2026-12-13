@@ -1,7 +1,7 @@
 // Browser and context helpers. Always trace off.
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
-import { CONTEXT_DEFAULTS, SUPABASE_URL, MOCK_BASE } from "../playwright.config.mjs";
+import { CONTEXT_DEFAULTS, SUPABASE_URL, MOCK_BASE, APP_ORIGIN } from "../playwright.config.mjs";
 
 const pw = createRequire(import.meta.url)("playwright");
 export const { chromium, webkit, devices } = pw;
@@ -20,7 +20,7 @@ export async function newContext(browser, profile = { device: "iPhone 15", color
   const base = profile.device ? devices[profile.device] : { viewport: { width: 1280, height: 800 } };
   if (profile.device && !base) throw new Error(`unknown device ${profile.device}`);
   // Chromium cannot use isMobile+WebKit UA quirks identically, but the descriptor works for layout.
-  return browser.newContext({ ...base, ...CONTEXT_DEFAULTS, colorScheme: profile.colorScheme, serviceWorkers: "allow", ...extra });
+  return browser.newContext({ ...base, ...CONTEXT_DEFAULTS, colorScheme: profile.colorScheme, serviceWorkers: "allow", baseURL: APP_ORIGIN, ...extra });
 }
 
 // Forward browser calls to the real-looking SUPABASE_URL (matches the CSP) onto the mock "supabase" upstream.

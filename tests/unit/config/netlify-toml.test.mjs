@@ -63,7 +63,10 @@ test("SPA fallback does not force and does not name /api", () => {
   const r = cfg.redirects.find((x) => x.from === "/*");
   assert.equal(r.to, "/index.html"); assert.equal(r.status, 200);
   assert.ok(!("force" in r));
-  assert.ok(!cfg.redirects.some((x) => /^\/(api|guide)/.test(x.from)));
+  const api = cfg.redirects.find((x) => x.from === "/api/*");
+  assert.equal(api.to, "/api-not-found.json"); assert.equal(api.status, 404); assert.ok(!("force" in api));
+  assert.ok(cfg.redirects.indexOf(api) < cfg.redirects.indexOf(r), "api rule above the catch-all");
+  assert.ok(!cfg.redirects.some((x) => /^\/guide/.test(x.from)));
 });
 
 test("no env values, no secrets, no function schedules in the toml", () => {

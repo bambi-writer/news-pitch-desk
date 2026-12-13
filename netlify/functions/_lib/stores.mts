@@ -3,7 +3,6 @@
 export const STORE_NAMES = [
   "articles", "stories", "experts", "reporters", "pitches", "alerts",
   "baselines", "runs", "jobs", "proposals", "sessions", "audit",
-  "digests", // digest/YYYY-MM-DD-am|pm|sun keys; not in doc 05's table [U: Onyx to confirm]
 ] as const;
 
 export type StoreName = (typeof STORE_NAMES)[number];

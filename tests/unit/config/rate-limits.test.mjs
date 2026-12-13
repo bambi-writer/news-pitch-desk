@@ -27,3 +27,13 @@ test("function schedules and background names live in function files, not netlif
   const toml = readFileSync(new URL("../../../netlify.toml", import.meta.url), "utf8");
   assert.ok(!/schedule\s*=|rateLimit/.test(toml));
 });
+
+// Netlify reads `config` by static analysis: an imported constant (schedule: TICK_CRON) is silently ignored
+// and the function never runs on a schedule (found with `netlify functions:build`, Wave 3). Keep literals.
+test("every scheduled function has a string-literal cron in its config", () => {
+  for (const f of files) {
+    const t = readFileSync(path.join(dir, f), "utf8");
+    const m = /export const config\s*=\s*\{[^}]*\bschedule\s*:\s*([^,}\n]+)/.exec(t);
+    if (m) assert.match(m[1].trim(), /^"[^"]+"$/, `${f}: schedule must be a literal string, got ${m[1].trim()}`);
+  }
+});

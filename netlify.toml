@@ -35,6 +35,14 @@
     Cache-Control = "no-cache"
     Content-Type = "application/manifest+json"
 
+# Unknown /api/* paths get a JSON 404, not the HTML shell. Not forced, so real Functions (config.path) answer first:
+# netlify-cli's dev proxy matches Functions before redirects; production order is [U]: after the first deploy,
+# `curl -i https://<site>/api/me` must return 401 JSON (not 404) and `/api/zzz` must return 404 JSON.
+[[redirects]]
+  from = "/api/*"
+  to = "/api-not-found.json"
+  status = 404
+
 # SPA fallback. Not forced, so real static files (/guide/, /offline.html, /app.js, ...) win.
 # /api/* are Functions with their own config.path [U: confirm Functions are matched before this rule on a deploy].
 [[redirects]]

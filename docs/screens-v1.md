@@ -349,7 +349,7 @@ Chat with the team. Changes only go live when you approve them.
 | Intro | "Chat with the team. Changes only go live when you approve them." | |
 | Agent card | `article` with `heading` level 2 = displayName | |
 | Details | Role id (`name`), "Model: Opus" (alias) plus `modelId` in smaller text, personality text, "Knowledge folder: knowledge/orchestrator/" | Text |
-| Chat | "Chat" | `button` or link "Chat with {displayName}" (visible text "Chat" is contained). Opens `/agents/:name` |
+| Chat | "Chat" | `link` (styled as a button) "Chat with {displayName}" (visible text "Chat" is contained). Opens `/agents/:name` |
 | History | "History" | `link` "History" |
 | Waiting count | Banner "2 changes are waiting for you." with link **Review** when proposals exist | `role="status"`; link "Review" opens the newest waiting proposal |
 
@@ -677,7 +677,7 @@ Use `getByRole` with these names (visible text is always contained in the access
 | Story | `heading` 1 = title; `button` "Draft pitch"; headings "Angle", "Faculty expert", "Reporters"; text "Top priority" on the first reporter row (WSJ); text "New to you" on unknown reporters |
 | Draft | `heading` 1 "Draft pitch"; buttons "Copy subject", "Copy body"; link "Open in my email"; button "Redo"; button "Stop" while working. **No element with the text "Send" or "Sent" anywhere** |
 | Coming up | `heading` 1 "Coming up"; headings per date |
-| Agents | `heading` 1 "Agents"; one `article` per agent, `heading` 2 = displayName; buttons "Chat with {displayName}" |
+| Agents | `heading` 1 "Agents"; one `article` per agent, `heading` 2 = displayName; links "Chat with {displayName}" (links styled as buttons) |
 | Chat | `log` "Conversation"; `textbox` "Message"; buttons "Ask", "Stop" |
 | Proposal | `article` "Proposed change to {path}"; `region` "Changes to review"; buttons "Review", "Reject" |
 | Approve sheet | `dialog` "Review change"; `textbox` "6-digit code"; buttons "Cancel", "Approve" |
