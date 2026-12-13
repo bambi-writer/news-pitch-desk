@@ -51,17 +51,30 @@ revoke execute on function public.handle_new_user() from public, anon, authentic
 - `raw_user_meta_data` (`user_metadata`) can be changed by the user: "not a good place to store authorization data".
 - `raw_app_meta_data` (`app_metadata`) can't be changed by the user. We still keep the role in `profiles` so changes apply on the next request without waiting for a new JWT.
 
+## At most one super_admin (Ruby R4)
+
+```sql
+create unique index profiles_one_super_admin on public.profiles (role) where role = 'super_admin';
+```
+
+A second promotion fails with unique violation `23505`.
+
 ## Owner promotion (once, in the Dashboard SQL editor)
+
+**Not in the migration file** (Ruby R4). It lives in `docs/how-to-set-up-supabase-auth.md` Step 8, run after TOTP enrollment:
 
 ```sql
 update public.profiles set role = 'super_admin'
-where id = (select id from auth.users where email = 'owner@fau.edu');
+where id = (select id from auth.users where email = '<your email>')
+returning id, role;
 ```
 
-Runs as `postgres` (table owner; RLS doesn't apply to owners unless `force row level security`). Never through the app, the console or an agent proposal.
+Expect exactly 1 row. Runs as `postgres` (table owner; RLS doesn't apply to owners unless `force row level security`). Never through the app, the console or an agent proposal. Turn sign-ups off right after (R6).
 
 ## Views
 
 On Postgres 15+, use `security_invoker = true` so a view obeys the table's RLS.
 
-Worked, tested example: [`../examples/profiles-rls.sql`](../examples/profiles-rls.sql).
+## Migration file
+
+`supabase/migrations/20261213000000_profiles.sql`: header, one `begin; … commit;` transaction, pasteable into the SQL Editor as-is (no emulation), "after running" checklist. Tested by [`../examples/profiles-rls.test.mjs`](../examples/profiles-rls.test.mjs), which loads the test-only emulation [`../examples/profiles-rls.sql`](../examples/profiles-rls.sql) first.

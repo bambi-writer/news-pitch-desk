@@ -58,7 +58,7 @@ Evidence legend: **[V]** verified (2026-12-10), **[R]** recommendation, **[U]** 
 - Story clustering/dedupe, spike detector math, alert rules (threshold, quiet hours, daily cap, sensitivity=avoid never alerts)
 - Model alias → ID map and allow-list; token/size caps; secret-scan regexes
 - Beat config schema validation (used again at proposal-approval time)
-- Session cookie signing/expiry; CSRF/Origin checks; rate-limit counters (CAS conflict handling)
+- Supabase token verification (ES256-only `node:crypto` verifier against a fake JWKS: expiry with no leeway, `iss`, `aud`, `alg` swap, unknown `kid`, empty JWKS), role-per-request and `aal2` gate, session rules in Blobs (`firstSeen`, idle, absolute, not-before, `ended`), Fetch-Metadata/Origin checks; rate-limit counters (CAS conflict handling). Full list: [test-plans/supabase-auth.md](test-plans/supabase-auth.md)
 
 ### Function integration (vendors **mocked**) **[R]**
 - **GDELT**: recorded fixture responses for ArtList and TimelineVol; 429 backoff across runs; run lock prevents overlap
@@ -66,7 +66,7 @@ Evidence legend: **[V]** verified (2026-12-10), **[R]** recommendation, **[U]** 
 - **OpenAlex (optional)**: paginated author fixtures; duplicate author records; key missing/over budget
 - **Email (Resend)**: morning and afternoon digest content and timing across daylight-saving changes (one send per slot, no duplicates), "quiet so far" case, Sunday Wrap-up replacing the Sunday afternoon digest (Missed vs Pitched vs Not a fit classification, push-aheads only for missed stories still alive, "let it go" for faded or sensitive ones, scheduled dates only from FRED fixtures and `calendar.json`), optional instant alerts with daily cap, 429/5xx retry, no reporter notes or faculty phone numbers in bodies
 - **Expert import**: CSV/Excel fixtures with missing names, unknown beats, duplicates, re-import that preserves owner edits
-- **Web push**: subscription save/delete, expired subscription (410) cleanup, CSRF on subscribe
+- **Web push**: subscription save/delete, expired subscription (410) cleanup, Fetch-Metadata/Origin and role checks on subscribe
 - **Claude**: stub the Messages API/SSE: normal stream, mid-stream error, `max_tokens` truncation, `tool_use` for `propose_change` (valid, invalid path, oversized), refusal
 - **GitHub**: Contents API `201`, `409` stale SHA, `404`, `422`, 403 (token lacks scope), secondary rate limit; verify **only** the stored proposal is committed and the request includes `sha`, `branch`, fixed `committer`
 - **Blobs**: use the local Blobs emulation in `netlify dev`/Vite plugin **[V]** or an in-memory fake; test strong vs eventual reads and CAS races
@@ -75,8 +75,8 @@ Evidence legend: **[V]** verified (2026-12-10), **[R]** recommendation, **[U]** 
 Never hit live GDELT in CI. Its rate limit (~1 request/5 s **[V2]**) would make tests flaky and is unfair to a free public service. Record fixtures once and run a small, manual "live smoke test" script before demos.
 
 ### Security tests **[R]**
-- Unauthenticated and wrong-password access to every `/api/console/*` route; cookie flags (`HttpOnly`, `Secure`, `SameSite=Strict`); CSRF attempt from another origin
-- Brute-force lockout; chat/approve rate limits (note Netlify's up-to-10-s enforcement lag **[V]**: assert on app-level limits in tests)
+- Access to every `/api/*` and `/api/console/*` route with no token, a tampered or expired token, a `user`-role token and an `aal1` `super_admin` token (each refused, nothing reached); the bearer token never in a cookie or query string; no session cookie exists; CSRF attempt from another origin (Fetch Metadata and fixed Origin); exact strict CSP with no inline or third-party script (supabase-js keeps the session in `localStorage`, so the CSP is the control); Approve only with a fresh authenticator (TOTP) code, never a password or Google sign-in
+- Step-up brute force (5 refused step-ups end the session; Supabase MFA and sign-in limits are not re-tested live); chat/approve rate limits (note Netlify's up-to-10-s enforcement lag **[V]**: assert on app-level limits in tests)
 - Proposal to a denied path, to a path that normalises into a denied one, with a secret-looking string, oversized, binary
 - Approve twice (idempotency), approve after file changed, approve rejected/expired proposal
 - Built-bundle scan finds no `sk-ant-`, `github_pat_`, `ghp_`, env var names
@@ -84,7 +84,7 @@ Never hit live GDELT in CI. Its rate limit (~1 request/5 s **[V2]**) would make 
 - Dependency audit (`npm audit`) and lockfile review on every PR
 
 ### E2E (Playwright) **[R]**
-Journeys: ingest fixture → Today list shows ranked stories; open story → experts + reporters (including a *New* reporter) → draft pitch → copy; star a reporter → appears as *Cultivating*; toggle expert Media-ready; upload a faculty CSV fixture → preview → save; digest job (clock mocked to 7:30 am ET) → email payload captured (Resend mocked) and the same items appear in the inbox; Sunday job → wrap-up with push-aheads for a fixture *Missed* story; console login → chat → proposal → approve → (GitHub mocked) commit recorded; install-prompt behaviour; offline fallback. Run with `--trace off` by default in CI for speed. The cloud environment this repo is developed in ships Chromium and Playwright preinstalled.
+Journeys: ingest fixture → Today list shows ranked stories; open story → experts + reporters (including a *New* reporter) → draft pitch → copy; star a reporter → appears as *Cultivating*; toggle expert Media-ready; upload a faculty CSV fixture → preview → save; digest job (clock mocked to 7:30 am ET) → email payload captured (Resend mocked) and the same items appear in the inbox; Sunday job → wrap-up with push-aheads for a fixture *Missed* story; console sign-in with authenticator code → chat → proposal → approve → (GitHub mocked) commit recorded; install-prompt behaviour; offline fallback. Run with `--trace off` by default in CI for speed. The cloud environment this repo is developed in ships Chromium and Playwright preinstalled.
 
 ### PWA checks **[R]**
 - Manifest validity (192/512 icons, `start_url`, `display`) asserted in a unit test that parses `manifest.webmanifest` against the MDN-required members **[V]**

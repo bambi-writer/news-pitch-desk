@@ -18,7 +18,9 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
 
 ## In progress
 
-- **Supabase Auth design (owner request 2026-12-13).** Accounts with email/password and Google, `profiles.role` (`user` / `super_admin`), only `super_admin` reaches data and the console, Functions check token and role on every request, publishable key only. Wave 1 running in parallel: Opal (new agent Garnet + 2 skills + roster), Garnet (knowledge folder + tested RLS and token examples), Onyx (doc 11 + build plan), Topaz (docs 06/07 + security rules), Diamond (auth screens), Quartz (auth test plan), Flint (owner setup steps). Then Ruby reviews, Quartz signs off, and the round is pushed to `main`. No app code is built.
+- **Supabase Auth design: done (2026-12-13).** Accounts with email/password and Google, `profiles.role` (`user` / `super_admin`), only `super_admin` reaches data and the console, Functions check token and role on every request, publishable key only. New agent Garnet (supabase-auth-engineer) with 2 skills and a knowledge folder; docs 05/06/07/09/11, security rules, auth screens, test plans and owner how-to updated. Ruby: APPROVE. Quartz: PASS on the migration. Example tests: 208 (207 pass, 1 axe skip). Pushed to `main`. No app code is built.
+  - Build-time items for Garnet when writing `_lib/supabase-auth.mts` (Ruby L1–L5, low): one session field name (`failedStepUps`); stale step-up answers 403; docs list the same sign-in methods as the verifier; logout skips the aal2 check; one written rule for when the session record is created and what idle is measured from.
+  - Pearl at build time: put the R2 CSP in `netlify.toml` (C10).
 
 ## Blocked / needs checking
 
@@ -29,9 +31,9 @@ Kept by Jasper (orchestrator). Plain language; newest first. Last updated **2026
 ## Needs the owner
 
 **Supabase setup, in this order** (steps in [how-to-set-up-supabase-auth.md](how-to-set-up-supabase-auth.md)):
-1. Create the Supabase project (done or in progress).
+1. ✅ Done: Supabase project created.
 2. Switch the project to the newer ES256 signing keys; after about 1 h 15 min, revoke the old secret and turn off the legacy keys.
-3. Run the reviewed `supabase/migrations/20261213000000_profiles.sql` in the SQL Editor (after the team signs it off).
+3. ✅ Done 2026-12-13: ran `supabase/migrations/20261213000000_profiles.sql`. A second Run gave `42P07 relation "profiles" already exists` (expected; the file refuses re-runs). Live check passed: a user added in the dashboard created a `profiles` row with role `user`, so the sign-up trigger works under Supabase's auth role (TRG-4 / MIG-6). That user is unconfirmed (Auto Confirm not ticked); confirm by email link later.
 4. Sign up with your own account, then set up an authenticator app (two-step login).
 5. Run the one-line promotion SQL (expect exactly 1 row), then switch off new sign-ups.
 6. Turn on two-step login for your Supabase, Netlify, GitHub and Google accounts.

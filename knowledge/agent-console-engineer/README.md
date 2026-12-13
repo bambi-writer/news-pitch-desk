@@ -23,7 +23,7 @@ Notes in `docs/` are summaries of official documentation, each with its source l
 - [`examples/approve-cap.test.mjs`](examples/approve-cap.test.mjs)
 - [`examples/claude-retry.mjs`](examples/claude-retry.mjs): Decide whether to retry a failed Claude API call, per platform.claude.com/docs/en/api/errors
 - [`examples/claude-retry.test.mjs`](examples/claude-retry.test.mjs)
-- [`examples/github-approve.mjs`](examples/github-approve.mjs): The Approve path: commit ONE allow-listed file to main with the stored baseSha (409 → stale); sanitised summary, roster-only agent name, and the reconcile step (final trailer block + blob SHA, > 90 s).
+- [`examples/github-approve.mjs`](examples/github-approve.mjs): The Approve path: commit ONE allow-listed file to main with the stored baseSha (409 → stale); sanitised summary, roster-only agent name (13 agents; `rosterFromAgentFiles()` derives the roster from `.claude/agents/*.md` and a test keeps the two equal), and the reconcile step (final trailer block + blob SHA, > 90 s).
 - [`examples/github-approve.test.mjs`](examples/github-approve.test.mjs)
 - [`examples/sse.mjs`](examples/sse.mjs): Incremental parser for Claude's streaming Messages API (SSE). Chunks may split events anywhere.
 - [`examples/sse.test.mjs`](examples/sse.test.mjs)

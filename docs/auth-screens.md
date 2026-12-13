@@ -307,7 +307,7 @@ This page also handles the email confirmation link. It never shows tokens, codes
 |---|---|---|---|
 | Loading | Centered spinner on a plain screen, no chrome | **"Signing you in…"** | `role=status`, `aria-busy`. Shows immediately. Normal wait about 1 to 3 seconds |
 | Slow (over 8 seconds) | Same screen plus text under the spinner | "Still working. This is taking longer than usual." and button **Cancel** | Cancel returns to Log in. Don't alert |
-| Success, `super_admin` | Navigate to saved page or Today | none | Replace history entry so Back doesn't return to the callback |
+| Success, `super_admin` | "Enter your code" (10c), or "Set up two-step login" (10b) if none; then saved page or Today | none | Replace history entry so Back doesn't return to the callback. No data loads until the code is accepted |
 | Success, `user` | No access yet | | |
 | Cancelled at Google (user taps Cancel or closes) | Log in screen with inline info banner | **"Sign-in was cancelled. You can try again."** | Provider returns `error=access_denied` **[U]**. Not an error tone |
 | Google or provider error | Full screen | Title **"Couldn't sign in with Google"**. Body "Something went wrong. Try again, or log in with your email." Buttons **Try Again**, **Log in** | No technical text. Log details to the console only, never to screen |
@@ -354,13 +354,13 @@ Accessibility: `role="alertdialog"` is not needed; use a full page with heading 
 - Any tap, key press or request also counts as activity and clears the warning, so typing or scrolling is enough; the button is the explicit way to say yes. After Stay Signed In, focus stays where it was.
 - The time to respond is at least 2 minutes (WCAG 2.2.1). It does not apply to the code field itself (section 10).
 
-## 10. Approve step-up
+## 10. Two-step login and Approve
 
 Replaces the old "Enter your password to approve" field in `knowledge/ux-designer-apple-hig/examples/approve-sheet-microcopy.md`. Everything else in that example stays: diff first, agent's words labelled, the line that it goes live immediately, Cancel leading, Approve trailing.
 
-Two paths, per the plan: **A (preferred)**: the owner has an authenticator app (TOTP) and enters a 6-digit code. **B (fallback)**: a fresh sign-in within the last 5 minutes.
+**One path only (R1).** Approve needs the 6-digit code from an authenticator app (TOTP). There is no "sign in again to approve" option and no `prompt=login`: a stolen password alone must never approve. If no authenticator is set up, **Approve is unavailable**; the sheet says why and links to the setup screens (10b). Nothing here is a countdown: nobody is rushed when typing a code.
 
-### 10a. Path A: code
+### 10a. Approve with a code
 
 The Approve sheet shows the diff, then the footnote, then the code field **at the bottom of the sheet**, then buttons. The code field is shown only after the person reads the diff area; it is always present on the sheet (no hidden step) so the whole review is on one screen.
 
@@ -378,39 +378,115 @@ Review change                         (title)
 
 | State | Copy | Notes |
 |---|---|---|
-| Idle | Label "6-digit code". Helper **"Enter the 6-digit code from your authenticator app."** | Approve disabled until 6 digits |
+| Idle | Label "6-digit code". Helper **"Enter the 6-digit code from your authenticator app."** | Approve disabled until 6 digits. **No timer, no "expires in" text, no auto-clear** on the code field: the person can take as long as they need to read and type it |
 | Code complete | Approve enabled | Don't auto-submit; Approve is deliberate |
 | Checking | Button "Approving…", field read-only | Prevent a second tap (the server also guards) |
-| Wrong or expired code | Inline under field: **"That code didn't work. Wait for a new code and try again."** | Same wording for every failure. Clear the field, keep focus there. Codes rotate every 30 seconds **[U]** |
-| Too many tries | "Too many tries. Wait a minute, then try again." | Step-up endpoint is rate limited (about 10 per minute per IP) |
-| Lockout or hard failure | Session ends, Log in screen with banner "You were signed out. Log in to continue." | After repeated failures, consistent with the earlier "5 wrong tries" behavior [V] |
+| Wrong or expired code | Inline under field: **"That code didn't work. Enter the current code from your app."** | Same wording for every failure. Clear the field, keep focus there. Written into the single alert region (focus stays in the field, so it is read once). No countdown |
+| Too many tries | "Too many tries. Wait a minute, then try again." | Step-up endpoint is rate limited (about 10 per minute per IP); Supabase limits code checks to 15 a minute |
+| Session ended after 5 refused tries | Session ends, Log in screen with banner "You were signed out. Log in to continue." | Five refused step-ups end the session (R5) |
+| Needs a fresh code **[U]** | Inline: **"For your security, log out and log in again, then approve."** with a **Log out** button | Only if testing shows a second code check on an already verified session does not count as fresh (R1 [U]). Fallback is sign out, sign in, enter the code at log in (10c). Never offered as a way around the code |
 | Success | Sheet closes; inline success banner "Approved. The site will update in about a minute." with **View commit** [V] | Unchanged from the example |
-| No authenticator set up yet | Replace the code field with a text line: "Set up an authenticator app to approve changes." and a button **Set Up** that starts TOTP enrollment (QR code and manual key, then confirm with a code) | One-time. Until then use path B **[R]**. Enrollment screens are outside this task; flag for Garnet. The manual key is selectable text, the QR has an alt text "QR code for your authenticator app" and the key is shown as the equivalent |
+| **No authenticator set up** | **Approve is unavailable.** The code field is replaced by: **"Approve needs two-step login. Set up an authenticator app first."** and a link-button **Set Up** to section 10b. The Approve button stays visible but disabled, with `aria-describedby` pointing at that sentence | The owner can still read the full diff and Cancel. Returning from setup lands back on the same proposal. This state is rare because log in already requires setup (10c) |
 | Offline | Banner in sheet "You're offline. Connect to approve." | Approve disabled |
 | Session expired | Section 9 | |
 
-### 10b. Path B: fallback "Sign in again to approve"
+Every Approve asks for a code, even right after log in **[R]**, like the password rule before. Labels: Cancel (leading) and Approve (trailing), no "Done" or "Back" on the sheet [V].
 
-Offered **under the code field** as a link (**Use another way**) and shown instead of the code field when no authenticator is enrolled, or when the owner is stuck. The sheet is replaced by a short step:
+### 10b. Set up two-step login (enrolment)
+
+Route `/two-step`. Reached from: No access yet (section 7), the "Set up two-step login" required screen after log in (10c), the Approve sheet **Set Up** link, and More → Two-step login. It is a short, linear flow with a visible step label ("Step 1 of 3"). Keep the same step names throughout [V].
+
+**Step 1 of 3: Add to your app**
 
 ```
-Sign in again to approve             (title)
-For your security, confirm it's you before this change goes live.
-[G  Continue with Google ]
-Email / Password / [Log in]
-[Cancel]
+Set up two-step login               h1
+Step 1 of 3
+Open an authenticator app on your phone and add News Pitch Desk.
+[ QR code ]   alt: "QR code for your authenticator app"
+Can't scan? Enter this key instead:
+ABCD EFGH IJKL MNOP   [ Copy key ]
+Save this key in your password manager. It lets you set up a new phone.
+[ Next ]
+[ Cancel ]
 ```
 
-- Primary button label "Sign in", not "Log in" (to match the title). Google first or equal, same as Log in.
-- Success returns to the Approve sheet with the same proposal and an inline line "Signed in. Review the change, then approve." The diff and the proposal are unchanged; the content hash binds the approval **[V per plan]**. The owner still taps Approve once; **signing in does not approve by itself**.
-- Google re-auth passes through the callback screen (section 8) and returns to the same sheet. If the callback is cancelled, return to the sheet with "Sign-in was cancelled."
-- If Google needs a visible re-prompt, request one (`prompt=login`) **[U]** so a quick approval doesn't reuse an old Google session.
-- Failure copy is the same as Log in (section 4): "Email or password didn't work. Check them and try again."
-- Within five minutes of a normal sign-in, step-up path B is already satisfied; the sheet then shows the Approve button without extra step **[U]** (design allows it; confirm with Topaz and Ruby whether we still ask the code). I'd keep one explicit prompt for every Approve [R], like the password rule before.
-- Labels: Cancel (leading) and Approve (trailing), no "Done" or "Back" on the sheet [V].
+- The QR code and the **manual key are both always on screen** (the key is the full equivalent, not hidden behind a disclosure). The key is selectable text in groups of four, `overflow-wrap: anywhere`, with a **Copy key** button (44 pt; "Key copied" in `role=status`). Never shown in a page title, URL, log or screenshot-friendly toast.
+- The QR has the alt text above only; the key is the accessible route. Instruction text names no specific app brand **[R]**; "any authenticator app".
+- The secret exists only in memory on this screen. Leaving the screen discards it; coming back starts a new key. Cancel returns to where the person came from, with nothing changed.
+
+**Step 2 of 3: Confirm**
+
+```
+Confirm the code                    h1 (or step heading)
+Step 2 of 3
+Enter the 6-digit code now showing in your app.
+6-digit code
+[ 123456 ]
+[ Confirm ]    [ Back ]
+```
+
+| State | Copy | Notes |
+|---|---|---|
+| Idle | Label "6-digit code", helper "Enter the 6-digit code now showing in your app." | Same field attributes as the Approve code (section 3): numeric, `autocomplete=one-time-code`, paste allowed. **No countdown, no expiry text, no auto-clear** |
+| Checking | Button "Confirming…", field read-only | |
+| Wrong code | Inline: **"That code didn't work. Enter the current code from your app."** | Field cleared, focus stays in it; message in the single alert region. Common cause is a clock mismatch, so no blame wording |
+| Too many tries | "Too many tries. Wait a minute, then try again." | Supabase limits code checks to 15 a minute |
+| Offline | "You're offline. Connect to finish setup." | Keep what was typed. The key stays on Step 1 |
+| Error enrolling | "We couldn't finish setup. Try again." | Offers **Back** (starts over with a new key) |
+
+**Step 3 of 3: Done**
+
+```
+Two-step login is on                h1
+Step 3 of 3
+From now on, log in asks for a 6-digit code, and so does Approve.
+[ Continue ]
+```
+
+- Focus moves to the heading; the heading announces once. **Continue** goes back to where the person came from: the Approve sheet and its proposal, Log in's next step, or No access yet. A `user` who finishes here still sees No access yet (the owner then runs the promotion step outside the app).
+- If the person already has an authenticator, More → Two-step login shows "Two-step login is on" and no remove button. Removing it is not possible from the app (section 10d).
+
+Accessibility: one `h1` per step with focus on arrival; the QR is not the only route (key is text); no time limit on any step; targets 44 pt; the step label is real text, not colour or a progress bar alone.
+
+### 10c. Enter your code (at log in)
+
+Every `super_admin` request needs the code-verified session (R1), so the code comes right after a correct email and password, or after Google returns.
+
+```
+Enter your code                     h1
+Open your authenticator app and enter the 6-digit code.
+6-digit code
+[ 123456 ]
+[ Continue ]
+Lost your phone?   (link to 10d)
+```
+
+- Same field and wrong-code copy as 10a. Button label **Continue**. No timer, no "code expires in" text, no auto-submit.
+- Can't be reached by guessing: the screen appears only after a first step succeeded, and its wrong-code message is the same for every failure.
+- If the person has no authenticator yet and the role is `super_admin`, they see 10b first ("Set up two-step login", with the line "Two-step login is required to continue.") and never reach any data.
+- Offline and too-many-tries use the same lines as above. Session expiry mid-screen goes to section 9.
+- Focus lands on the heading, then Tab goes to the field.
+
+### 10d. Lost phone or authenticator app
+
+A link, **Lost your phone?**, on the Enter your code screen and in More → Two-step login opens a short static page. No account lookup, no email sent from the app.
+
+```
+Lost your phone?                    h1
+Two-step login can't be reset from this app.
+The site owner removes the old authenticator in the Supabase dashboard,
+then you set up a new one. The setup guide has the steps.
+Tip: if you saved your setup key in a password manager, you can add it to a new phone and log in right away.
+[ Back ]
+```
+
+- Recovery is done by the owner in the Supabase dashboard **[U]**: the exact dashboard route for removing a user's authenticator (and whether any recovery codes exist) is not verified. Garnet and Flint to confirm and put the steps in the how-to doc; the app page does not link to it (that doc is not public).
+- Because the owner is the only user, "site owner" and "you" are the same person; the copy stays generic so it never says who the owner is.
 
 ### Accessibility (step-up)
-- Code field label "6-digit code", `inputmode=numeric`, `autocomplete=one-time-code`, helper text linked with `aria-describedby`, error linked and announced (`role=alert`).
+- Code field label "6-digit code", `inputmode=numeric`, `autocomplete=one-time-code`, helper text linked with `aria-describedby`, error linked and announced through the **single** `role=alert` region (focus stays in the field, so no second announcement).
+- No time pressure on the field: no visible or spoken countdown, no automatic clearing, no submission on a timer (WCAG 2.2.1 and 3.3.8 spirit). Paste and password managers must work.
+- **Redundant entry (WCAG 2.2 3.3.7) [R, confirm against the W3C text]:** asking for a fresh code at Approve falls under the exception for re-entry that is required to ensure the security of the content (re-authentication). It is not a design shortcut. Everything else is prefilled where we already have it (email on Forgot password).
 - VoiceOver on Approve: "Approve, button, dimmed" while disabled. Add `aria-describedby` pointing to the footnote that says it goes live right away.
 - Focus order: sheet title, diff region (labelled "Changes to review", focusable and scrollable), agent description, footnote, code field, Cancel, Approve. Trap focus in the sheet; restore focus to the Approve trigger on close [V].
 - Diff uses −/+ markers, not colour alone [V].
@@ -424,7 +500,7 @@ HIG says to avoid alerts for common undoable actions [V]. Signing out is easily 
 
 ```
 Sign out of News Pitch Desk?
-This device will be signed out. Drafts you haven't copied will be lost.
+You'll be signed out on all your devices. Drafts you haven't copied will be lost.
 [Sign out]  (destructive style, trailing)
 [Cancel]    (leading)
 ```
@@ -432,13 +508,13 @@ This device will be signed out. Drafts you haven't copied will be lost.
 | State | Copy / behavior | Notes |
 |---|---|---|
 | Idle | Row "Sign out" with the email caption | |
-| Confirm | Title "Sign out?" Message "You'll need to log in again." Buttons **Cancel**, **Sign out** | Keep the message short. Add "Drafts you haven't copied will be lost." only if an unsaved draft or chat input exists **[R]** |
+| Confirm | Title "Sign out?" Message "You'll be signed out on all your devices." Buttons **Cancel**, **Sign out** | Keep the message short. Add "Drafts you haven't copied will be lost." only if an unsaved draft or chat input exists **[R]** |
 | Signing out | Row shows spinner; screen goes dim | |
 | Success | Log in screen. No banner | Clear all in-memory data, caches of authenticated data, and in-flight requests. Don't leave data in the DOM or service worker cache (the SW never caches `/api/*` [V]) |
 | Server revoke fails or offline | Still sign out locally and show Log in. No error | The session also times out by itself (30 minutes idle) **[R]**. Add one line under the Log in banner only if offline: "Signed out on this device." |
 | Signed out in another tab | Log in screen with the "You were signed out" banner | Listen for `SIGNED_OUT` across tabs **[U]** |
 
-- Option "Sign out everywhere" (global scope) is not in v1 **[R]**; ask the owner if wanted (open question).
+- Sign out always uses global scope (R2): it ends every session for this account, so there is no separate "Sign out everywhere" option. The confirmation says so.
 - Accessibility: VoiceOver reads "Sign out, button". The confirmation is an `alertdialog` with focus on Cancel (the safe choice), Escape cancels, focus returns to the row on cancel. Buttons 44 pt. The destructive Sign out button has text, so colour isn't the signal.
 
 ## 12. In-app browsers
@@ -454,7 +530,7 @@ Design rules **[R]**:
 1. **Detect** known in-app browsers from the user agent (Gmail, Outlook, Facebook, Instagram, LinkedIn) as best effort **[U]**; detection will miss some, so also handle the `disallowed_useragent` failure and the missing code verifier.
 2. On Log in and Create account, when an in-app browser is detected:
    - Show a banner at the top: **"Open this page in Safari to sign in with Google."** (use "your browser" on Android) with **Open Browser** and **Copy link**.
-   - Keep the Google button visible, in the same order and equal size. Tapping it in a detected in-app browser doesn't start OAuth (it would fail); it scrolls to the banner and moves focus there. Email and password still work in place.
+   - Keep the Google button visible, in the same order and equal size. Tapping it in a detected in-app browser doesn't start OAuth (it would fail); it scrolls the banner into view (not hidden under a sticky bar, 2.4.11) and **moves focus to the banner container** (`tabindex="-1"`, with a visible heading line "Open in your browser"), so a screen reader reads the instruction first; the next Tab reaches **Open Browser**, then **Copy link**. The Google button gets `aria-describedby` pointing at the banner text so VoiceOver reads the reason on that button too. Email and password still work in place.
 3. If the app can't open the system browser by a link (many in-app browsers ignore it), the fallback is **Copy link**: copies the app address and shows "Link copied. Paste it in Safari."
 4. **Digest emails:** link to the app home page (one stable address, no tokens in digest links). Put a plain line in the digest footer: "Trouble signing in? Open this link in Safari or Chrome." Charlene and the email builder keep this line short.
 5. After sign-in in the real browser, offer the usual install hint (Safari: Share, then Add to Home Screen) [V].
@@ -468,7 +544,7 @@ Design rules **[R]**:
 | Google blocked despite detection miss | Callback error row "Open in Safari to sign in" (section 8) |
 | Code verifier missing (link opened in different browser) | "Link expired" with line "Open the link in the same browser where you started." |
 
-Accessibility: banner has `role=status`; Open Browser is a link or button with visible text; Copy link announces "Link copied" through the live region; no content hidden from keyboard users.
+Accessibility: the banner is static content with a focus target (above), not an extra `role=alert`; only "Link copied" uses `role=status`; Open Browser is a link or button with visible text; Copy link announces "Link copied" through the live region; no content hidden from keyboard users.
 
 ## 13. Cross-cutting state table
 
@@ -487,8 +563,9 @@ Accessibility: banner has `role=status`; Open Browser is a link or button with v
 - One `h1` per screen; focus moves to it (or the error summary) on each change. Landmarks: `main`; forms use `<form>` with `<button type=submit>`.
 - Labels always visible; errors use `aria-invalid`, `aria-describedby`, and are not colour alone (icon plus words).
 - All targets 44 × 44 pt (links get padding), visible focus ring not hidden by sticky bars, logical tab order, no keyboard traps. Sheet and dialog focus trapped and restored.
-- WCAG 2.2: 3.3.8 accessible authentication, so paste and password managers allowed, no puzzle, the 6-digit code can be pasted [V]; 2.5.8 target size; 2.4.11 focus not obscured; 2.2.1 timing, so the 2-minute inactivity warning.
-- Contrast 4.5:1 text, 3:1 UI, measured on light and dark; Google button follows Google's colours, so Saphire checks them.
+- WCAG 2.2: 3.3.8 accessible authentication, so paste and password managers allowed, no puzzle, the 6-digit code can be pasted [V]; 3.3.7 redundant entry, with the re-authentication exception noted in section 10 [R]; 2.5.8 target size; 2.4.11 focus not obscured; 2.2.1 timing, so the 2-minute inactivity warning that never steals focus, and no countdown on the code field.
+- **One `role="alert"` region per page** (see Banners). Focus-moving errors use a `tabindex="-1"` summary with no role; everything else goes through the single region. Quartz: test that VoiceOver and TalkBack read each error once.
+- Contrast 4.5:1 text, 3:1 UI, measured on light and dark. **[U] for Saphire:** Google's approved button themes must be measured for text 4.5:1 and border/logo edge 3:1 in light and dark. Pick the approved theme that passes in each mode (light or neutral on light, dark on dark); do not recolour the logo or text. If no approved theme passes, escalate to the owner rather than altering it. Not verified this session (Google's page was not reachable).
 - `prefers-reduced-motion` and `prefers-reduced-transparency`: auth pages are opaque by default (no glass under forms).
 - Dynamic Type: rem-based, no fixed heights, long email addresses wrap or scroll (`overflow-wrap: anywhere`).
 - VoiceOver labels summary:
@@ -505,25 +582,28 @@ Accessibility: banner has `role=status`; Open Browser is a link or button with v
 | Approve | "Approve, button. This change goes live right away." |
 | Sign out | "Sign out, button" then "Sign out of News Pitch Desk, alert. Cancel, button. Sign out, button" |
 | Spinner screens | "Signing you in, busy" |
-| Error summary | "Alert. Email or password didn't work. Check them and try again." |
+| Error summary | Focus lands on it and it is read once: "Email or password didn't work. Check them and try again." (no separate "Alert" announcement) |
+| Two-step code | "6-digit code, text field. Enter the 6-digit code from your authenticator app." |
+| Set up key | "Setup key, ABCD EFGH IJKL MNOP. Copy key, button." |
 
 ## 15. Handoffs and open questions
 
 For Saphire: Google button asset and equal prominence, opaque forms, success/error banner styles, lock icon, spinner screens, dark mode.
 For Pearl: routes `/login`, `/signup`, `/forgot`, `/reset`, `/auth/callback`; in-app browser detection; return-to-page memory; no auth-screen caching.
-For Topaz and Ruby: step-up sheet replaces the password field; confirm whether a fresh sign-in inside 5 minutes still needs the code prompt; Approve closing on session expiry.
-For Garnet: TOTP enrollment screens are not designed here (needs a short follow-up); confirm Supabase messages that vary (email not confirmed, existing user on signup).
+For Topaz and Ruby: step-up sheet replaces the password field and is code-only; Approve unavailable without an authenticator; Approve closing on session expiry; whether a second code check on a verified session counts as fresh **[U]** (row "Needs a fresh code" in 10a).
+For Garnet and Flint: enrolment screens are in 10b to 10d; confirm the dashboard steps for removing a lost authenticator **[U]**; confirm Supabase messages that vary (email not confirmed, existing user on signup, send failure for non-members, signup disabled error code).
+For Pearl: `/two-step` route, the build-time "sign-ups closed" flag, one persistent `role="alert"` container, Stay Signed In placement.
 For Quartz: test that unknown email, wrong password and Google-only account give identical text; same for Create account and Forgot password.
 
 Open questions for the owner:
-1. OK that Supabase emails account confirm and reset messages to the person who asked (exception to "app emails only the owner")?
-2. Is the owner the only person who will ever log in? If yes, we can hide Create account behind an invite and show "Create account" only when allowed. Current design keeps it open, with No access yet.
-3. Want a "Sign out everywhere" option?
-4. Will the owner use an authenticator app for Approve? (preferred) Or only fresh sign-in?
-5. Password minimum 12 characters OK?
+1. Password minimum 12 characters OK?
+2. Will you save the two-step setup key in a password manager when you set it up? It is the only way to restore your login quickly on a new phone, and the app can't reset it for you **[U]** pending Supabase dashboard check.
+(Settled by Ruby's rulings: owner-only with sign-ups closed, code-only Approve, sign out ends all sessions.)
 
 Risks:
-- All Google rules (button naming, logo assets, `disallowed_useragent`, `prompt=login`, linking) are **[U]** until verified on Google's pages.
+- All Google rules (button naming, logo assets and theme contrast, `disallowed_useragent`, linking) are **[U]** until verified on Google's pages.
+- Lock-out: with code-only Approve and a code required at log in, a lost phone with no saved key means the owner cannot get in until the Supabase dashboard step is done **[U]**.
+- "We couldn't send the email" is deliberately absent; if a developer adds it back, it leaks team membership. Quartz tests that a team member and a non-member see identical screens and timing.
 - Supabase error behavior for unconfirmed email and existing-user signup is **[U]**; if it differs, the "same text for every failure" rule is enforced in our own client code, not by Supabase.
 - Built-in Supabase email limits can make Create account and Forgot password silently fail for the owner on a busy day **[U]**.
 - Idle-timeout warning, in-app browser detection and Open Browser links are best effort.

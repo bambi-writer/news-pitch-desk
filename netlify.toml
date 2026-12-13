@@ -1,0 +1,5 @@
+# Placeholder until the app is built (doc 05). Publishes only public/,
+# so the docs and knowledge folders are never served.
+[build]
+  publish = "public"
+  command = ""

@@ -51,5 +51,6 @@ await supabase.auth.signInWithOAuth({
 
 - Google's documented `prompt` values: `none`, `consent`, `select_account` (space-delimited). **No `login` value is documented.**
 - **`max_age` is not listed** in Google's Authentication URI parameters table **[U: whether Google honours it]**. Google documents requesting `auth_time` via `claims={"id_token":{"auth_time":{"essential":true}}}` and it "Must be enabled in settings". Supabase doesn't expose Google's `auth_time` to our JWT **[U]**.
-- So "fresh Google sign-in" can't be forced reliably through Google. For step-up, rely on Supabase's own `amr` timestamp (new `oauth` entry after a new sign-in) or TOTP. See mfa-and-reauthentication.md.
+- So "fresh Google sign-in" can't be forced reliably through Google. **Step-up is TOTP only (Ruby R1)**; a fresh `oauth` entry never counts. See mfa-and-reauthentication.md.
+- **Ruby R6:** the Google Audience stays in **Testing** with only the owner as test user.
 - `hd=fau.edu` only optimizes the account picker; Google: "Don't rely on this UI optimization to control who can access your app". Authorization is our `profiles.role`, never the email domain.

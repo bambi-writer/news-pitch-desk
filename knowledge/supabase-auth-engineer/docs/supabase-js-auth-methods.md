@@ -19,7 +19,7 @@ Sources (retrieved 2026-12-13):
 
 - `createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, ... } })`.
 - auth-js default `flowType` is **`'implicit'`** (source, 2.120.0), so set `'pkce'` explicitly.
-- Default storage key is `supabase.auth.token` in `localStorage` (source). The open CSP vs memory-storage question is Ruby's.
+- Default storage key is `supabase.auth.token` in `localStorage` (source). **Decided (Ruby R2):** keep localStorage, with the strict CSP `default-src 'self'; script-src 'self'; connect-src 'self' https://<ref>.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, no inline/third-party/CDN script, lockfile-pinned deps, model and news text only via `textContent`.
 
 ## Sign up / sign in
 
@@ -43,14 +43,14 @@ Sources (retrieved 2026-12-13):
 - Scopes: `local`, `global`, `others`. **Default is `global`** (signs out every device; source confirms `signOut(options = { scope: 'global' })`).
 - `local` clears local session first, then best-effort revokes the refresh token.
 - "There is no way to revoke a user's access token jwt until it expires." So Functions must also check the session (see below) for high-risk actions.
-- For our UI: "Log out" = `signOut({ scope: 'local' })`; "Log out everywhere" = `global` **[design choice, Diamond/Ruby]**.
+- **Decided (Ruby R2, 2026-12-13): "Log out" uses `global` scope.** First `POST /api/auth/logout` (in `auth-stepup.mts`: writes the Blobs `ended` tombstone, calls `getUser`), then `signOut({ scope: 'global' })` in the browser.
 
 ## Reading the session
 
 | Method | Network? | Trust |
 |---|---|---|
 | `getSession()` | No; reads storage, refreshes if needed | **Not** for authorization on a server: "*Never* trust `supabase.auth.getSession()` inside server code". Fine in the browser to get the access token to send. |
-| `getClaims(jwt?, options?)` | Asymmetric key: local verify with JWKS (cached 10 min in client, `JWKS_TTL`). HS* alg, missing `kid`, or no WebCrypto: falls back to `getUser()` (network). | Docs: "Always use `supabase.auth.getClaims()` to protect pages and user data." |
+| `getClaims(jwt?, options?)` | Asymmetric key: local verify with JWKS (cached 10 min in client, `JWKS_TTL`). HS* alg, missing `kid`, or no WebCrypto: falls back to `getUser()` (network). | Docs: "Always use `supabase.auth.getClaims()` to protect pages and user data." **Not used in our Functions (Ruby R3):** it accepts RS256, skips `iss`/`aud`, and silently falls back to the network. Browser-side UI hints only. |
 | `getUser(jwt?)` | Always calls Auth `/user` | Returned value "is authentic and can be used to base authorization rules on". |
 | `onAuthStateChange(cb)` | No | Events: `INITIAL_SESSION`, `SIGNED_IN`, `SIGNED_OUT`, `PASSWORD_RECOVERY`, `TOKEN_REFRESHED`, `USER_UPDATED`. "Safe to use without an async function as callback." Unsubscribe with `data.subscription.unsubscribe()`. Register it right after `createClient`. |
 
@@ -62,7 +62,9 @@ Sources (retrieved 2026-12-13):
 - An unsupported `alg` (e.g. `none`) with a known `kid` throws a plain `Error` (not returned in `{ error }`): always wrap in `try/catch` and fail closed.
 - Options seen in source: `allowExpired`, `keys`, `jwks`.
 
+**Project rule (Ruby R3, 2026-12-13): no `getClaims()` in Netlify Functions.** Functions verify locally with `node:crypto` against the JWKS, **ES256 only**, `iss` and `aud` pinned, `role = authenticated`, `sub` and `session_id` UUIDs, not anonymous, `exp` with no grace. See `../examples/verify-supabase-jwt.mjs`.
+
 ### Revoked sessions
 
 - `getClaims` with an asymmetric key is local, so a signed-out session's access token stays "valid" until `exp`.
-- auth-js source comments: "Since supabase/auth v2.150.0 a missing session answers 403 `session_not_found`" and a missing user answers 403 `user_not_found`. So `getUser(token)` catches signed-out/deleted sessions. Use it for chat, step-up and Approve (as the brief says). The docs page itself does not state this **[V by source comment only]**.
+- auth-js source comments: "Since supabase/auth v2.150.0 a missing session answers 403 `session_not_found`" and a missing user answers 403 `user_not_found`. So `getUser(token)` catches signed-out/deleted sessions. Use it for chat, step-up, approve, reject and logout (Ruby R3). The docs page itself does not state this **[V by source comment only]**.
