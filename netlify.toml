@@ -1,5 +1,43 @@
-# Placeholder until the app is built (doc 05). Publishes only public/,
-# so the docs and knowledge folders are never served.
+# News Pitch Desk: Netlify config (Free plan). No env values here: set them in the Netlify UI.
+# Functions set their own schedules, paths and rate limits in each function's `config`.
+# Publishes only public/, so docs/ and knowledge/ are never served.
+
 [build]
   publish = "public"
-  command = ""
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Security headers for static files (doc 07 §3.5, exact CSP). Functions set their own headers.
+# The Supabase host below is a placeholder [U]; replace it with the real project host (also SUPABASE_URL).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; connect-src 'self' https://localmockref000000000.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    X-Robots-Tag = "noindex"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Content-Type = "application/manifest+json"
+
+# SPA fallback. Not forced, so real static files (/guide/, /offline.html, /app.js, ...) win.
+# /api/* are Functions with their own config.path [U: confirm Functions are matched before this rule on a deploy].
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

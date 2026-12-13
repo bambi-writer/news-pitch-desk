@@ -1,0 +1,55 @@
+/* Liquid-Glass-style material for the FUNCTIONAL layer only: header, tab bar, sheet header, floating toolbar.
+   Never on story cards, diffs, drafts or any body text (content layer stays opaque).
+   Fallbacks: no backdrop-filter, Reduce Transparency, Increase Contrast all give a solid surface.
+   Contrast is measured against the worst-case backdrop (black or white) in tests/unit/design/contrast.test.mjs. */
+.glass {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-stroke);
+  border-radius: var(--radius-glass);
+  box-shadow: var(--shadow-glass), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  color: var(--label);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--glass-solid); }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    border-color: var(--separator);
+  }
+}
+
+/* Full-width bars: flat edge toward the content, safe-area padding on the screen edge. */
+.glass-bar {
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+}
+.glass-bar-top {
+  border-top: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.glass-bar-bottom {
+  border-bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
