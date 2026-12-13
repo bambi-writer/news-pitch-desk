@@ -22,7 +22,14 @@ Sources (retrieved 2026-12-13):
 - `amr`: array of `{ method, timestamp }`, ordered **most recent first**. After TOTP the newest entry is `{ "method": "totp", "timestamp": <unix s> }`.
 - RLS can enforce: `(select auth.jwt()->>'aal') = 'aal2'` in an `as restrictive` policy.
 
-So step-up option A (brief §5) works on Free: require `aal = 'aal2'` **and** an `amr` `totp` entry with `now - timestamp <= 300`.
+So step-up works on Free: require `aal = 'aal2'` **and** an `amr` entry whose method is exactly `totp` with `now - timestamp <= 300`.
+
+## Project rule (Ruby R1, 2026-12-13): TOTP only
+
+- **Option B (fresh sign-in) is withdrawn.** Google has no documented `prompt=login`, and a stolen password alone must never approve. Fresh `password`, `oauth`, `otp`, `magiclink`, `recovery` entries never count for step-up.
+- No TOTP enrolled → Approve stays off. The owner enrolls TOTP **before** the promotion SQL.
+- **Every `super_admin` request requires `aal2`**, not only step-up.
+- **[U]** Whether a second `mfa.verify` on an already-`aal2` session writes a new `totp` `amr` timestamp. If it does not, the step-up path is: sign out, sign in, TOTP. QA confirms on the live project.
 
 ## `reauthenticate()`
 

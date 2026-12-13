@@ -13,7 +13,11 @@ Sources (retrieved 2026-12-13):
 - Without custom SMTP, Supabase "will refuse to deliver messages to addresses that are not part of the project's team" → `Email address not authorized`. So confirm/reset emails to anyone but team members **fail**.
 - Best effort, no SLA, for non-production.
 
-## Custom SMTP (Resend)
+## Project rule (Ruby R6, 2026-12-13)
+
+Owner-only accounts: built-in Supabase email (2/hour, delivers only to project team members), **no custom SMTP**. Sign-ups are turned **off** right after the owner's promotion; the sign-up screen stays and says sign-ups are closed. The Resend notes below are background only.
+
+## Custom SMTP (Resend) — not used
 
 - Fields: host, port, user, password, From address, sender name (Dashboard → Authentication, or Management API `smtp_*`).
 - Resend is in Supabase's list of SMTP services that work.
@@ -32,7 +36,7 @@ Sources (retrieved 2026-12-13):
 | MFA challenge + verify | IP | 15/min, burst 30, **not customizable** |
 | Anonymous sign-ins | IP | 30/h |
 
-Note `/user` is in the 30-per-5-min bucket: if every chat/Approve call does `getUser()`, a busy console could hit it **[U: whether GET /user counts; the table lists the path without method]**. Keep `getUser()` to chat, step-up and Approve.
+Note `/user` is in the 30-per-5-min bucket: if every chat/Approve call does `getUser()`, a busy console could hit it **[U: whether GET /user counts; the table lists the path without method]**. Keep `getUser()` to chat, step-up, approve, reject and logout (Ruby R3).
 
 ## CAPTCHA
 

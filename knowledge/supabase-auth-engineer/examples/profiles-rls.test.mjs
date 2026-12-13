@@ -72,14 +72,32 @@ test("migration file is pasteable: one transaction, no emulation, no promotion s
   assert.doesNotMatch(code, /sb_secret_|service_role/i);
 });
 
-test("transaction wrapper: a failure late in the file leaves nothing behind", { skip }, async () => {
+// Split the file into top-level statements (respecting $$ bodies), so each is sent on its own. A single
+// multi-statement exec is already atomic in Postgres, which would hide a missing begin/commit; sending
+// statements one by one is the worst case, and only the explicit begin/commit makes it all-or-nothing.
+function statements(sql) {
+  const out = []; let cur = ""; let inBody = false;
+  for (const line of sql.replace(/--.*$/gm, "").split("\n")) {
+    if ((line.match(/\$\$/g) ?? []).length % 2 === 1) inBody = !inBody;
+    cur += line + "\n";
+    if (!inBody && /;\s*$/.test(line)) { if (cur.trim()) out.push(cur.trim()); cur = ""; }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+test("transaction wrapper: a failure late in the file leaves nothing behind (statements sent one by one)", { skip }, async () => {
   const d = await freshDb();
   try {
     // Make the second-to-last statement (create trigger) fail: a trigger with that name already exists.
     await d.exec(`create function public.noop() returns trigger language plpgsql as $$ begin return new; end; $$;
       create trigger on_auth_user_created after insert on auth.users for each row execute function public.noop();`);
-    await assert.rejects(d.exec(MIGRATION), /already exists/);
-    await d.exec("rollback"); // what the SQL Editor does when the script errors
+    const stmts = statements(MIGRATION);
+    assert.ok(stmts.length >= 10);
+    let err = null;
+    for (const s of stmts) { try { await d.exec(s); } catch (e) { err = e; break; } }
+    assert.match(String(err?.message), /already exists/);
+    await d.exec("rollback"); // what happens when the script stops on the error
     const { rows } = await d.query(`select to_regclass('public.profiles') as t,
       to_regprocedure('private.handle_new_user()') as f,
       (select count(*)::int from pg_namespace where nspname = 'private') as s`);
