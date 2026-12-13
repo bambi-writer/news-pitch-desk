@@ -88,3 +88,41 @@ Owner-provided on 2026-12-12. Typos are corrected; the wording is otherwise the 
 - On release day, offer a **"quick note"** draft of 1–2 sentences, alongside the full pitch.
 - Use it for reporters marked as warm relationships.
 - Use the full ~120-word pitch (like pitch 2) for cold or national reporters.
+
+---
+
+# Pitches that didn't land
+
+These are kept to learn from. A pitch with no reply is not necessarily a bad pitch: timing, the news cycle or the wrong inbox can sink a good one. Charlene points to patterns only once several examples agree.
+
+## A. Expert-intro pitch: AI and home pricing (real estate beat). No response
+
+Owner-provided on 2026-12-13. At the owner's request, the names are removed: [expert] is the faculty member, [AI company] is his startup and [newsletter] is the target reporter's real estate newsletter.
+
+> Quick pitch in case it's useful for [newsletter] or anything you're working on where buyers and sellers are leaning on AI to price homes.
+>
+> [Expert] is a new real estate finance professor at FAU in Boca Raton. His research looks at how framing and irrelevant details can bias AI-generated investment advice. He's more commercial than residential, but the findings apply to buyers showing up with ChatGPT numbers. He's a former broker, and he co-founded an AI company, [AI company], so I'm flagging that up front.
+>
+> He's available this week for a quote or a short call. And if there's a colleague on the commercial or tech side who'd be a better fit, I'd appreciate the pointer.
+
+- **Outlet:** a reporter's residential real estate newsletter.
+- **Result:** no response.
+
+**What was strong:**
+- Disclosing the expert's AI company up front is honest and matches the PRSA standard.
+- It is short, with a clear offer.
+- Asking for a referral is a good habit and builds the relationship.
+- The topic, AI pricing advice, is fresh.
+
+**Likely reasons it didn't land (Charlene's read, [U] until more examples):**
+1. **No news hook.** "In case it's useful" gives the reporter no reason to act this week; compare "the jobs report drops Friday" in pitch 2.
+2. **The fit is admitted to be off.** He is commercial, the newsletter is residential, and the pitch says so before the reporter is hooked.
+3. **The finding isn't stated.** "Framing and irrelevant details can bias AI advice" describes the field, not a result. One concrete line would help, such as *"adding an irrelevant detail shifted AI price advice by X%."*
+4. **"New professor"** reads as less authoritative. Lead with "former broker" instead.
+
+**What Charlene would try next time:**
+- **Tie it to news:** a story about AI home-pricing tools, a mortgage-rate or home-sales release, or a buyer-and-ChatGPT trend piece.
+- **Lead with the strongest result,** stated as a number.
+- **Pitch the fit directly:** a commercial real estate trade on the outlet list (Bisnow, CoStar) or a tech/AI reporter. Pitch the residential angle only when there's a residential news hook.
+- **Follow up once** when a matching story breaks. Show it as a Sunday Wrap-up push-ahead.
+- **Check the policy first:** confirm his rank and media training before pitching ([fau-media-policy.md](fau-media-policy.md)) [U].
